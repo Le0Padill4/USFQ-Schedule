@@ -37,9 +37,25 @@ class Meeting:
             )
 
 
+def _identifier(name: str, value: object) -> None:
+    """Identidad exacta, igual que ``NRCIndex``/``CourseIndex`` de I2.
+
+    Cadena no vacia, sin espacios externos; no se normaliza nada (se conservan los ceros
+    iniciales de un NRC). La normalizacion corresponde al adaptador de la fuente.
+    """
+    if not isinstance(value, str) or not value or value != value.strip():
+        raise ScheduleError(
+            ErrorCode.INVALID_RANGE,
+            f"{name} debe ser una cadena no vacia sin espacios externos: {value!r}",
+        )
+
+
 @dataclass(frozen=True)
 class Offering:
-    """Paralelo ofertado. Campos segun ``docs/CONTRATOS_INTEGRACION.md``."""
+    """Paralelo ofertado. Campos segun ``docs/CONTRATOS_INTEGRACION.md``.
+
+    La identidad de una oferta es ``(term, nrc)``, ambos como cadenas exactas.
+    """
 
     term: str
     nrc: str
@@ -51,10 +67,9 @@ class Offering:
     retrieved_at: str
 
     def __post_init__(self) -> None:
-        if not self.nrc:
-            raise ScheduleError(ErrorCode.INVALID_RANGE, "nrc vacio")
-        if not self.course_code:
-            raise ScheduleError(ErrorCode.INVALID_RANGE, "course_code vacio")
+        _identifier("term", self.term)
+        _identifier("nrc", self.nrc)
+        _identifier("course_code", self.course_code)
         object.__setattr__(self, "meetings", tuple(self.meetings))
         if not self.meetings:
             raise ScheduleError(ErrorCode.INVALID_RANGE, f"oferta {self.nrc} sin reuniones")
@@ -69,6 +84,7 @@ class EligibleCourse:
     offerings: tuple[Offering, ...]
 
     def __post_init__(self) -> None:
+        _identifier("course_code", self.course_code)
         if isinstance(self.credits, bool) or not isinstance(self.credits, int) or self.credits < 1:
             raise ScheduleError(ErrorCode.INVALID_RANGE, f"credits invalido: {self.credits!r}")
         object.__setattr__(self, "offerings", tuple(self.offerings))
