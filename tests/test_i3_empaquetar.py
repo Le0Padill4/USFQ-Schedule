@@ -40,6 +40,30 @@ class PackagingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.mod.build_zip(Path("."), Path("."), bad)
 
+    def test_existing_archive_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, out = Path(tmp) / "repo", Path(tmp) / "out"
+            root.mkdir()
+            out.mkdir()
+            (root / "README.md").write_text("synthetic source")
+            target = out / "proyecto-revision.zip"
+            original = b"previous delivery: preserve exactly"
+            target.write_bytes(original)
+            with self.assertRaises(FileExistsError):
+                self.mod.build_zip(root, out, "proyecto-revision")
+            self.assertEqual(target.read_bytes(), original)
+
+    def test_direct_api_rejects_destination_inside_repository(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out = root / "subfolder"
+            out.mkdir(parents=True)
+            (root / "README.md").write_text("synthetic source")
+            for destination in (root, out, out / ".."):
+                with self.subTest(destination=destination), self.assertRaises(ValueError):
+                    self.mod.build_zip(root, destination, "proyecto-revision")
+            self.assertFalse(list(root.rglob("*.zip")))
+
     def test_worktree_pointer_and_web_caches_are_excluded(self):
         with tempfile.TemporaryDirectory() as tmp:
             root, out = Path(tmp) / "repo", Path(tmp) / "out"
