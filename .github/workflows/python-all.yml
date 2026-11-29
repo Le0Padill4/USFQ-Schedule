@@ -26,9 +26,4 @@ jobs:
             python -m pip check
           fi
       - name: Run all Python unittest suites
-        run: |
-          if [ -d tests ]; then
-            python -m unittest discover -s tests -p 'test*.py' -v
-          else
-            echo 'No tests directory exists in this revision.'
-          fi
+        run: python scripts/run_unittest_ci.py
