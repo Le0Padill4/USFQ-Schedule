@@ -99,9 +99,34 @@ class OfferingTests(ModelTestCase):
             "instructor_label": "d", "meetings": (Meeting(0, 0, 60),),
             "source": "s", "retrieved_at": "r",
         }
-        for field in ("nrc", "course_code"):
+        for field in ("term", "nrc", "course_code"):
             with self.subTest(field=field):
                 self.assertCode(ErrorCode.INVALID_RANGE, Offering, **{**base, field: ""})
+
+    def test_identidad_exige_cadenas_exactas(self):
+        """Contrato con NRCIndex de I2: (term, nrc) son cadenas exactas, sin normalizar."""
+        base = {
+            "term": "T", "nrc": "1", "course_code": "X", "section": "1",
+            "instructor_label": "d", "meetings": (Meeting(0, 0, 60),),
+            "source": "s", "retrieved_at": "r",
+        }
+        malos = {
+            "term": (None, 202610, " T", "T ", "\tT", "\n"),
+            "nrc": (123, 0, None, b"1", " 1", "1 ", "\n1", "  "),
+            "course_code": (None, 7, " X", "X ", "   "),
+        }
+        for field, values in malos.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.assertCode(ErrorCode.INVALID_RANGE, Offering, **{**base, field: value})
+
+    def test_conserva_ceros_iniciales_y_no_normaliza(self):
+        for nrc in ("00123", "0", "007", "a-1"):
+            with self.subTest(nrc=nrc):
+                off = offering(nrc)
+                self.assertEqual(off.nrc, nrc)
+        self.assertNotEqual(offering("01").nrc, offering("1").nrc)
+        self.assertEqual(offering("1").term, "SYN-T1")
 
 
 class EligibleCourseTests(ModelTestCase):
@@ -114,6 +139,11 @@ class EligibleCourseTests(ModelTestCase):
         self.assertCode(
             ErrorCode.INVALID_RANGE, EligibleCourse, "SYN101", 3, (offering("1", "OTRA"),)
         )
+
+    def test_course_code_exige_cadena_exacta(self):
+        for code in ("", " SYN101", "SYN101 ", 101, None):
+            with self.subTest(code=code):
+                self.assertCode(ErrorCode.INVALID_RANGE, EligibleCourse, code, 3, ())
 
     def test_sin_ofertas_es_valido(self):
         self.assertEqual(EligibleCourse("SYN101", 3, ()).offerings, ())
