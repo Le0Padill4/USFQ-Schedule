@@ -1,10 +1,10 @@
 # Contratos de integración — propuesta coordinada v0.3
 
-**Estado: propuesta para I1/I2/I3.** Este documento corrige las firmas del
-borrador #25 y reúne las decisiones propuestas en #27 y #28. No convierte esos
-PR en contratos aceptados ni afirma que sus cambios estén en main.
-Las firmas de scheduling se contrastaron con el código de I3 #18/#19; las
-extensiones de reglas y períodos requieren adoptar los PR correspondientes.
+**Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador
+#17 y la corrección de período #28, incorporada mediante #19, están en main.
+La propuesta del motor #26 y su aceptación colectiva siguen pendientes de
+revisión; la presencia de componentes en main no demuestra el motor completo.
+Las firmas se contrastaron con el código de scheduling de #18/#19.
 
 ## Responsabilidades y contexto
 
@@ -30,7 +30,7 @@ CourseData(credits, careers), donde careers es un frozenset no vacío de las
 carreras admitidas. El importador de I2 acuerda procedencia y versión antes de
 usar datos reales; aquí no se crea un scraper ni una migración.
 
-La propuesta I1 #27 define:
+Las reglas I1 integradas en #27 definen:
 
 - CourseRule(code, careers, groups=(), known=False, corequisites=()).
 - CurriculumRules(version, records), con registros inmutables.
@@ -58,7 +58,11 @@ No se interpreta un correquisito desconocido como una materia disponible.
 
 CourseIndex usa código exacto. eligible_course_records devuelve pares
 (código, registro), en el orden de elegibilidad; un registro habilitado ausente
-produce KeyError. No debe omitirse silenciosamente ni fabricarse un registro.
+produce KeyError. Los errores del progreso se propagan desde el grafo. Los
+registros se devuelven como referencias, no copias; la consulta no escribe ni
+garantiza sincronización global. La API original CourseGraph usa AND. El
+adaptador no implementa OR: puede consumir una vista por carrera de I1 que
+evalúa las reglas AND/OR antes de entregar códigos.
 
 NRCIndex usa (term, nrc) como cadenas exactas y conserva ceros iniciales.
 Un mismo NRC puede aparecer en distintos períodos. La clave del índice debe
@@ -131,15 +135,15 @@ score es la suma entera de puntos. El orden total es (-score, nrcs), idéntico
 para candidatos de una misma operación. Una solicitud sin cursos o sin horario
 factible devuelve []; no se incluye el horario vacío.
 
-**Política propuesta en #28, pendiente de adopción por I3:** request.term debe
+**Política de período incorporada por #28 en #19:** request.term debe
 ser string no vacío y sin espacios externos. Se filtra off.term == request.term
 antes de detectar duplicados NRC del período, validar pinned, generar y puntuar.
 Un NRC repetido entre períodos distintos es válido; un duplicado del período
 consultado produce DUPLICATE_NRC. Un pin que solo existe en otro período
 produce UNKNOWN_NRC. Una materia requerida sin ofertas del período no produce
 horario. El catálogo del llamador no se modifica.
-El #19 sin esa corrección todavía acepta ofertas de otro período; la referencia
-original comparte el defecto. No se considera resuelto por documentarlo.
+La implementación y referencia de generación de #19 filtran por período;
+las pruebas del motor completo deben continuar comprobando esta frontera.
 
 ## Errores y límites entre capas
 
@@ -174,8 +178,8 @@ Esta lista no acredita endpoints de autenticación/persistencia/generación
 implementados. La conversión JSON a los modelos Python corresponde a I2 y
 requiere sus pruebas y contratos de API; no se cambia unilateralmente aquí.
 
-Antes de declarar el contrato integrado: revisión de I1/I2/I3, adopción de las
-correcciones de período/reglas, pruebas con NRC repetido entre períodos y
+Antes de declarar el contrato integrado: revisión de I1/I2/I3, integración del
+motor #26, pruebas con NRC repetido entre períodos y
 fijado extranjero, pertenencia compartida, desconocidos y reglas OR. El
 diferencial del motor completo debe ejecutar sus >= 10.000 operaciones sin
 omitir la clase por dependencias ausentes. Los tests de fixtures, módulos o
