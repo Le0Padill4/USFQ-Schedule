@@ -151,7 +151,8 @@ class FullEngineDifferentialTests(unittest.TestCase):
                         lambda: lgraph.add_course(code, prerequisites_known=known), step)
             if op in ("add_both", "index_add"):
                 code = code if op == "add_both" else pick(rng)
-                rec = make_record(rng, code, counter) if isinstance(code, str) and code else 0
+                valid_code = isinstance(code, str) and bool(code) and code == code.strip()
+                rec = make_record(rng, code, counter) if valid_code else 0
                 compare("index_add", lambda: index.add(code, rec), lambda: lindex.add(code, rec), step)
             elif op in ("remove_both", "graph_remove"):
                 code = pick(rng)
