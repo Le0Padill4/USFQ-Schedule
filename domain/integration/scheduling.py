@@ -1,7 +1,7 @@
 """Boundary between the I1 graph, I2 indexes and I3 scheduling proposal.
 
-This adapter enforces exact (term, NRC) identities at its boundary. It does
-not repair the direct I3 API, which still requires its own period fix.
+This adapter enforces exact (term, NRC) identities at its boundary. The direct
+I3 API also filters by request period following the correction in #28.
 """
 from dataclasses import dataclass
 from itertools import combinations
@@ -31,10 +31,10 @@ def prepare_scheduling(graph, course_index, passed_codes: Iterable[str],
                        offerings: Iterable[Offering], request: ScheduleRequest):
     """Prepare eligible courses and the index of exact (term, NRC) identities.
 
-    Graph eligibility currently supports AND only. Caller must supply explicit,
-    verified program membership and known meeting intervals; unknown schedules
-    cannot be represented as available. This function is read-only for graph and
-    course_index; its NRCIndex is built from the supplied snapshot.
+    The supplied graph or career-scoped rules view supplies eligibility. Caller
+    must use the same career and curriculum version as the request and supply
+    explicit membership and known meeting intervals. This function is read-only
+    for graph and course_index; its NRCIndex is built from the supplied snapshot.
     """
     if not isinstance(request.term, str) or not request.term or request.term != request.term.strip():
         raise ValueError('term must be a nonempty exact string')
