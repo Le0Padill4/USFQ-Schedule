@@ -1,0 +1,19 @@
+name: I1 packaging regression
+on:
+  pull_request:
+  push:
+    branches: ['fix/i1-empaquetado-worktree']
+permissions:
+  contents: read
+jobs:
+  packaging:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p "test_i3_empaquetar.py" -v

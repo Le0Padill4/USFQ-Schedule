@@ -36,9 +36,26 @@ class PackagingTests(unittest.TestCase):
             self.assertEqual(count, 3)
 
     def test_rejects_bad_name(self):
-        for bad in ("", "a/b", "x.zip"):
+        for bad in ("", "a/b", "x.zip", ".", ".."):
             with self.assertRaises(ValueError):
                 self.mod.build_zip(Path("."), Path("."), bad)
+
+    def test_worktree_pointer_and_web_caches_are_excluded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, out = Path(tmp) / "repo", Path(tmp) / "out"
+            for rel in ("README.md", ".git", "web/.next/server/app.js",
+                        "web/coverage/report.html", "web/.test-build/tests/a.js",
+                        "web/test-results/result.txt", "web/playwright-report/index.html",
+                        "benchmarks/results/result.csv"):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("synthetic")
+            out.mkdir()
+            target, count = self.mod.build_zip(root, out, "proyecto-revision")
+            with zipfile.ZipFile(target) as archive:
+                self.assertEqual(sorted(archive.namelist()), [
+                    "proyecto-revision/README.md", "proyecto-revision/benchmarks/results/result.csv"])
+            self.assertEqual(count, 2)
 
 
 if __name__ == "__main__":
