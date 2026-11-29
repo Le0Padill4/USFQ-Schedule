@@ -4,7 +4,7 @@
 el mismo problema: una oferta por materia requerida, cero o una por materia opcional,
 sin cruces, respetando paralelos fijados, dias/franjas bloqueados y limites de creditos.
 El orden de validacion (y por tanto el codigo de error cuando hay varios fallos) es:
-carrera, max_results, catalogo elegible, restricciones/preferencias, listas de materias,
+carrera, max_results, periodo, catalogo elegible, restricciones/preferencias, listas de materias,
 NOT_ELIGIBLE, paralelos fijados.
 """
 
@@ -95,12 +95,17 @@ def build_problem(request: ScheduleRequest, eligible: list[EligibleCourse]) -> P
         raise _bad(f"carrera no soportada: {request.career_id!r}", ErrorCode.CAREER_NOT_SUPPORTED)
     if not _is_int(request.max_results) or request.max_results < 1:
         raise _bad(f"max_results invalido: {request.max_results!r}")
+    if not isinstance(request.term, str) or not request.term or request.term != request.term.strip():
+        raise _bad(f"term debe ser una cadena exacta no vacia: {request.term!r}")
 
     by_code: dict[str, EligibleCourse] = {}
     by_nrc: dict[str, Offering] = {}
     for ec in eligible:
         if ec.course_code in by_code:
             raise _bad(f"materia elegible repetida: {ec.course_code}")
+        # Scope before NRC uniqueness, pinning, generation and scoring. Do not mutate caller data.
+        ec = EligibleCourse(ec.course_code, ec.credits,
+                            tuple(off for off in ec.offerings if off.term == request.term))
         by_code[ec.course_code] = ec
         for off in ec.offerings:
             if off.nrc in by_nrc:
