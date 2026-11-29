@@ -28,7 +28,8 @@ class PackagingTests(unittest.TestCase):
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_text("x")
             out.mkdir()
-            target, count = self.mod.build_zip(root, out, "proyecto-a-b")
+            target, count = self.mod.build_zip(root, out, "proyecto-a-b", files=[
+                "README.md", "domain/a.py", "benchmarks/results/topk_raw.csv"])
             with zipfile.ZipFile(target) as zf:
                 names = sorted(zf.namelist())
             self.assertEqual(names, ["proyecto-a-b/README.md", "proyecto-a-b/benchmarks/results/topk_raw.csv",
@@ -38,7 +39,7 @@ class PackagingTests(unittest.TestCase):
     def test_rejects_bad_name(self):
         for bad in ("", "a/b", "x.zip", ".", ".."):
             with self.assertRaises(ValueError):
-                self.mod.build_zip(Path("."), Path("."), bad)
+                self.mod.build_zip(Path("."), Path("."), bad, files=["README.md"])
 
     def test_existing_archive_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -50,7 +51,7 @@ class PackagingTests(unittest.TestCase):
             original = b"previous delivery: preserve exactly"
             target.write_bytes(original)
             with self.assertRaises(FileExistsError):
-                self.mod.build_zip(root, out, "proyecto-revision")
+                self.mod.build_zip(root, out, "proyecto-revision", files=["README.md"])
             self.assertEqual(target.read_bytes(), original)
 
     def test_direct_api_rejects_destination_inside_repository(self):
@@ -61,7 +62,7 @@ class PackagingTests(unittest.TestCase):
             (root / "README.md").write_text("synthetic source")
             for destination in (root, out, out / ".."):
                 with self.subTest(destination=destination), self.assertRaises(ValueError):
-                    self.mod.build_zip(root, destination, "proyecto-revision")
+                    self.mod.build_zip(root, destination, "proyecto-revision", files=["README.md"])
             self.assertFalse(list(root.rglob("*.zip")))
 
     def test_worktree_pointer_and_web_caches_are_excluded(self):
@@ -75,7 +76,8 @@ class PackagingTests(unittest.TestCase):
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text("synthetic")
             out.mkdir()
-            target, count = self.mod.build_zip(root, out, "proyecto-revision")
+            target, count = self.mod.build_zip(root, out, "proyecto-revision", files=[
+                "README.md", "benchmarks/results/result.csv"])
             with zipfile.ZipFile(target) as archive:
                 self.assertEqual(sorted(archive.namelist()), [
                     "proyecto-revision/README.md", "proyecto-revision/benchmarks/results/result.csv"])

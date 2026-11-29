@@ -17,3 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p "test_i3_empaquetar.py" -v
+      - run: python -m unittest discover -s tests -p "test_i2_manifest_zip.py" -v

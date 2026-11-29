@@ -46,4 +46,6 @@ python -m benchmarks.run_all --repeats 3
 
 Resultados de la corrida oficial: `benchmarks/results/`; análisis: `docs/benchmarks_i3.md`; informe de
 esta parte: `docs/informe_i3.md`. Para armar el ZIP de entrega:
-`python scripts/empaquetar_zip.py proyecto-apellido1-apellido2-apellido3`.
+`python scripts/empaquetar_zip.py proyecto-apellido1-apellido2-apellido3 --manifest archivos-entrega.txt`.
+El manifiesto UTF-8 enumera una ruta relativa por línea. Debe revisarse junto
+con el contenido de los archivos antes de generar y verificar el ZIP definitivo.
