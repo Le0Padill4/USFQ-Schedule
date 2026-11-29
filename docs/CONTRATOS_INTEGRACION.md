@@ -1,91 +1,182 @@
-# Contratos de integración
+# Contratos de integración — propuesta coordinada v0.3
 
-Estado: propuesta inicial; cambios mediante PR coordinado antes de modificar consumidores.
+**Estado: propuesta para I1/I2/I3.** Este documento corrige las firmas del
+borrador #25 y reúne las decisiones propuestas en #27 y #28. No convierte esos
+PR en contratos aceptados ni afirma que sus cambios estén en main.
+Las firmas de scheduling se contrastaron con el código de I3 #18/#19; las
+extensiones de reglas y períodos requieren adoptar los PR correspondientes.
 
-## Modelos
+## Responsabilidades y contexto
 
-- `Course(code, title, credits, career_id)`.
-- `PrerequisiteEdge(prerequisite_code, course_code)`; malla acíclica.
-- `PassedCourse(user_id, course_code)`; identificador de prueba, sin expediente real.
-- `Offering(term, nrc, course_code, section, instructor_label, meetings, source, retrieved_at)`.
-- `Meeting(day, start_minute, end_minute)`; intervalo semiabierto para evitar falsos cruces en clases consecutivas.
-- `ScheduleRequest(term, passed_codes, constraints, preferences, max_results)`.
-- `ScheduleResult(nrcs, score, explanations)`.
+- I1 entrega elegibilidad desde reglas explícitas de una versión curricular.
+- I2 aporta registros de materia, pertenencia verificada, créditos y ofertas
+  con procedencia; administra los índices. No se deduce carrera por prefijo.
+- I3 consume EligibleCourse ya preparados, genera y puntúa sin acceder a BD,
+  red ni frontend. El generador no importa mallas ni decide prerrequisitos.
+- El llamador conserva período, carrera y versión curricular coherentes en
+  toda la consulta. La versión no es un campo de ScheduleRequest ni de CourseData.
 
-## REST v1
+Solo se admiten 1CMP y 1MAC. Una materia puede pertenecer a ambas, incluidos
+Colegio General, inglés, laboratorios, ejercicios, optativas y electivas cuando
+su pertenencia esté verificada. Los fixtures SYN son sintéticos y no acreditan
+reglas institucionales.
 
-- `POST /api/v1/auth/register`, `POST /api/v1/auth/login`.
-- `GET /api/v1/careers`, `GET /api/v1/careers/{id}/curriculum`.
-- `PUT /api/v1/me/passed-courses`.
-- `GET /api/v1/offerings?term=&course_code=&instructor=`.
-- `POST /api/v1/schedules/generate` con `ScheduleRequest`; devuelve lista ordenada de `ScheduleResult` y errores de validación explícitos.
+## Mallas y reglas: respuesta de I1
 
-La API no devuelve cupos o NRC inventados. Fechas, zona horaria, paginación y origen se documentan antes de integrar una fuente real.
+La pertenencia no se modela como un único Course.career_id autoritativo.
+CurriculumEntry(career_id, course_code, kind) conserva la asociación explícita
+en los fixtures de I3. Para el consumo del adaptador, la propuesta I2 #26 usa
+CourseData(credits, careers), donde careers es un frozenset no vacío de las
+carreras admitidas. El importador de I2 acuerda procedencia y versión antes de
+usar datos reales; aquí no se crea un scraper ni una migración.
 
-## Contratos internos
+La propuesta I1 #27 define:
 
-`CourseGraph` valida aristas y produce habilitadas/orden topológico. `CourseAVL` indexa código y rangos. `ScheduleGenerator` solo consume candidatos cuyos prerrequisitos se cumplan y entrega combinaciones sin conflictos. MCP llama casos de uso de consulta; no escribe datos ni ejecuta consultas arbitrarias.
+- CourseRule(code, careers, groups=(), known=False, corequisites=()).
+- CurriculumRules(version, records), con registros inmutables.
+- rules.for_career(career_id).eligible_courses(passed_codes), vista que cumple
+  el protocolo del adaptador grafo–AVL #17.
 
----
+groups es una tupla de grupos OR; todos los grupos son obligatorios:
+para cada grupo debe existir al menos una alternativa aprobada. Un grupo
+unitario expresa un prerrequisito AND. Grupos vacíos solo significan
+ausencia conocida de prerrequisitos cuando known=True fue declarado.
+known=False bloquea la materia, incluso cuando no hay aristas.
 
-## Propuesta I3 — Scheduling v0.2 (PENDIENTE de revisión de Integrantes 1 y 2)
+Se reutiliza el grafo propio para las aristas potenciales de todas las
+alternativas. Su unión debe ser acíclica: esta política conservadora rechaza
+también ciclos que otra alternativa pudiera evitar. Las dependencias
+potenciales no se presentan como cursos todos obligatorios. La API AND original
+de CourseGraph se conserva; no deben aplanarse grupos OR a aristas AND.
 
-Estado: **propuesta**. Nada de esta sección es vigente hasta que el PR sea aprobado por I1 (modelos de malla/grafo) e I2 (oferta, índices, API). Los puntos marcados «Pregunta» requieren respuesta del dueño del módulo; mientras tanto el motor de scheduling usa fixtures sintéticos.
+Los correquisitos se conservan explícitamente pero permanecen fuera del alcance
+inmediato: estado UNSUPPORTED_COREQUISITE, materia bloqueada. La matrícula
+simultánea debe acordarse con I3 y verificarse con reglas institucionales.
+No se interpreta un correquisito desconocido como una materia disponible.
 
-### Alcance de carreras
+## Índices y preparación de elegibles
 
-El MVP admite únicamente `1CMP` (Ingeniería en Ciencias de la Computación) y `1MAC` (Ingeniería en Matemáticas Aplicadas y Computación). El límite aplica a las carreras y mallas seleccionables, **no** a los prefijos de código: una materia compartida, de Colegio General, inglés, laboratorio, ejercicio, optativa o electiva pertenece a una malla solo si lo indica su entrada de malla verificada. No se asume que todo `CMP*`/`MAC*` pertenece a una malla.
+CourseIndex usa código exacto. eligible_course_records devuelve pares
+(código, registro), en el orden de elegibilidad; un registro habilitado ausente
+produce KeyError. No debe omitirse silenciosamente ni fabricarse un registro.
 
-- `Career(id, name)` con `id ∈ {"1CMP", "1MAC"}`.
-- `CurriculumEntry(career_id, course_code, kind)` con `kind ∈ {core, shared, general_college, english, lab, exercise, optional, elective}`. Una materia puede tener entradas en varias carreras (reemplaza la lectura de `Course.career_id` como pertenencia única). **Pregunta I1:** ¿se conserva `Course.career_id` o se sustituye por `CurriculumEntry`?
-- Los datos reales de mallas y oferta los provee el módulo de importación de I2; I3 solo consume fixtures sintéticos rotulados como tales.
+NRCIndex usa (term, nrc) como cadenas exactas y conserva ceros iniciales.
+Un mismo NRC puede aparecer en distintos períodos. La clave del índice debe
+coincidir con el term/nrc de la Offering almacenada.
 
-### Prerrequisitos alternativos
+La propuesta #26 expone prepare_scheduling y generate_integrated con
+graph/view, course_index, passed_codes, offerings y request. La vista de I1
+debe corresponder a request.career_id y a la versión seleccionada por la
+aplicación. CourseData declara créditos y pertenencia; EligibleCourse contiene
+course_code, credits y sus ofertas del período consultado.
 
-`PrerequisiteEdge` solo expresa AND. Propuesta: `PrerequisiteGroup(course_code, group_id, alternatives: tuple[str, ...])`. Una materia es habilitable si **cada** grupo tiene **al menos una** alternativa aprobada (AND de ORs). Un grupo con una sola alternativa equivale a la arista actual. **Pregunta I1:** ¿el grafo propio soporta grupos OR o se expande a nodos auxiliares? **Pregunta I1:** ¿existen correquisitos que deban modelarse?
+La preparación reconstruye el índice NRC de la instantánea suministrada y
+verifica reuniones conocidas. Este costo cuenta en el análisis del motor.
+No promete transacciones concurrentes entre grafo, índice y persistencia.
 
-### Reuniones
+## Reuniones y ofertas
 
-`Offering.meetings` es una lista no vacía de `Meeting(day, start_minute, end_minute)`. Propuesta de rangos: `day` entero 0 (lunes) a 6 (domingo); `0 <= start_minute < end_minute <= 1440`; intervalo semiabierto `[start, end)`, de modo que `end == start'` no es cruce. Dos ofertas se cruzan si alguna reunión de una se solapa con alguna de la otra el mismo día. **Pregunta I2:** confirmar codificación de `day` y minutos.
+Meeting(day, start_minute, end_minute): enteros estrictos, día 0=lunes a
+6=domingo y 0 <= inicio < fin <= 1440. Los intervalos son semiabiertos
+[inicio, fin); las clases consecutivas no se cruzan.
 
-### ScheduleRequest (tipado)
+Offering(term, nrc, course_code, section, instructor_label, meetings, source,
+retrieved_at) conserva identidad exacta y reuniones no vacías. Una reunión
+desconocida no equivale a disponibilidad. La preparación I2 exige objetos
+Meeting y rechaza reuniones solapadas dentro de una misma oferta.
+Los cursos de modalidades sin reunión conocida requieren otro contrato;
+no se convierten en una oferta vacía para que parezcan combinables.
 
+## Solicitud Python real de I3
+
+ScheduleRequest contiene:
+
+| Campo | Tipo / valor por defecto |
+| --- | --- |
+| term | str exacto del período |
+| career_id | str: 1CMP o 1MAC |
+| required_courses | tuple[str, ...] = () |
+| optional_courses | tuple[tuple[str, int], ...] = (); prioridad entera >= 1 |
+| pinned | tuple[tuple[str, str], ...] = (); (materia, NRC) |
+| constraints | instancia de Constraints mediante default_factory |
+| preferences | instancia de Preferences mediante default_factory |
+| max_results | int >= 1; por defecto 10 |
+
+passed_codes **no es un campo de ScheduleRequest**. Lo recibe la capa de
+aplicación para calcular elegibilidad antes de llamar al generador.
+pinned es una tupla de pares, no un dict. No se repite materia requerida,
+opcional ni fijada, ni se solicita una materia a la vez requerida y opcional.
+
+Constraints: max_credits=None, min_credits=0, blocked_days=frozenset(),
+blocked_ranges=(). Los rangos bloqueados son objetos Meeting. Cuando se fija
+max_credits debe ser entero >= 1; min_credits es entero >= 0 y no lo excede.
+
+Preferences: free_day=None, minimize_days=False, **minimize_gaps=False**,
+preferred_ranges=(), avoided_ranges=(), con objetos Meeting en sus rangos.
+Los pesos son campos enteros, no un dict llamado weights:
+w_free_day=100, w_days=10, w_gaps=1, w_preferred=2, w_avoided=3,
+w_priority=10. El código permite pesos enteros de ambos signos; no se documenta
+una restricción adicional que el dominio no aplica.
+
+## Generación, resultados y período
+
+La función implementada es generate_schedules(request, eligible,
+generator="backtracking", selector="heap"), no una clase ScheduleGenerator.
+Los candidatos y selectores disponibles dependen de la revisión I3 integrada.
+best_schedules(..., method="branch_and_bound") corresponde a la ampliación #21.
+
+ScheduleResult(nrcs, score, explanations) usa tupla de NRC ordenados y
+ScoreTerm(name, raw_value, weight, points), con points = raw_value * weight.
+score es la suma entera de puntos. El orden total es (-score, nrcs), idéntico
+para candidatos de una misma operación. Una solicitud sin cursos o sin horario
+factible devuelve []; no se incluye el horario vacío.
+
+**Política propuesta en #28, pendiente de adopción por I3:** request.term debe
+ser string no vacío y sin espacios externos. Se filtra off.term == request.term
+antes de detectar duplicados NRC del período, validar pinned, generar y puntuar.
+Un NRC repetido entre períodos distintos es válido; un duplicado del período
+consultado produce DUPLICATE_NRC. Un pin que solo existe en otro período
+produce UNKNOWN_NRC. Una materia requerida sin ofertas del período no produce
+horario. El catálogo del llamador no se modifica.
+El #19 sin esa corrección todavía acepta ofertas de otro período; la referencia
+original comparte el defecto. No se considera resuelto por documentarlo.
+
+## Errores y límites entre capas
+
+- I1 usa GraphError con código para progreso inválido, cursos desconocidos,
+  ciclos y reglas mal formadas.
+- I2 propaga ValueError por claves/duplicados inválidos y KeyError por un
+  registro ausente; no se traduce ausencia en disponibilidad.
+- I3 usa ScheduleError/ErrorCode: CAREER_NOT_SUPPORTED, NOT_ELIGIBLE,
+  UNKNOWN_NRC, DUPLICATE_NRC e INVALID_RANGE, entre los códigos definidos.
+- La aplicación debe acordar una traducción de errores a REST. No se afirma
+  que estas tres familias de excepciones ya formen una respuesta HTTP uniforme.
+
+Validación I3 con #28: carrera, max_results, período, catálogo elegible,
+restricciones/preferencias, listas, elegibilidad y paralelos fijados.
+Las restricciones duras se validan antes de puntuar preferencias.
+
+## REST y aceptación de la integración
+
+Se conservan estas rutas propuestas:
+
+```text
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+GET /api/v1/careers
+GET /api/v1/careers/{id}/curriculum
+PUT /api/v1/me/passed-courses
+GET /api/v1/offerings?term=&course_code=&instructor=
+POST /api/v1/schedules/generate
 ```
-ScheduleRequest(
-  term: str,
-  career_id: "1CMP" | "1MAC",
-  passed_codes: set[str],
-  required_courses: tuple[str, ...],        # deben aparecer en el horario
-  optional_courses: tuple[(str, int), ...], # (código, prioridad; mayor = más importante)
-  pinned: dict[str, str],                   # course_code -> nrc fijado
-  constraints: Constraints,                 # obligatorias
-  preferences: Preferences,                 # flexibles
-  max_results: int,                         # >= 1
-)
-Constraints(max_credits, min_credits, blocked_days: set[int], blocked_ranges: list[(day, start, end)])
-Preferences(free_day: int|None, minimize_days: bool, minimize_gap_minutes: bool,
-            preferred_ranges: list[(day,start,end)], avoided_ranges: list[(day,start,end)],
-            weights: dict[str, int])
-```
 
-Obligatorias (nunca se violan): sin cruces, paralelos fijados, prerrequisitos cumplidos, créditos mínimo/máximo, días y franjas bloqueados, una sola oferta por materia. Flexibles (solo afectan el puntaje): viernes libre/día libre, menos días de clase, menos horas libres entre clases, franjas preferidas/evitadas, prioridades de materias opcionales.
+Esta lista no acredita endpoints de autenticación/persistencia/generación
+implementados. La conversión JSON a los modelos Python corresponde a I2 y
+requiere sus pruebas y contratos de API; no se cambia unilateralmente aquí.
 
-### ScheduleResult y puntaje determinista
-
-```
-ScheduleResult(nrcs: tuple[str, ...], score: int, explanations: tuple[ScoreTerm, ...])
-ScoreTerm(name: str, raw_value: int, weight: int, points: int)   # points = raw_value * weight
-```
-
-- `nrcs` ordenado ascendentemente; `score = sum(t.points for t in explanations)` (enteros, sin flotantes → resultado reproducible).
-- Orden de resultados: `(-score, nrcs)`; desempate lexicográfico por la tupla de NRC. Todo candidato de una misma operación debe devolver exactamente la misma lista.
-
-### Entradas y errores del generador
-
-`ScheduleGenerator.generate(request, eligible) -> list[ScheduleResult]`, donde `eligible: list[EligibleCourse(course_code, credits, offerings)]` lo arma la capa de aplicación (habilitadas según el grafo de I1; ofertas desde I2). El generador no accede a BD, red ni frontend.
-
-Errores explícitos (excepción tipada con código): `UNKNOWN_COURSE`, `UNKNOWN_NRC`, `DUPLICATE_NRC`, `NOT_ELIGIBLE`, `INVALID_RANGE` (p. ej. `max_results < 1`, minutos fuera de rango), `CAREER_NOT_SUPPORTED`. Solicitud sin cursos requeridos ni opcionales → lista vacía (no error). Sin horario factible → lista vacía.
-
-### Coordinación de cruces e índices por NRC
-
-La detección de cruces y el índice por NRC pueden ya existir como parte del módulo de I2. **Pregunta I2:** ¿implementarás un índice por NRC/código y una función de solape de `Meeting`? Si es así, I3 las consume y solo aporta candidatos alternativos para benchmarks, sin duplicar la API. Si no, I3 define una función mínima de solape dentro de `domain/scheduling`.
+Antes de declarar el contrato integrado: revisión de I1/I2/I3, adopción de las
+correcciones de período/reglas, pruebas con NRC repetido entre períodos y
+fijado extranjero, pertenencia compartida, desconocidos y reglas OR. El
+diferencial del motor completo debe ejecutar sus >= 10.000 operaciones sin
+omitir la clase por dependencias ausentes. Los tests de fixtures, módulos o
+empaquetado no sustituyen esa validación.
