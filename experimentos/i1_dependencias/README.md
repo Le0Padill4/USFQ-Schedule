@@ -77,7 +77,10 @@ La primera corrida alternaba aristas redundantes sobre una cadena completa.
 Aunque mutaba el grafo, no cambiaba los antecedentes transitivos: no permitía
 detectar una caché obsoleta. Se añadió primero una prueba que falló; luego se
 corrigió el workload para alternar aristas consecutivas y se volvió a medir.
-`corrida_inicial_descartada/` conserva localmente los archivos anteriores para
-trazabilidad y está ignorada por Git. No se incluye en los PRs, no se usa como
-resultado final ni se mezcla con el CSV válido. La corrección queda documentada
-aquí y en la prueba del workload, ambas incluidas en la contribución.
+`corrida_inicial_descartada/` conserva los cuatro archivos anteriores (CSV de
+mediciones y medianas, metadatos y gráfico), versionados en este PR para
+trazabilidad. Esa corrida es evidencia del error metodológico: queda excluida
+de la tabla anterior, del análisis y de los resultados vigentes. Los archivos
+válidos están únicamente en `resultados/`; no se mezclan ambas corridas.
+La corrección queda documentada aquí y en la prueba del workload, ambas
+incluidas en la contribución.
