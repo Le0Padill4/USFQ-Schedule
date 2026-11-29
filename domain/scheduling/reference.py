@@ -30,12 +30,16 @@ def _validate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> None:
         _fail(ErrorCode.CAREER_NOT_SUPPORTED)
     if not _int(req.max_results) or req.max_results < 1:
         _fail(I)
+    if not isinstance(req.term, str) or not req.term or req.term != req.term.strip():
+        _fail(I)
     seen_codes, seen_nrcs = [], []
     for ec in eligible:
         if ec.course_code in seen_codes:
             _fail(I)
         seen_codes.append(ec.course_code)
         for off in ec.offerings:
+            if off.term != req.term:
+                continue
             if off.nrc in seen_nrcs:
                 _fail(ErrorCode.DUPLICATE_NRC)
             seen_nrcs.append(off.nrc)
@@ -74,7 +78,7 @@ def _validate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> None:
         pinned_courses.append(code)
         if code not in req_codes and code not in opt_codes:
             _fail(ErrorCode.NOT_ELIGIBLE)
-        offs = [o for ec in eligible if ec.course_code == code for o in ec.offerings]
+        offs = [o for ec in eligible if ec.course_code == code for o in ec.offerings if o.term == req.term]
         if nrc not in [o.nrc for o in offs]:
             _fail(ErrorCode.UNKNOWN_NRC)
 
@@ -93,6 +97,8 @@ def reference_generate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> 
         ec = next(e for e in eligible if e.course_code == code)
         out = []
         for off in ec.offerings:
+            if off.term != req.term:
+                continue
             if code in pins and off.nrc != pins[code]:
                 continue
             if any(mm in blocked for mm in _minutes(off.meetings)):
@@ -133,7 +139,7 @@ def reference_generate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> 
 
 def reference_score(nrcs, req: ScheduleRequest, eligible: list[EligibleCourse]) -> ScheduleResult:
     p = req.preferences
-    offs = [o for ec in eligible for o in ec.offerings if o.nrc in nrcs]
+    offs = [o for ec in eligible for o in ec.offerings if o.term == req.term and o.nrc in nrcs]
     mins = _minutes([m for o in offs for m in o.meetings])
     days = sorted({d for d, _ in mins})
     free = 1 if (p.free_day is not None and p.free_day not in days) else 0
