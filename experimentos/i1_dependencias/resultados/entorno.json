@@ -1,0 +1,21 @@
+{
+  "python": "3.14.0",
+  "os": "Windows",
+  "os_release": "11",
+  "machine": "AMD64",
+  "seed": 20261125,
+  "repetitions": 3,
+  "sizes": [
+    32,
+    64,
+    128,
+    256
+  ],
+  "operations_per_trace": 1500,
+  "scenarios_mutation_probability": {
+    "consultas_repetidas": 0.02,
+    "cambios_frecuentes": 0.7
+  },
+  "scope": "I1 graph only, one operation; not full-engine benchmark",
+  "memory_measured": false
+}
