@@ -1,0 +1,17 @@
+scenario,size,candidate,initialization_ns,operations_ns,total_ns
+perfil_activo,64,barrido,5000,1210200,1214900
+perfil_activo,64,contadores,20600,164800,185400
+perfil_activo,256,barrido,17300,4469900,4487200
+perfil_activo,256,contadores,76300,311500,387800
+perfil_activo,1024,barrido,55200,24501600,24567700
+perfil_activo,1024,contadores,297000,946500,1243500
+perfil_activo,4096,barrido,276600,156216300,156492900
+perfil_activo,4096,contadores,1247300,4917100,6110600
+perfiles_efimeros,64,barrido,124700,236000,360700
+perfiles_efimeros,64,contadores,618600,83700,709200
+perfiles_efimeros,256,barrido,404700,841200,1272800
+perfiles_efimeros,256,contadores,2174500,119200,2293700
+perfiles_efimeros,1024,barrido,1374100,3151700,4525800
+perfiles_efimeros,1024,contadores,8310700,349800,8660500
+perfiles_efimeros,4096,barrido,5870000,15818500,21754300
+perfiles_efimeros,4096,contadores,36618700,1296600,37932800
