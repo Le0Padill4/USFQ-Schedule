@@ -1,0 +1,16 @@
+name: I1 contract documentation
+on:
+  pull_request:
+  push:
+    branches: ['fix/i1-contrato-scheduling']
+permissions:
+  contents: read
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check documentation whitespace
+        run: git diff --check HEAD^ HEAD
