@@ -14,6 +14,7 @@ incluyen. Solo usa la biblioteca estandar.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import zipfile
 from pathlib import Path
@@ -21,28 +22,33 @@ from pathlib import Path
 EXCLUDED_DIRS = {
     ".git", "__pycache__", ".venv", "venv", "env", "node_modules", ".ruff_cache",
     ".mypy_cache", ".pytest_cache", ".idea", ".vscode", "dist", "build", ".android",
+    ".next", "coverage", ".test-build", "test-results", "playwright-report",
 }
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".exe", ".dll", ".so", ".dylib", ".zip", ".db", ".sqlite",
                      ".sqlite3", ".pem", ".key"}
-EXCLUDED_NAMES = {".env", ".DS_Store", "Thumbs.db"}
+EXCLUDED_NAMES = {".git", ".env", ".DS_Store", "Thumbs.db"}
 
 
 def collect_files(root: Path) -> list[Path]:
     """Archivos a incluir, ordenados, relativos a ``root``."""
     found = []
-    for path in sorted(root.rglob("*")):
-        rel = path.relative_to(root)
-        if not path.is_file() or any(part in EXCLUDED_DIRS for part in rel.parts[:-1]):
-            continue
-        if (path.name in EXCLUDED_NAMES or path.suffix.lower() in EXCLUDED_SUFFIXES
-                or path.name.startswith(".env.")):
-            continue
-        found.append(rel)
-    return found
+    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
+        # Prune before descending: ignored caches can contain thousands of files.
+        directories[:] = sorted(name for name in directories if name not in EXCLUDED_DIRS
+                                 and not (Path(current) / name).is_symlink())
+        for name in filenames:
+            path = Path(current) / name
+            if not path.is_file() or path.is_symlink():
+                continue
+            if (name in EXCLUDED_NAMES or path.suffix.lower() in EXCLUDED_SUFFIXES
+                    or name.startswith(".env.")):
+                continue
+            found.append(path.relative_to(root))
+    return sorted(found)
 
 
 def build_zip(root: Path, dest_dir: Path, name: str) -> tuple[Path, int]:
-    if not name or "/" in name or "\\" in name or name.endswith(".zip"):
+    if not name or name in {".", ".."} or "/" in name or "\\" in name or name.endswith(".zip"):
         raise ValueError("el nombre debe ser sin extension ni rutas, p. ej. proyecto-mora-vega")
     files = collect_files(root)
     target = dest_dir / f"{name}.zip"
