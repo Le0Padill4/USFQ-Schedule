@@ -58,6 +58,12 @@ Razón de tiempos de la mediana, exhaustiva / CSP: de 1,8x (pocos cruces, 10³) 
 - **Amenaza a la validez:** B&B se apoya en el orden del backtracking, no en el forward checking del CSP. Sin podas hace 2,9 M comprobaciones de cruce contra 0,58 M de «todos + Top-K», lo que explica parte de su desventaja (entre 10 % y 60 % más lento). Una variante con forward checking no está implementada, así que la comparación mezcla dos factores (estrategia de poda y estrategia de cruces) y no aísla la cota.
 - **Sesgo de escenarios:** «preferencias fuertes» se eligió porque la cota funciona ahí; el factor 194x no debe generalizarse a datos reales. Cuánto poda en la práctica depende de los pesos que elija cada estudiante.
 
+## Alcance de estos resultados
+
+- Miden **solo** el motor de horarios de I3 (generación, Top-K y mejores K) sobre problemas sintéticos ya construidos; la construcción del problema queda fuera de la región cronometrada.
+- **No acreditan** `NRCIndex`, el índice de materias de I2, el grafo de I1 ni la integración de los tres módulos. Esa evidencia está en el test integrado `tests/test_i3_motor_completo.py` (PR #23, dependiente de main) y en las pruebas de I1/I2.
+- «Exhaustiva vs. CSP» sirve para explicar un costo, no cuenta como operación evaluable del informe conjunto.
+
 ## Limitaciones
 
 - Una máquina, Windows, 3 repeticiones, sin control de carga de fondo; el repositorio vive en OneDrive (los benchmarks trabajan en memoria, pero no se aisló el efecto).
