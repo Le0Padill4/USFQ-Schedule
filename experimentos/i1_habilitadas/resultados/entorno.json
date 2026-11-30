@@ -1,0 +1,18 @@
+{
+  "python": "3.14.0",
+  "os": "Windows",
+  "machine": "AMD64",
+  "seed": 20261127,
+  "sizes": [
+    64,
+    256,
+    1024,
+    4096
+  ],
+  "repetitions": 3,
+  "common_curriculum_setup_measured": false,
+  "profile_initialization_measured": true,
+  "updates_measured": true,
+  "memory_measured": false,
+  "scope": "I1 snapshot eligibility only"
+}
