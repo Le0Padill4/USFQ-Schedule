@@ -25,5 +25,9 @@ jobs:
             python -m pip install -r requirements-i2-api.txt
             python -m pip check
           fi
+          if [ -f requirements-i3-bench.txt ]; then
+            python -m pip install -r requirements-i3-bench.txt
+            python -m pip check
+          fi
       - name: Run all Python unittest suites
         run: python scripts/run_unittest_ci.py
