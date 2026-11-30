@@ -10,6 +10,16 @@ Dos mundos reciben exactamente la misma secuencia de operaciones:
 Se compara el resultado (o el codigo de error) de cada operacion, incluidas las que usan
 codigos inexistentes o invalidos, y tras cada paso se comprueban los invariantes de las
 estructuras rapidas. Todo el catalogo es sintetico.
+
+Tambien se compara ``NRCIndex`` (I2) contra una lista (``SlowNRC``): altas por (periodo, NRC),
+duplicados, bajas y busquedas con claves invalidas; hay ofertas de otro periodo (ignoradas al
+consultar ``TERM``), NRC repetidos entre periodos (validos) y dentro de un periodo
+(``DUPLICATE_NRC``), y NRC fijados que solo existen en otro periodo (``UNKNOWN_NRC``).
+
+Alcance: las importaciones son obligatorias (si falta un modulo, la prueba falla; no se omite).
+Las reglas AND/OR de prerrequisitos NO se ejercitan aqui; las cubre el diferencial propio de I1
+(``test_i1_curriculum_rules``). La prueba valida la composicion de los modulos en estas operaciones,
+no cada operacion del motor.
 """
 
 from __future__ import annotations
@@ -32,22 +42,60 @@ from domain.scheduling.reference import reference_schedules
 from i1_graph_reference import ListGraph
 from synthetic.requests import INVALID_KINDS, _make_invalid, _rand_meeting
 
-try:  # piezas de I2 aun no integradas en main (rama de integracion grafo + AVL)
-    from domain.course_index.course_index import CourseIndex
-    from domain.integration.eligibility import eligible_course_records
-    from reference.course_index_slow import SlowCourseIndex
-
-    MISSING = None
-except ImportError as exc:  # pragma: no cover - depende de la rama
-    MISSING = str(exc)
+# Importaciones OBLIGATORIAS: si falta un modulo de I1/I2 el modulo de pruebas falla al
+# importarse (rojo en CI); jamas se omite el diferencial en silencio.
+from domain.course_index.course_index import CourseIndex
+from domain.course_index.nrc_index import NRCIndex
+from domain.integration.eligibility import eligible_course_records
+from reference.course_index_slow import SlowCourseIndex
 
 STEPS = 10_000
 POOL = [f"SYN{i:03d}" for i in range(24)]
 BAD_CODES = ["", " SYN001", "SYN001 ", 7, None]
 TERM = "SYN-TERM"
+OTHER_TERM = "SYN-OTRO"
 
 
-def make_record(rng: random.Random, code: str, counter: list[int]) -> EligibleCourse:
+class SlowNRC:
+    """Referencia por lista para (periodo, NRC): sin AVL ni dict."""
+
+    def __init__(self):
+        self.items = []
+
+    @staticmethod
+    def _key(term, nrc):
+        for v in (term, nrc):
+            if not isinstance(v, str) or not v or v != v.strip():
+                raise ValueError("clave invalida")
+        return term, nrc
+
+    def __len__(self):
+        return len(self.items)
+
+    def add(self, term, nrc, value):
+        key = self._key(term, nrc)
+        if any(k == key for k, _ in self.items):
+            raise ValueError("duplicate NRC in term")
+        self.items.append((key, value))
+
+    def get(self, term, nrc):
+        key = self._key(term, nrc)
+        for k, v in self.items:
+            if k == key:
+                return v
+        raise KeyError(key)
+
+    def remove(self, term, nrc):
+        key = self._key(term, nrc)
+        for i, (k, _) in enumerate(self.items):
+            if k == key:
+                del self.items[i]
+                return
+        raise KeyError(key)
+
+
+def make_record(rng: random.Random, code: str, counter: list[int],
+                issued: list[str] | None = None) -> EligibleCourse:
     offerings = []
     for section in range(rng.randint(1, 3)):
         meetings, used = [], set()
@@ -57,8 +105,21 @@ def make_record(rng: random.Random, code: str, counter: list[int]) -> EligibleCo
                 used.add(m.day)
                 meetings.append(m)
         counter[0] += 1
+        nrc = str(20000 + counter[0])
+        if issued is not None:
+            issued.append(nrc)
+        term = TERM
+        # Oferta de otro periodo (debe ignorarse al consultar TERM); a veces con un NRC ya
+        # usado en TERM: el mismo NRC en periodos distintos es valido.
+        if rng.random() < 0.15:
+            term = OTHER_TERM
+            if issued and rng.random() < 0.5:
+                nrc = rng.choice(issued)
+        # Rara vez, NRC repetido dentro del mismo periodo (debe rechazarse de forma identica).
+        elif issued and rng.random() < 0.10:
+            nrc = rng.choice(issued[-30:])
         offerings.append(
-            Offering(TERM, str(20000 + counter[0]), code, str(section + 1), "Docente sintetico",
+            Offering(term, nrc, code, str(section + 1), "Docente sintetico",
                      tuple(sorted(meetings)), "sintetico", "2026-01-01T00:00:00Z")
         )
     return EligibleCourse(code, rng.randint(1, 5), tuple(offerings))
@@ -121,13 +182,14 @@ def request_from(rng: random.Random, eligible: list[EligibleCourse]):
     return req
 
 
-@unittest.skipIf(MISSING, f"requiere la rama de integracion de I2 (grafo + indice AVL): {MISSING}")
 class FullEngineDifferentialTests(unittest.TestCase):
     def run_sequence(self, seed: int, steps: int) -> Counter:
         rng = random.Random(seed)
         counter = [0]
-        graph, index = CourseGraph(), CourseIndex()
-        lgraph, lindex = ListGraph(), SlowCourseIndex()
+        graph, index, nrc_index = CourseGraph(), CourseIndex(), NRCIndex()
+        lgraph, lindex, lnrc = ListGraph(), SlowCourseIndex(), SlowNRC()
+        issued: list[str] = []
+        registered: list[tuple[str, str]] = []
         passed: list = []
         stats: Counter = Counter()
 
@@ -141,8 +203,8 @@ class FullEngineDifferentialTests(unittest.TestCase):
             op = rng.choices(
                 ("add_both", "graph_add", "index_add", "remove_both", "graph_remove",
                  "index_remove", "add_prereq", "remove_prereq", "set_known", "pass", "unpass",
-                 "graph_eligible", "index_get", "index_range", "query"),
-                weights=(12, 2, 2, 8, 2, 2, 10, 5, 6, 8, 3, 4, 4, 3, 25),
+                 "graph_eligible", "index_get", "index_range", "nrc_get", "query"),
+                weights=(12, 2, 2, 8, 2, 2, 10, 5, 6, 8, 3, 4, 4, 3, 4, 25),
             )[0]
             if op in ("add_both", "graph_add"):
                 code = pick(rng)
@@ -152,15 +214,31 @@ class FullEngineDifferentialTests(unittest.TestCase):
             if op in ("add_both", "index_add"):
                 code = code if op == "add_both" else pick(rng)
                 valid_code = isinstance(code, str) and bool(code) and code == code.strip()
-                rec = make_record(rng, code, counter) if valid_code else 0
-                compare("index_add", lambda: index.add(code, rec), lambda: lindex.add(code, rec), step)
+                rec = make_record(rng, code, counter, issued) if valid_code else 0
+                got = compare("index_add", lambda: index.add(code, rec),
+                              lambda: lindex.add(code, rec), step)
+                if got[0] == "ok":
+                    for off in rec.offerings:  # cada oferta queda registrada por (periodo, NRC)
+                        added = compare("nrc_add",
+                                        lambda: nrc_index.add(off.term, off.nrc, code),
+                                        lambda: lnrc.add(off.term, off.nrc, code), step)
+                        if added[0] == "ok":
+                            registered.append((off.term, off.nrc))
             elif op in ("remove_both", "graph_remove"):
                 code = pick(rng)
                 compare("graph_remove", lambda: graph.remove_course(code),
                         lambda: lgraph.remove_course(code), step)
             if op in ("remove_both", "index_remove"):
                 code = code if op == "remove_both" else pick(rng)
-                compare("index_remove", lambda: index.remove(code), lambda: lindex.remove(code), step)
+                old = outcome(lambda: lindex.get(code))
+                got = compare("index_remove", lambda: index.remove(code),
+                              lambda: lindex.remove(code), step)
+                if got[0] == "ok" and old[0] == "ok":
+                    for off in old[1].offerings:  # solo las claves que este curso posee
+                        owner = outcome(lambda: lnrc.get(off.term, off.nrc))
+                        if owner == ("ok", code):
+                            compare("nrc_remove", lambda: nrc_index.remove(off.term, off.nrc),
+                                    lambda: lnrc.remove(off.term, off.nrc), step)
             elif op == "add_prereq":
                 a, b = pick(rng), pick(rng)
                 compare("add_prereq", lambda: graph.add_prerequisite(a, b),
@@ -190,11 +268,19 @@ class FullEngineDifferentialTests(unittest.TestCase):
                 lo, hi = pick(rng, 0.02), pick(rng, 0.02)
                 compare("index_range", lambda: list(index.range_items(lo, hi)),
                         lambda: list(lindex.range_items(lo, hi)), step)
+            elif op == "nrc_get":
+                term = rng.choice((TERM, OTHER_TERM, TERM, "", " " + TERM, None))
+                nrc = rng.choice(issued + ["99999", "", 5]) if issued else "99999"
+                if registered and rng.random() < 0.6:
+                    term, nrc = rng.choice(registered)
+                compare("nrc_get", lambda: nrc_index.get(term, nrc), lambda: lnrc.get(term, nrc), step)
             elif op == "query":
                 self.run_query(rng, graph, index, lgraph, lindex, passed, compare, stats, step)
 
             graph.check_invariants()
             index.assert_valid()
+            nrc_index.assert_valid()
+            self.assertEqual(len(nrc_index), len(lnrc), f"paso {step}: indice NRC")
             self.assertEqual(graph.snapshot(), lgraph.snapshot(), f"paso {step}: grafo")
             self.assertEqual(len(index), len(lindex), f"paso {step}: indice")
             if step % 500 == 0:
@@ -249,7 +335,9 @@ class FullEngineDifferentialTests(unittest.TestCase):
         for key in ("graph_add:graph-error:DUPLICATE_COURSE", "graph_add:graph-error:INVALID_CODE",
                     "add_prereq:graph-error:CYCLE", "add_prereq:graph-error:UNKNOWN_COURSE",
                     "index_add:error:ValueError", "index_get:error:KeyError",
-                    "elegibles:error:KeyError", "elegibles:graph-error:UNKNOWN_COURSE"):
+                    "elegibles:error:KeyError", "elegibles:graph-error:UNKNOWN_COURSE",
+                    "nrc_add:ok", "nrc_add:error:ValueError", "nrc_get:ok", "nrc_get:error:KeyError",
+                    "nrc_get:error:ValueError", "nrc_remove:ok"):
             self.assertGreater(stats[key], 0, key)
         self.assertGreater(sum(v for k, v in stats.items() if k.startswith("horarios:schedule-error")), 20)
 
