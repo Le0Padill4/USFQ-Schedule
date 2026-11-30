@@ -49,7 +49,7 @@ que toda la operación exista o que su costo compartido haya sido medido.
 | Operación | Candidatos y condiciones | Estado |
 | --- | --- | --- |
 | Dependencias transitivas | Recorrido bajo demanda / caché invalidada al cambiar el grafo. Caché favorece consultas repetidas; recorrido evita retención e invalidación cuando cambian datos. | Experimento I1 integrado; no prueba todo el motor. |
-| Elegibilidad | Barrido / contadores por perfil. Barrido favorece perfiles efímeros; contadores amortizan su construcción en perfiles activos. | Medido con reglas AND y malla fija; falta equivalencia para OR y correquisitos bloqueados. |
+| Elegibilidad | Barrido / contadores por perfil. Barrido favorece perfiles efímeros; contadores amortizan su construcción en perfiles activos. | Aporte I1: candidatos AND/OR equivalentes con pertenencia y bloqueo conservador; 10.000 pasos comprobados. Los tiempos conservados pertenecen al código AND anterior, no al módulo nuevo. |
 | Consulta de rango de materias | AVL / lista ordenada con búsqueda binaria. Lista favoreció lecturas en las cargas medidas; AVL favoreció el lote grande con muchas inserciones. | Experimento I2; confirmar exposición y costo compartido en el motor final. |
 | Baja de una materia en el índice | AVL / lista ordenada. En la corrida I2 AVL favoreció bajas al inicio para N=50.000; lista favoreció bajas al final. | Baja real existe en CourseIndex; falta acordar la sincronización con grafo y ofertas. |
 | Top-K de resultados puntuados | Heap acotado / ordenar y cortar. Heap favorece K pequeño; ordenar puede favorecer K grande o datos ya ordenados. | Implementación y resultados I3 pendientes de integración en #20–#24. |
@@ -60,6 +60,13 @@ en las mediciones I3 conservadas no ganó un escenario. No se usa esa respuesta
 obvia para completar artificialmente la lista.
 
 ## Estructuras e invariantes
+
+I1 propone validar sus dos operaciones con el análisis y los contratos de
+[`CIERRE_ACADEMICO_20261130.md`](i1/CIERRE_ACADEMICO_20261130.md). El anexo detalla
+construcción frente a consulta, invalidación de caché, resincronización del
+progreso y costos compartidos, además de comandos y preparación de defensa.
+Esta incorporación se somete a revisión externa; no sustituye la ratificación
+de las operaciones de I2/I3 ni declara terminado el paquete.
 
 El diseño usa el grafo curricular I1, AVL propio I2 y secuencias y tablas de
 dispersión del lenguaje: tres familias; grafo y AVL son implementaciones del
