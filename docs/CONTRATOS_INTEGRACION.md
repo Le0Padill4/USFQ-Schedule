@@ -38,3 +38,20 @@ referencias, no copias. Es una consulta sin escrituras, no una garantía de
 sincronización global entre estructuras, ni implementa OR, correquisitos,
 versiones, ofertas o el generador. El equipo debe acordar el modelo final de
 `EligibleCourse` y la política de transacciones antes de conectar consumidores.
+
+## Propuesta I2 de preparación para scheduling por periodo
+
+`CourseData(credits, careers)` aporta créditos y pertenencia explícita a una o
+ambas carreras admitidas; `careers` no se infiere del prefijo. `prepare_scheduling`
+combina `eligible_course_records` con un `NRCIndex` construido sobre las ofertas
+suministradas, rechaza identidades duplicadas `(term, nrc)`, y recupera por el
+índice únicamente las ofertas del periodo exacto solicitado. Rechaza reuniones
+vacías o inválidas y reuniones solapadas dentro de una misma oferta.
+`generate_integrated` entrega esos candidatos al generador y comprueba cada
+resultado con la detección de cruces de I2.
+
+Es una propuesta para revisión de I1 e I3: el grafo actual solo implementa AND;
+no representa OR ni correquisitos. El filtro de este adaptador no corrige la API
+directa del generador I3; la corrección solicitada en #19 sigue pendiente. El
+índice de ofertas se reconstruye por solicitud y su costo debe contarse al medir;
+no se afirma sincronización transaccional ni importación de datos institucionales.
