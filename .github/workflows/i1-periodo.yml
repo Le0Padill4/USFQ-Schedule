@@ -1,0 +1,25 @@
+name: I1 period boundary
+on:
+  pull_request:
+  push:
+    branches: ['fix/i1-periodo-scheduling']
+permissions:
+  contents: read
+jobs:
+  scheduling:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install benchmark dependencies when present
+        run: |
+          if [ -f requirements-i3-bench.txt ]; then
+            python -m pip install -r requirements-i3-bench.txt
+            python -m pip check
+          fi
+      - run: python scripts/run_unittest_ci.py

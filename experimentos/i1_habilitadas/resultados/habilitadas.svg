@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="440" viewBox="0 0 920 440">
+<rect width="100%" height="100%" fill="white"/>
+<style>text{font:13px sans-serif;fill:#25334b}.title{font-size:18px;font-weight:bold}</style>
+<text x="30" y="30" class="title">Materias habilitadas · mediana de 3 repeticiones</text>
+<text x="30" y="52">Incluye inicialización de perfiles y cambios de aprobadas; malla común excluida.</text>
+<text x="65" y="80">perfil activo</text>
+<line x1="65" y1="340.0" x2="405" y2="340.0" stroke="#e0e5eb"/>
+<text x="57" y="344.0" text-anchor="end">0.0</text>
+<line x1="65" y1="280.0" x2="405" y2="280.0" stroke="#e0e5eb"/>
+<text x="57" y="284.0" text-anchor="end">45.0</text>
+<line x1="65" y1="220.0" x2="405" y2="220.0" stroke="#e0e5eb"/>
+<text x="57" y="224.0" text-anchor="end">90.0</text>
+<line x1="65" y1="160.0" x2="405" y2="160.0" stroke="#e0e5eb"/>
+<text x="57" y="164.0" text-anchor="end">135.0</text>
+<line x1="65" y1="100.0" x2="405" y2="100.0" stroke="#e0e5eb"/>
+<text x="57" y="104.0" text-anchor="end">180.0</text>
+<text x="65.0" y="362" text-anchor="middle">64</text>
+<text x="178.33333333333331" y="362" text-anchor="middle">256</text>
+<text x="291.66666666666663" y="362" text-anchor="middle">1024</text>
+<text x="405.0" y="362" text-anchor="middle">4096</text>
+<circle cx="65.0" cy="338.37983481789854" r="4" fill="#ad1738"/>
+<circle cx="178.33333333333331" cy="334.0159641080536" r="4" fill="#ad1738"/>
+<circle cx="291.66666666666663" cy="307.23703008946063" r="4" fill="#ad1738"/>
+<circle cx="405.0" cy="131.30434782608694" r="4" fill="#ad1738"/>
+<polyline points="65.0,338.37983481789854 178.33333333333331,334.0159641080536 291.66666666666663,307.23703008946063 405.0,131.30434782608694" fill="none" stroke="#ad1738" stroke-width="2"/>
+<circle cx="65.0" cy="339.75275444500653" r="4" fill="#286d65"/>
+<circle cx="178.33333333333331" cy="339.4828380462434" r="4" fill="#286d65"/>
+<circle cx="291.66666666666663" cy="338.34169445720374" r="4" fill="#286d65"/>
+<circle cx="405.0" cy="331.8510318859583" r="4" fill="#286d65"/>
+<polyline points="65.0,339.75275444500653 178.33333333333331,339.4828380462434 291.66666666666663,338.34169445720374 405.0,331.8510318859583" fill="none" stroke="#286d65" stroke-width="2"/>
+<text x="65" y="385">Vértices (espaciado por duplicación) · eje Y: ms</text>
+<text x="515" y="80">perfiles efimeros</text>
+<line x1="515" y1="340.0" x2="855" y2="340.0" stroke="#e0e5eb"/>
+<text x="507" y="344.0" text-anchor="end">0.0</text>
+<line x1="515" y1="280.0" x2="855" y2="280.0" stroke="#e0e5eb"/>
+<text x="507" y="284.0" text-anchor="end">10.9</text>
+<line x1="515" y1="220.0" x2="855" y2="220.0" stroke="#e0e5eb"/>
+<text x="507" y="224.0" text-anchor="end">21.8</text>
+<line x1="515" y1="160.0" x2="855" y2="160.0" stroke="#e0e5eb"/>
+<text x="507" y="164.0" text-anchor="end">32.7</text>
+<line x1="515" y1="100.0" x2="855" y2="100.0" stroke="#e0e5eb"/>
+<text x="507" y="104.0" text-anchor="end">43.6</text>
+<text x="515.0" y="362" text-anchor="middle">64</text>
+<text x="628.3333333333334" y="362" text-anchor="middle">256</text>
+<text x="741.6666666666666" y="362" text-anchor="middle">1024</text>
+<text x="855.0" y="362" text-anchor="middle">4096</text>
+<circle cx="515.0" cy="338.0155295222306" r="4" fill="#ad1738"/>
+<circle cx="628.3333333333334" cy="332.9974105236904" r="4" fill="#ad1738"/>
+<circle cx="741.6666666666666" cy="315.10031469839566" r="4" fill="#ad1738"/>
+<circle cx="855.0" cy="220.31392815486973" r="4" fill="#ad1738"/>
+<polyline points="515.0,338.0155295222306 628.3333333333334,332.9974105236904 741.6666666666666,315.10031469839566 855.0,220.31392815486973" fill="none" stroke="#ad1738" stroke-width="2"/>
+<circle cx="515.0" cy="336.0981800309563" r="4" fill="#286d65"/>
+<circle cx="628.3333333333334" cy="327.3807043668987" r="4" fill="#286d65"/>
+<circle cx="741.6666666666666" cy="292.3523521687781" r="4" fill="#286d65"/>
+<circle cx="855.0" cy="131.30434782608694" r="4" fill="#286d65"/>
+<polyline points="515.0,336.0981800309563 628.3333333333334,327.3807043668987 741.6666666666666,292.3523521687781 855.0,131.30434782608694" fill="none" stroke="#286d65" stroke-width="2"/>
+<text x="515" y="385">Vértices (espaciado por duplicación) · eje Y: ms</text>
+<text x="65" y="425" fill="#ad1738">Rojo: barrido de prerrequisitos</text>
+<text x="380" y="425" fill="#286d65">Verde: contadores incrementales por perfil</text>
+</svg>
