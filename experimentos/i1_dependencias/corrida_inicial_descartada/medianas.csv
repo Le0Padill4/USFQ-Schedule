@@ -1,0 +1,17 @@
+scenario,size,candidate,construction_ns,operations_ns,total_ns,cache_hits
+consultas_repetidas,32,recorrido,65800,9610600,9677400,0
+consultas_repetidas,32,cache,61900,934600,1004500,1347
+consultas_repetidas,64,recorrido,112300,16463800,16586200,0
+consultas_repetidas,64,cache,116600,1911100,2027800,1328
+consultas_repetidas,128,recorrido,228200,39270600,39514000,0
+consultas_repetidas,128,cache,235900,3704900,3937200,1345
+consultas_repetidas,256,recorrido,482300,81093500,81542200,0
+consultas_repetidas,256,cache,449100,8339000,8783300,1326
+cambios_frecuentes,32,recorrido,59700,4692700,4750500,0
+cambios_frecuentes,32,cache,64800,4227100,4288000,9
+cambios_frecuentes,64,recorrido,108900,7640700,7739500,0
+cambios_frecuentes,64,cache,111000,7602600,7720400,3
+cambios_frecuentes,128,recorrido,226700,16208400,16436100,0
+cambios_frecuentes,128,cache,227900,15907400,16133300,1
+cambios_frecuentes,256,recorrido,466300,35367800,36054900,0
+cambios_frecuentes,256,cache,446100,32552700,32998800,1
