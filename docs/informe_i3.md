@@ -47,7 +47,7 @@ y `tests/test_i3_differential.py`.
 | Empate de puntaje | desempata la tupla de NRC; resultado determinista |
 | Reuniones que se tocan en el borde (fin = inicio) | no hay cruce; los intervalos son `[inicio, fin)` |
 
-El orden de validación está fijo (carrera, `max_results`, catálogo, restricciones, listas de
+El orden de validación está fijo (carrera, `max_results`, período, catálogo, restricciones, listas de
 materias, elegibilidad, NRC fijados), de modo que dos implementaciones dan el mismo código ante
 una solicitud con varios defectos.
 
@@ -98,19 +98,41 @@ Un escenario corto adicional, `cruces_extremos`, muestra dónde ganan las podas 
 
 ### 4.1 Análisis teórico
 
-Sea `C` el número de materias solicitadas, `o_i` los paralelos de la materia `i`, `P = Π o_i` el
-espacio de búsqueda, `R` el número de horarios factibles y `N` el número de resultados puntuados.
+Sea `C` el número de materias solicitadas, `o_i` sus paralelos y `b_i = o_i + 1`
+si la materia es opcional (incluye no cursarla), o `b_i = o_i` si es requerida.
+`P = Π b_i` cuenta combinaciones, `o = max(1, max b_i)`, `R` horarios factibles y
+`N` resultados ya puntuados. `J` cuenta nodos recursivos visitados; sin poda
+con dominios no vacíos puede ser O(C·P); no se identifica automáticamente con P. `M` es el máximo de
+reuniones por oferta, `m` reuniones de un horario y `q` franjas de preferencias.
+`t_s = O(m log(m+1) + m·q)` es el costo de puntuar. `B` es la preparación de
+cotas/infos de B&B, O(C·o·M·(q+1)+C). Las cotas siguientes son conservadoras,
+con identificadores y aritmética de costo unitario; claves o enteros largos
+añaden el costo de compararlos/operarlos. No hay un límite impuesto de 30 reuniones.
+
+La tabla describe algoritmos sobre un `Problem` ya construido. Su espacio de
+entrada no se vuelve a contar, pero sí las copias y resultados nuevos. La
+normalización y reconstrucción de índices de la consulta integrada se suman
+por separado. La ordenación final de horarios añade
+`T_orden = O(R·C·log(C+1) + R·C·log(R+1))` como cota para ordenar NRC y salidas.
 
 | Operación y candidato | Tiempo | Espacio extra |
 |---|---|---|
-| Generar, exhaustiva | Θ(P · C²) en todos los casos (visita todo y filtra por pares) | O(R · C) por la salida |
-| Generar, backtracking | O(P · C) peor caso; poda por cruces y por límites de créditos | O(C) pila + O(R · C) salida |
-| Generar, CSP (forward checking + MRV) | O(P · C · o) peor caso; poda antes que backtracking, ejecuta menos comprobaciones por nodo | O(C · o) dominios + O(R · C) salida |
-| Puntuar un horario | O(m log m), m = reuniones del horario (≤ ~30) | O(m) |
-| Top-K con heap | O(N log k) peor caso (datos ascendentes); ≈ O(N) esperado con orden aleatorio, porque pocos elementos entran | **O(k)** |
-| Top-K con ordenamiento | O(N log N) (O(N) si ya está ordenado) | O(N) |
-| Mejores K, A (todos + heap) | tiempo de generar + R · puntuar + O(R log k) | O(R · C) |
-| Mejores K, B (B&B) | O(P · C) peor caso (sin poda); con cota efectiva visita una fracción de P | O(C + k) |
+| Generar, exhaustiva | O(C·o + P·C²·M² + T_orden); visita todas las combinaciones, pero puede cortar el filtro de una antes de comparar todos los pares | O(C·o + R·C) |
+| Generar, backtracking | O(J·o·C·M² + T_orden), cota conservadora; J disminuye con la poda | O(C + R·C) |
+| Generar, CSP (forward checking + MRV) | O(J·C·o²·M² + T_orden), cota conservadora por filtrar dominios en cada nodo | O(C²·o + R·C), incluyendo dominios vivos de todos los marcos |
+| Puntuar un horario | t_s | O(m) |
+| Top-K con heap | O(N·C·log(k+1)) peor caso con desempates de hasta C NRC; si la comparación es constante se elimina C | O(k) referencias a resultados de entrada existentes |
+| Top-K con ordenamiento | O(N·C·log(N+1)); O(N·C) si ya está ordenado | O(N) referencias a resultados existentes |
+| Mejores K, A (todos + heap) | T_CSP + R·t_s + O(R·C·log(k+1)) | O(C²·o + R·C) |
+| Mejores K, B (B&B) | O(B + J·(o·C·M² + o·log(o+1)) + R·(t_s+C·log(k+1)) + k·C·log(k+1)), cota conservadora; R puede acotarse por las hojas factibles visitadas | O(C·o + k·C + m), incluyendo los resultados nuevos conservados |
+
+Para k mayor que los resultados disponibles puede usarse min(k,R), o min(k,N)
+en Top-K, en las cotas del heap. Top-K recibe objetos ya construidos y retiene referencias;
+B&B crea un `ScheduleResult` con una tupla de hasta C NRC en cada hoja retenida:
+por eso su almacenamiento no es O(C+k). También conserva `children` de cada
+marco e `infos`. CSP crea listas filtradas para materias pendientes y los
+marcos antecesores las retienen: sumar hasta C niveles da O(C²·o), aunque un
+solo nivel tenga O(C·o). No se afirma que esos máximos ocurran en cada consulta.
 
 *Cota del branch and bound.* Para cada término del puntaje se calcula el mejor valor posible de
 cualquier completación del nodo (para pesos positivos y negativos); la suma es una cota optimista

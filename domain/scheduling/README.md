@@ -27,15 +27,18 @@ mejores = best_schedules(request, eligible_courses, method="branch_and_bound")
 
 ## Comandos (desde la raíz del repositorio)
 
-Pruebas (incluye las de I1 e I2):
+Para la entrega integrada, instalar las dependencias declaradas y ejecutar el
+runner estricto de #16, que debe estar presente junto con los módulos I1/I2/I3:
 
 ```text
-python -m unittest discover -s tests -p "test*.py"
+python scripts/run_unittest_ci.py
 ```
 
-Solo las de I3: `python -m unittest discover -s tests -p "test_i3_*.py"`. La prueba diferencial del motor
-completo (10 000 operaciones) y la equivalencia de cruces se **omiten con aviso** si faltan las piezas
-de I1/I2 en la rama (grafo y `conflicts.py` en `main`, índice AVL en la rama de integración).
+Solo las de I3: `python -m unittest discover -s tests -p "test_i3_*.py"` sirve
+para diagnóstico parcial. En ramas históricas el diferencial puede omitirse
+cuando faltan piezas de I1/I2; esa omisión no acredita una entrega integrada.
+El runner estricto debe fallar ante cualquier omisión o dependencia ausente.
+Cerrar la cadena y ejecutar sus >=10.000 operaciones completas es obligatorio.
 
 Mediciones (ver `benchmarks/README.md`):
 
