@@ -3,6 +3,10 @@
 Se combina una copia aislada de #26, main tras #20, la cadena de #23 y el aporte
 I1 #33. Los commits originales se conservan como padres de la propuesta de
 integración. No se fusionaron en main los PR pendientes ni se sustituyó su revisión.
+La copia de paquete incorpora además #25, #34 y las actualizaciones I3 hasta
+42ca2f6, incluido su diferencial con NRC e importaciones obligatorias. El
+conflicto documental se resuelve conservando exactamente el contrato bcfe478
+reconciliado por I2; no se redacta otra interfaz incompatible.
 
 `tests/test_i1_motor_cierre.py` importa obligatoriamente todas las piezas.
 Una semilla (20261130), un estado continuo y 10.000 pasos mezclan altas/bajas y

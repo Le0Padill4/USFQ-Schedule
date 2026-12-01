@@ -21,6 +21,7 @@ benchmarks/results/topk_summary.csv
 benchmarks/run_all.py
 docs/CONTRATOS_INTEGRACION.md
 docs/benchmarks_i3.md
+docs/estado/seleccion_zip_i2.md
 docs/i1/ANALISIS_GRAFO.md
 docs/i1/CIERRE_ACADEMICO_20261130.md
 docs/i1/CONTRATO_GRAFO_PROPUESTA.md
@@ -28,7 +29,11 @@ docs/i1/DIFERENCIAL_CIERRE.md
 docs/i1/EXPERIMENTOS_ENTREGA.md
 docs/i1/PROPUESTA_PERIODO.md
 docs/i1/REGLAS_Y_DEFENSA.md
+docs/i1/REVISION_COTAS_I3.md
+docs/i1/REVISION_EMPAQUETADO.md
+docs/i1/ZIP_SIN_SOBRESCRITURA.md
 docs/informe_equipo_borrador.md
+docs/informe_i3.md
 domain/__init__.py
 domain/course_index/__init__.py
 domain/course_index/avl.py
@@ -41,6 +46,7 @@ domain/curriculum_graph/rules.py
 domain/integration/__init__.py
 domain/integration/eligibility.py
 domain/integration/scheduling.py
+domain/scheduling/README.md
 domain/scheduling/__init__.py
 domain/scheduling/engine.py
 domain/scheduling/errors.py
@@ -82,12 +88,14 @@ experimentos/i2_rangos/benchmark.py
 experimentos/i2_rangos/rangos.svg
 experimentos/i2_rangos/resultados.csv
 requirements-i3-bench.txt
+scripts/empaquetar_zip.py
 scripts/run_unittest_ci.py
 spec/features/course_index.feature
 spec/features/i1_curriculum_graph.feature
 spec/features/i1_curriculum_rules.feature
 spec/features/i1_diferencial_cierre.feature
 spec/features/i1_eligibility_candidates.feature
+spec/features/i1_packaging_preservation.feature
 spec/features/i1_periodo_scheduling.feature
 spec/features/i1_rules_candidates.feature
 spec/features/i2_conflictos.feature
@@ -95,6 +103,7 @@ spec/features/i2_materias.feature
 spec/features/i2_mixed_period_differential.feature
 spec/features/i2_nrc.feature
 spec/features/i2_scheduling_integrado.feature
+spec/features/i2_seleccion_entrega.feature
 spec/features/integracion_grafo_indice.feature
 spec/features/mcp.feature
 spec/features/planning.feature
@@ -117,11 +126,13 @@ tests/test_i2_conflicts.py
 tests/test_i2_course_index.py
 tests/test_i2_course_reference.py
 tests/test_i2_diferencial_periodos.py
+tests/test_i2_manifest_zip.py
 tests/test_i2_nrc_index.py
 tests/test_i2_scheduling_integrado.py
 tests/test_i3_benchmarks.py
 tests/test_i3_bnb.py
 tests/test_i3_differential.py
+tests/test_i3_empaquetar.py
 tests/test_i3_equivalencia_cruces.py
 tests/test_i3_generation.py
 tests/test_i3_models.py

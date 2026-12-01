@@ -4,6 +4,13 @@
 Esta versión reúne evidencia I1, I2 e I3 y señala lo que no está integrado o
 no está demostrado. No sustituye el cierre de PR ni la inspección del ZIP.
 
+La copia de revisión de #35 reúne también la propuesta de contrato #25, las
+correcciones documentales #34 y los cambios recientes de la cadena I3 hasta
+42ca2f6. Los padres originales se conservan. Es una combinación para revisión,
+no una afirmación de que todos esos PR estén ya aceptados o fusionados en main.
+El detalle teórico de scheduling está en `docs/informe_i3.md`; el de I1 en
+`docs/i1/CIERRE_ACADEMICO_20261130.md`, y las fuentes de I2 conservan sus README.
+
 ## Motor y alcance
 
 El motor prepara propuestas de horario para Computación (`1CMP`) y Matemáticas
@@ -50,10 +57,10 @@ que toda la operación exista o que su costo compartido haya sido medido.
 | --- | --- | --- |
 | Dependencias transitivas | Recorrido bajo demanda / caché invalidada al cambiar el grafo. Caché favorece consultas repetidas; recorrido evita retención e invalidación cuando cambian datos. | Experimento I1 integrado; no prueba todo el motor. |
 | Elegibilidad | Barrido / contadores por perfil. Barrido favorece perfiles efímeros; contadores amortizan su construcción en perfiles activos. | Aporte I1: candidatos AND/OR equivalentes con pertenencia y bloqueo conservador; 10.000 pasos comprobados. Los tiempos conservados pertenecen al código AND anterior, no al módulo nuevo. |
-| Consulta de rango de materias | AVL / lista ordenada con búsqueda binaria. Lista favoreció lecturas en las cargas medidas; AVL favoreció el lote grande con muchas inserciones. | Experimento I2; confirmar exposición y costo compartido en el motor final. |
-| Baja de una materia en el índice | AVL / lista ordenada. En la corrida I2 AVL favoreció bajas al inicio para N=50.000; lista favoreció bajas al final. | Baja real existe en CourseIndex; falta acordar la sincronización con grafo y ofertas. |
-| Top-K de resultados puntuados | Heap acotado / ordenar y cortar. Heap favorece K pequeño; ordenar puede favorecer K grande o datos ya ordenados. | Implementación y resultados I3 pendientes de integración en #20–#24. |
-| Mejores K horarios | Generar y seleccionar / branch and bound. La poda favorece cotas efectivas; generar y seleccionar evita el costo de cotas débiles. | Implementación y resultados I3 pendientes de integración y revisión conjunta. |
+| Consulta de rango de materias | AVL / lista ordenada con búsqueda binaria. Lista favoreció lecturas en las cargas medidas; AVL favoreció el lote grande con muchas inserciones. | Expuesta en CourseIndex y comparada con listas en la secuencia de cierre. I2 ratifica costos y escenarios del experimento. |
+| Baja de una materia en el índice | AVL / lista ordenada. En la corrida I2 AVL favoreció bajas al inicio para N=50.000; lista favoreció bajas al final. | Borra el registro del índice; no borra automáticamente reglas/ofertas. Una consulta posterior con código elegible ausente falla explícitamente. No se promete transacción global. |
+| Top-K de resultados puntuados | Heap acotado / ordenar y cortar. Heap favorece K pequeño; ordenar puede favorecer K grande o datos ya ordenados. | Código, resultados y límites I3 presentes en la copia de revisión; aceptación de la cadena pendiente. |
+| Mejores K horarios | Generar y seleccionar / branch and bound. La poda favorece cotas efectivas; generar y seleccionar evita el costo de cotas débiles. | Ambos métodos se comparan en la secuencia integrada de cierre; aceptación colectiva pendiente. |
 
 La generación exhaustiva no se cuenta como comparación válida por sí sola:
 en las mediciones I3 conservadas no ganó un escenario. No se usa esa respuesta
@@ -97,6 +104,12 @@ referencia de generación usa conjuntos de minutos. La prueba #23 de I3
 también requiere cerrar la cobertura NRC/OR y ejecutarse sin omisiones con
 todas sus dependencias. No se suman pruebas aisladas para presentarlas como
 un solo diferencial completo.
+
+La ampliación propia de #35 agrega una sola secuencia de 10.000 pasos con todos
+los métodos de scheduling, NRC/períodos, AND/OR, progreso, dependencias y rango.
+Sus contadores y límites están en `docs/i1/DIFERENCIAL_CIERRE.md`; no se suman
+a los de la corrida I2 anterior. La referencia de generación I3 mantiene sus
+listas y conjuntos de minutos y el catálogo sigue siendo pequeño y sintético.
 
 I1 conserva CSV y SVG de dependencias y habilitadas, cada uno con dos cargas,
 cuatro tamaños y tres repeticiones; los datos descartados de una corrida inicial

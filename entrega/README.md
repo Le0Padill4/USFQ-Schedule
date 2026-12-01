@@ -45,3 +45,11 @@ también a la raíz del ZIP. No se incluyen Git, entornos, ejecutables, cachés 
 el frontend PAA. El nombre con apellidos se decidirá después, según indicó el
 usuario. Se requiere revisión colectiva del contenido, operaciones e informe
 antes de convertir este paquete de revisión en entrega definitiva.
+
+La copia reúne contrato #25 e informe I3 con la corrección propuesta en #34.
+Desde esta extracción se puede volver a crear un ZIP en una carpeta externa,
+con un nombre nuevo (no sobrescribe uno existente):
+
+```sh
+python scripts/empaquetar_zip.py proyecto-revision --manifest entrega/manifest.txt --salida ../paquetes
+```
