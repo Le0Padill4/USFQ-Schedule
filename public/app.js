@@ -1,6 +1,7 @@
 import {
   DAYS, DAY_NAMES, normalizeCode, parseReq, classifyCourses, inconsistentPassed,
   parseOffering, canChoose, formatTime, missingComponents,
+  totalCredits, creditStatus, MIN_CREDITS, MAX_CREDITS,
 } from "./logic.js";
 
 const STORE_KEY = "usfq-schedule-v1";
@@ -46,6 +47,17 @@ function ctx() {
 }
 function chosenSections() {
   return state.chosen.map((k) => OFFER.find((s) => s.term === k.term && s.nrc === k.nrc)).filter(Boolean);
+}
+// Créditos de una materia: los de la malla; si no está en la malla, los de la oferta.
+function creditsFor(code, sec) {
+  const co = state.career ? malla().courses.find((x) => x.code === code) : null;
+  return co?.credits ?? sec?.credits ?? 0;
+}
+function scheduleReady() {
+  return Boolean(state.career) && creditStatus(totalCredits(chosenSections(), creditsFor)).ok;
+}
+function limits() {
+  return { maxCredits: MAX_CREDITS, creditsFor };
 }
 function sectionsFor(code) {
   return OFFER.filter((s) => s.code === code).sort((a, b) => a.section.localeCompare(b.section, "es", { numeric: true }) || a.nrc.localeCompare(b.nrc));
@@ -131,9 +143,11 @@ function renderCareer() {
   const careers = Object.values(MALLAS.careers);
   const node = el(`
     <section class="card hero">
+      <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ" onerror="this.remove()">
       <h1>Arma tu horario paso a paso</h1>
       <p class="muted">Te preguntamos qué materias ya aprobaste según tu malla, calculamos cuáles tienes habilitadas
-      y te dejamos elegir cada clase (NRC) revisando que tenga cupo y que no se cruce con las demás.</p>
+      y te dejamos elegir cada clase (NRC) revisando que tenga cupo, que no se cruce con las demás y que tu horario
+      tenga entre ${MIN_CREDITS} y ${MAX_CREDITS} créditos.</p>
       <h2 style="margin-top:20px">¿Cuál es tu carrera?</h2>
       <div class="choice-grid">
         ${careers.map((c) => `
@@ -259,7 +273,7 @@ function renderHistory() {
 
 function sectionRow(sec, chosen) {
   const isChosen = chosen.some((c) => c.nrc === sec.nrc && c.term === sec.term);
-  const check = isChosen ? { ok: true, reason: "" } : canChoose(sec, chosen);
+  const check = isChosen ? { ok: true, reason: "" } : canChoose(sec, chosen, limits());
   const seats = sec.available === null ? "—" : sec.available;
   const capacity = sec.capacity !== null ? `<span class="muted small"> / ${sec.capacity}</span>` : "";
   return `
@@ -313,11 +327,8 @@ function renderPick() {
     const s = OFFER.find((x) => x.code === code);
     return code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
   }).slice(0, 15) : [];
-  const credits = [...new Set(chosen.map((s) => s.code))].reduce((sum, code) => {
-    const co = malla().courses.find((x) => x.code === code);
-    const sec = chosen.find((s) => s.code === code);
-    return sum + (co?.credits ?? sec.credits ?? 0);
-  }, 0);
+  const credits = totalCredits(chosen, creditsFor);
+  const range = creditStatus(credits);
   const missing = missingComponents(chosen, OFFER);
 
   const node = el(`<div class="grid-2"></div>`);
@@ -394,16 +405,17 @@ function renderPick() {
         <button class="btn btn-ghost btn-sm" data-remove="${esc(s.term)}|${esc(s.nrc)}" aria-label="Quitar ${esc(s.code)}">✕</button>
       </div>`).join("") : '<p class="muted small">Aún no eliges clases.</p>'}
     ${missing.length ? `<p class="notice small" style="margin:12px 0 0">Te falta elegir: ${missing.map((m) => `${esc(m.code)} · ${esc(m.kind)}`).join(", ")}.</p>` : ""}
-    <div class="total"><span>Créditos</span><span>${credits}</span></div>
+    <div class="total"><span>Créditos (${MIN_CREDITS}–${MAX_CREDITS})</span><span>${credits}</span></div>
+    ${range.ok ? "" : `<p class="small" style="color:var(--red);margin:6px 0 0">${esc(range.reason)}</p>`}
     <div style="margin-top:16px">${weekGrid(chosen, true)}</div>
-    <button class="btn btn-red" style="width:100%;margin-top:16px" data-next ${chosen.length ? "" : "disabled"}>Ver mi horario</button>
+    <button class="btn btn-red" style="width:100%;margin-top:16px" data-next ${range.ok ? "" : "disabled"}>Ver mi horario</button>
   </section>`));
 
   node.append(left, right);
   node.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
     const [term, nrc] = b.dataset.pick.split("|");
     const sec = OFFER.find((s) => s.term === term && s.nrc === nrc);
-    if (!canChoose(sec, chosenSections()).ok) return; // doble comprobación
+    if (!canChoose(sec, chosenSections(), limits()).ok) return; // doble comprobación
     state.chosen.push({ term, nrc });
     save(); render();
   }));
@@ -476,13 +488,13 @@ function renderSchedule() {
 
 function render() {
   if (!state.career && state.step > 0) state.step = 0;
-  if (state.step === 3 && !chosenSections().length) state.step = 2;
+  if (state.step === 3 && !scheduleReady()) state.step = 2;
   stepsNav.querySelectorAll("button").forEach((b) => {
     const s = Number(b.dataset.step);
     if (s === state.step) b.setAttribute("aria-current", "step");
     else b.removeAttribute("aria-current");
     b.classList.toggle("done", s < state.step);
-    b.disabled = (s > 0 && !state.career) || (s === 3 && !chosenSections().length);
+    b.disabled = (s > 0 && !state.career) || (s === 3 && !scheduleReady());
   });
   app.replaceChildren(
     [renderCareer, renderHistory, renderPick, renderSchedule][state.step](),

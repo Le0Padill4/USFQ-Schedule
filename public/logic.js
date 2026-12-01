@@ -364,9 +364,41 @@ export function missingComponents(chosen, offer) {
  * ¿Se puede elegir la sección? Reglas: tiene cupo, no repite materia (por componente) y no se
  * cruza con lo ya elegido. Una sección sin dato de cupo se permite con aviso.
  */
-export function canChoose(section, chosen) {
+export const MIN_CREDITS = 12;
+export const MAX_CREDITS = 16;
+
+/**
+ * Créditos de una selección: cada materia cuenta una sola vez aunque tenga
+ * varios componentes (Teoría + Laboratorio). `creditsFor(code, section)`
+ * devuelve los créditos de la materia (por defecto, los de la sección).
+ */
+export function totalCredits(chosen, creditsFor = (_code, sec) => sec.credits ?? 0) {
+  const seen = new Map();
+  for (const sec of chosen) if (!seen.has(sec.code)) seen.set(sec.code, Number(creditsFor(sec.code, sec)) || 0);
+  let sum = 0;
+  for (const c of seen.values()) sum += c;
+  return sum;
+}
+
+/** Estado del horario respecto al rango de créditos permitido. */
+export function creditStatus(credits, min = MIN_CREDITS, max = MAX_CREDITS) {
+  if (credits < min) return { ok: false, reason: `Te faltan ${min - credits} créditos: el mínimo es ${min}.` };
+  if (credits > max) return { ok: false, reason: `Te pasas por ${credits - max} créditos: el máximo es ${max}.` };
+  return { ok: true, reason: "" };
+}
+
+export function canChoose(section, chosen, limits = {}) {
   if (section.available !== null && section.available <= 0) {
     return { ok: false, reason: "Sin cupo disponible" };
+  }
+  const max = limits.maxCredits ?? MAX_CREDITS;
+  const creditsFor = limits.creditsFor ?? ((_code, sec) => sec.credits ?? 0);
+  if (!chosen.some((c) => c.code === section.code)) {
+    const now = totalCredits(chosen, creditsFor);
+    const add = Number(creditsFor(section.code, section)) || 0;
+    if (now + add > max) {
+      return { ok: false, reason: `Superaría el máximo de ${max} créditos (llevas ${now}, esta materia suma ${add})` };
+    }
   }
   const same = chosen.find((c) => c.code === section.code && (c.kind ?? "") === (section.kind ?? "") && c.nrc !== section.nrc);
   if (same) {

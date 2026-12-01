@@ -68,6 +68,7 @@ p { margin: 0 0 12px; line-height: 1.5; }
   padding: 20px; margin-bottom: 16px;
 }
 .hero { padding: 32px; border-top: 4px solid var(--red); }
+.hero-logo { display: block; height: 72px; width: auto; margin: 0 0 20px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }

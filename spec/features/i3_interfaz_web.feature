@@ -42,3 +42,9 @@ Característica: Planificador web con malla real y oferta cargada
     Dado public/data/oferta.json del período 202620
     Entonces todas sus materias pertenecen a las mallas 1CMP y 1MAC o a las optativas listadas
     Y ningún registro contiene nombre, correo ni identificador de docentes
+
+  Escenario: El horario debe tener entre 12 y 16 créditos
+    Dado que elegí materias que suman 15 créditos
+    Entonces no puedo elegir otra materia de 3 créditos y el motivo dice "Superaría el máximo de 16 créditos"
+    Pero sí puedo elegir el Laboratorio de una materia ya elegida, porque no suma créditos
+    Y con menos de 12 créditos el botón "Ver mi horario" está deshabilitado e indica cuántos faltan

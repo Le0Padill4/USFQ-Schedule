@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   normalizeCode, parseReq, evalReq, classifyCourses, describeMissing, parseDays,
-  parseOffering, conflictsWith, canChoose, missingComponents,
+  parseOffering, conflictsWith, canChoose, missingComponents, totalCredits, creditStatus,
 } from "../../public/logic.js";
 
 const MALLAS = JSON.parse(readFileSync(new URL("../../public/data/mallas.json", import.meta.url), "utf8"));
@@ -174,4 +174,29 @@ test("la oferta real publicada es coherente con la malla", () => {
   }
   assert.equal(new Set(offer.map((s) => s.nrc)).size, offer.length);
   assert.ok(!/profesor|docente|mail|banner/i.test(JSON.stringify(meta.ofertas)), "no se publican datos de docentes");
+});
+
+test("los créditos cuentan una vez por materia y respetan 12–16", () => {
+  const offer = parseOffering(`nrc,codigo,tipo,dias,inicio,fin,cupos,inscritos,creditos
+C1,AAA 1001,Teoría,L,07:00,08:00,30,1,3
+C2,AAA 1001,Laboratorio,L,08:00,09:00,30,1,0
+C3,BBB 1001,Teoría,M,07:00,08:00,30,1,3
+C4,CCC 1001,Teoría,X,07:00,08:00,30,1,3
+C5,DDD 1001,Teoría,J,07:00,08:00,30,1,3
+C6,EEE 1001,Teoría,V,07:00,08:00,30,1,3
+C7,FFF 1001,Teoría,S,07:00,08:00,30,1,3`);
+  const [c1, c2, c3, c4, c5, c6, c7] = offer;
+  assert.equal(totalCredits([c1, c2]), 3);
+  assert.equal(creditStatus(9).ok, false);
+  assert.match(creditStatus(9).reason, /faltan 3/);
+  assert.equal(creditStatus(12).ok, true);
+  assert.equal(creditStatus(16).ok, true);
+  assert.equal(creditStatus(17).ok, false);
+  const five = [c1, c3, c4, c5, c6];          // 15 créditos
+  const r = canChoose(c7, five);              // 15 + 3 = 18 > 16
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /máximo de 16 créditos/);
+  assert.equal(canChoose(c2, [c1, c3, c4, c5, c6]).ok, true);  // el laboratorio no suma
+  const byMalla = (code) => (code === "FFF 1001" ? 1 : 3);
+  assert.equal(canChoose(c7, five, { creditsFor: byMalla }).ok, true); // 15 + 1 = 16
 });

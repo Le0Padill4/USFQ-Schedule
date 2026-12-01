@@ -17,7 +17,10 @@ Vercel con `vercel.json` (`outputDirectory: public`, sin paso de build).
    - el NRC no tiene cupo disponible;
    - ya se eligió otro NRC de la misma materia;
    - se cruza con un NRC ya elegido (se indica el día y la franja del cruce).
+   - la materia haría pasar el horario de **16 créditos**.
    Si la oferta no trae el dato de cupo, se permite elegir y se avisa.
+   Los créditos se cuentan una vez por materia (con los de la malla), aunque tenga
+   Teoría y Laboratorio. **Mi horario** solo se habilita con **12 a 16 créditos**.
 4. **Mi horario:** cuadrícula semanal, lista de NRC, copiar NRC e imprimir/PDF.
 
 El progreso se guarda en `localStorage` del navegador.
@@ -107,5 +110,5 @@ porque el navegador bloquea `fetch` de archivos locales.
 
 ## Logo
 
-`public/assets/logo-usfq.png` no está en el repositorio (marca de la universidad);
-ver `public/assets/README.md`.
+`public/assets/logo-usfq.png` (proporcionado por el equipo) se muestra en la barra
+superior y en la portada; ver `public/assets/README.md`.
