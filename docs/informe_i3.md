@@ -105,12 +105,12 @@ espacio de búsqueda, `R` el número de horarios factibles y `N` el número de r
 |---|---|---|
 | Generar, exhaustiva | Θ(P · C²) en todos los casos (visita todo y filtra por pares) | O(R · C) por la salida |
 | Generar, backtracking | O(P · C) peor caso; poda por cruces y por límites de créditos | O(C) pila + O(R · C) salida |
-| Generar, CSP (forward checking + MRV) | O(P · C · o) peor caso; poda antes que backtracking, ejecuta menos comprobaciones por nodo | O(C · o) dominios + O(R · C) salida |
+| Generar, CSP (forward checking + MRV) | O(P · C · o) peor caso; poda antes que backtracking, ejecuta menos comprobaciones por nodo | O(C² · o) dominios (cada uno de los ≤ C marcos recursivos retiene su copia) + O(R · C) salida |
 | Puntuar un horario | O(m log m), m = reuniones del horario (≤ ~30) | O(m) |
 | Top-K con heap | O(N log k) peor caso (datos ascendentes); ≈ O(N) esperado con orden aleatorio, porque pocos elementos entran | **O(k)** |
 | Top-K con ordenamiento | O(N log N) (O(N) si ya está ordenado) | O(N) |
 | Mejores K, A (todos + heap) | tiempo de generar + R · puntuar + O(R log k) | O(R · C) |
-| Mejores K, B (B&B) | O(P · C) peor caso (sin poda); con cota efectiva visita una fracción de P | O(C + k) |
+| Mejores K, B (B&B) | O(P · C) peor caso (sin poda); con cota efectiva visita una fracción de P | O(C) pila + O(k · C) para los k resultados de hasta C NRC cada uno |
 
 *Cota del branch and bound.* Para cada término del puntaje se calcula el mejor valor posible de
 cualquier completación del nodo (para pesos positivos y negativos); la suma es una cota optimista

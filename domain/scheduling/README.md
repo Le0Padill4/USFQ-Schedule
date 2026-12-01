@@ -34,8 +34,8 @@ python -m unittest discover -s tests -p "test*.py"
 ```
 
 Solo las de I3: `python -m unittest discover -s tests -p "test_i3_*.py"`. La prueba diferencial del motor
-completo (10 000 operaciones) y la equivalencia de cruces se **omiten con aviso** si faltan las piezas
-de I1/I2 en la rama (grafo y `conflicts.py` en `main`, índice AVL en la rama de integración).
+completo (10 000 operaciones) y la equivalencia de cruces son **obligatorias**: importan el grafo de I1, `CourseIndex`/`NRCIndex` de I2 y `conflicts.py`;
+si falta una pieza la prueba falla, no se omite (`python scripts/run_unittest_ci.py` falla ante cualquier omisión).
 
 Mediciones (ver `benchmarks/README.md`):
 
