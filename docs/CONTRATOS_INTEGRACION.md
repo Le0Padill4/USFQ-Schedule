@@ -145,6 +145,41 @@ horario. El catálogo del llamador no se modifica.
 La implementación y referencia de generación de #19 filtran por período;
 las pruebas del motor completo deben continuar comprobando esta frontera.
 
+## Capa de servicios (propuesta U1, post-entrega)
+
+`services/` es el único punto de entrada para la API, el MCP y la web. No
+reimplementa reglas: llama a `CurriculumRules.report` (I1), `CourseIndex`,
+`NRCIndex`, `prepare_scheduling` y `conflicts` (I2), y a `build_problem`,
+`best_schedules_bnb`, `generate_backtracking` y `top_k_heap` (I3). Las
+respuestas son diccionarios JSON; detalle en `docs/servicios.md`.
+
+Decisiones que tocan los contratos de arriba y que deben revisar sus dueños:
+
+- **Expresiones de la malla pública.** Se convierten a grupos Y de alternativas O
+  por distribución; una prueba compara el resultado con la expresión original.
+  `ESLEXO>=n` y `GREXO>=1` se registran como códigos de condición. Las
+  alternativas de otras carreras (p. ej. `MAT 1301`) entran como cursos con
+  `known=False`, sin inventar sus reglas.
+- **Componentes.** Teoría, Ejercicios y Laboratorio de una misma materia forman
+  una sola `Offering` compuesta con NRC `"4090+4097"`. La oferta pública no
+  indica qué paralelos van juntos, así que se permite cualquier combinación sin
+  cruce. Los paralelos con el mismo horario se agrupan y se usa el de más cupo;
+  los demás se devuelven como `equivalentes`.
+- **Créditos.** El horario debe sumar entre 12 y 16 créditos (política del
+  producto). `EligibleCourse` exige `credits >= 1`, así que las materias de 0
+  créditos (niveles de inglés `ESL 000x`) no se generan. **Pendiente de I3:**
+  decidir si el dominio acepta 0 créditos.
+- **Presupuesto de búsqueda.** El branch and bound no poda empates, que son la
+  regla para el desempate determinista por NRC. Con la oferta real hay muchos
+  empates, y una búsqueda amplia se vuelve lenta. Medido en el entorno de
+  desarrollo:
+  - 6 opcionales sin preferencias: unos 20 s;
+  - 9 opcionales: 340 s.
+
+  Por eso el servicio cuenta los nodos con `Stats` y corta en 400 000 nodos con
+  `SEARCH_LIMIT`, y limita una búsqueda a 8 materias. **Pendiente de I3:**
+  mejorar la cota o el manejo de empates en `domain/scheduling/optimize.py`.
+
 ## Errores y límites entre capas
 
 - I1 usa GraphError con código para progreso inválido, cursos desconocidos,
