@@ -1,20 +1,22 @@
-"""Casos de uso académicos. API REST, MCP y pruebas entran por aquí.
+"""Casos de uso académicos. API REST, MCP, web y pruebas entran por aquí.
 
 Cada decisión sale de ``domain/``:
-- elegibilidad Y/O: ``CurriculumRules.report`` (I1);
-- índices y preparación por período: ``CourseIndex``, ``NRCIndex`` y
-  ``prepare_scheduling`` (I2, #26);
-- cruces: ``domain.course_index.conflicts`` (I2);
-- generación, Top-K con heap y branch and bound: ``domain.scheduling`` (I3).
+- elegibilidad Y/O: ``CurriculumRules.report`` sobre ``CurriculumGraph``;
+- índices y preparación por período: ``CourseIndex`` (AVL), ``NRCIndex`` y
+  ``prepare_scheduling``;
+- cruces: ``domain.course_index.conflicts``;
+- generación (backtracking/CSP), branch and bound y Top-K con heap:
+  ``domain.scheduling``.
 
-Esta capa solo traduce formatos, aplica la política de 12 a 16 créditos y arma
-los componentes (teoría + ejercicios/laboratorio) de una misma materia. Las
-respuestas son diccionarios JSON para que la API y el MCP devuelvan lo mismo.
+Esta capa traduce formatos y aplica la política del producto: 12 a 16 créditos,
+componentes vinculados («Agrupado con»), cupos, restricciones de registro del
+catálogo, profesores preferidos o evitados y límites de búsqueda. Las respuestas
+son diccionarios JSON para que la API, el MCP y la web devuelvan lo mismo.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from itertools import combinations, product
+from itertools import combinations
 from typing import Iterable
 
 from domain.course_index.conflicts import Interval, conflicts
@@ -32,25 +34,33 @@ from domain.scheduling import (
     best_schedules_bnb,
     build_problem,
     generate_backtracking,
-    meetings_overlap,
     score_schedule,
     top_k_heap,
 )
 
-from .catalogo import COMPONENTES, DIAS, Catalogo, Malla, Seccion, cargar_json
+from .catalogo import DIAS, Catalogo, Malla, Seccion, cargar_json
 from .requisitos import condiciones_cumplidas, describir_faltantes, es_condicion
+from .restricciones_seccion import revisar
+from .vinculos import Combinacion, combinaciones, motivo_incompatible
 
 CREDITOS_MIN = 12
 CREDITOS_MAX = 16
 K_MAX = 50
 MAX_SUGERIDAS = 5
 MAX_PEDIDAS = 8
-# Nodos que puede visitar el branch and bound antes de pedir que se acote la búsqueda.
-# En el entorno de desarrollo, 1,5 millones de nodos tomaron ~22 s con la oferta 202620;
-# 400 000 mantiene la respuesta en pocos segundos para una función sin servidor.
+# Nodos que puede visitar la búsqueda antes de cortar. En el entorno de desarrollo,
+# 1,5 millones de nodos tomaron ~22 s con la oferta 202620.
 PRESUPUESTO_NODOS = 400_000
+# Si la búsqueda exacta se corta, se repite con a lo sumo estas opciones por materia
+# y el resultado se marca como parcial (válido, pero sin garantía de ser el mejor).
+OPCIONES_REDUCIDAS = 3
 METODOS = ("branch_and_bound", "backtracking")
 SEPARADOR = "+"
+REGLAS_DESCONOCIDAS = (
+    "Correquisitos: la malla pública no los publica; no se verifican.",
+    "Notas mínimas y requisitos de graduación: no se modelan.",
+    "Equivalencias: solo las que declara el estudiante; no hay tabla oficial cargada.",
+)
 
 
 class ErrorServicio(ValueError):
@@ -79,7 +89,9 @@ def _seccion(s: Seccion) -> dict:
         "periodo": s.periodo, "nrc": s.nrc, "codigo": s.codigo, "nombre": s.nombre, "tipo": s.tipo,
         "componente": s.componente, "paralelo": s.paralelo, "creditos": s.creditos, "cupos": s.cupos,
         "inscritos": s.inscritos, "disponibles": s.disponibles, "llena": s.llena, "lugar": s.lugar,
-        "docente": s.docente,
+        "docentes": list(s.docentes), "docente": s.docente, "docente_asignado": bool(s.docentes),
+        "vinculos": list(s.vinculos), "liga": s.liga,
+        "restricciones": {k: list(v) for k, v in s.restricciones},
         "reuniones": [_reunion(m) for m in s.reuniones],
     }
 
@@ -88,12 +100,24 @@ def _intervalos(reuniones: Iterable[Meeting]) -> list[Interval]:
     return [Interval(m.day, m.start_minute, m.end_minute) for m in reuniones]
 
 
+def _se_cruzan(a: Iterable[Meeting], b: Iterable[Meeting]) -> bool:
+    return conflicts(_intervalos(a), _intervalos(b))
+
+
+def _nombres(lista: Iterable[str] | None) -> set[str]:
+    if lista is None:
+        return set()
+    if isinstance(lista, (str, bytes)):
+        raise ErrorServicio("INVALID_TEACHERS", "los profesores van en una lista de nombres")
+    return {str(n).strip().casefold() for n in lista if str(n).strip()}
+
+
 @dataclass(frozen=True)
 class _Opcion:
-    """Una combinación de componentes de una materia (p. ej. teoría + ejercicios)."""
+    """Una combinación vinculada de componentes de una materia, tal como la ve el motor."""
     oferta: Offering
-    secciones: tuple[Seccion, ...]
-    equivalentes: dict[str, tuple[str, ...]]  # nrc elegido -> otros NRC con el mismo horario
+    combinacion: Combinacion
+    equivalentes: tuple[tuple[str, ...], ...]  # otras combinaciones con el mismo horario
 
 
 class _BusquedaExcedida(Exception):
@@ -178,102 +202,216 @@ class ServicioAcademico:
         if materia is None:
             raise ErrorServicio("UNKNOWN_COURSE", f"{codigo!r} no está en la malla {carrera}", 404)
         nombres = self.catalogo.nombres
+        propios = {m.codigo for m in malla.materias}
         dependientes = [m.codigo for m in malla.materias if any(codigo in g for g in m.grupos)]
         return {"carrera": carrera, "codigo": codigo, "nombre": materia.nombre, "requisito": materia.requisito,
-                "grupos": [[{"codigo": c, "nombre": nombres.get(c, ""), "condicion": es_condicion(c)} for c in g]
+                "grupos": [[{"codigo": c, "nombre": nombres.get(c, ""), "condicion": es_condicion(c),
+                             "externo": not es_condicion(c) and c not in propios} for c in g]
                            for g in materia.grupos],
                 # Todas las alternativas alcanzables: no son todas obligatorias.
                 "dependencias_posibles": [c for c in malla.reglas.potential_dependencies(codigo) if not es_condicion(c)],
                 "habilita": dependientes}
 
-    def oferta(self, periodo: str, codigo: str | None = None, carrera: str | None = None) -> dict:
+    def oferta(self, periodo: str, codigo: str | None = None, carrera: str | None = None,
+               profesor: str | None = None) -> dict:
         p = self._periodo(periodo)
         codigos_malla = {m.codigo for m in self._malla(carrera).materias} if carrera else None
+        q = profesor.strip().casefold() if isinstance(profesor, str) and profesor.strip() else None
         secciones = [s for s in p.secciones
-                     if (codigo is None or s.codigo == codigo) and (codigos_malla is None or s.codigo in codigos_malla)]
+                     if (codigo is None or s.codigo == codigo) and (codigos_malla is None or s.codigo in codigos_malla)
+                     and (q is None or any(q in d.casefold() for d in s.docentes))]
         return {"periodo": p.codigo, "nombre": p.nombre, "fuente": p.fuente, "consultado": p.consultado,
                 "secciones": [_seccion(s) for s in secciones]}
 
+    def profesores(self, periodo: str, texto: str | None = None, codigo: str | None = None) -> dict:
+        """Docentes publicados en el período, con sus materias y NRC (para buscar y filtrar)."""
+        p = self._periodo(periodo)
+        q = texto.strip().casefold() if isinstance(texto, str) and texto.strip() else None
+        indice: dict[str, dict] = {}
+        sin_asignar = 0
+        for s in p.secciones:
+            if codigo is not None and s.codigo != codigo:
+                continue
+            if not s.docentes:
+                sin_asignar += 1
+            for d in s.docentes:
+                if q and q not in d.casefold():
+                    continue
+                item = indice.setdefault(d, {"nombre": d, "materias": set(), "nrcs": []})
+                item["materias"].add(s.codigo)
+                item["nrcs"].append(s.nrc)
+        lista = [dict(v, materias=sorted(v["materias"])) for _, v in sorted(indice.items())]
+        return {"periodo": periodo, "profesores": lista, "nrcs_sin_docente": sin_asignar}
+
     # ------------------------------------------------------------------ elegibilidad
-    def _aprobadas(self, malla: Malla, aprobadas: Iterable[str], ingles_exonerado: int, exoneracion_posgrado: bool):
+    def _aprobadas(self, malla: Malla, aprobadas: Iterable[str], ingles_exonerado: int, exoneracion_posgrado: bool,
+                   equivalencias: dict | None = None):
         if isinstance(aprobadas, (str, bytes)):
             raise ErrorServicio("INVALID_PASSED", "aprobadas debe ser una lista de códigos")
         if isinstance(ingles_exonerado, bool) or not isinstance(ingles_exonerado, int) or not 0 <= ingles_exonerado <= 7:
             raise ErrorServicio("INVALID_PASSED", "ingles_exonerado debe ser un nivel entre 0 y 7")
+        equivalencias = dict(equivalencias or {})
         conocidos = {r.code for r in malla.reglas.snapshot()[1]}
         usadas, ignoradas = [], []
-        for c in aprobadas:
+        for c in list(aprobadas) + list(equivalencias):
             if isinstance(c, str) and c in conocidos and not es_condicion(c):
                 if c not in usadas:
                     usadas.append(c)
-            else:
+            elif c not in ignoradas:
                 ignoradas.append(c)
         cumplidas = condiciones_cumplidas(malla.condiciones, ingles_exonerado, exoneracion_posgrado)
         return usadas, ignoradas, set(usadas) | cumplidas
 
     def elegibilidad(self, carrera: str, aprobadas: Iterable[str] = (), ingles_exonerado: int = 0,
-                     exoneracion_posgrado: bool = False) -> dict:
+                     exoneracion_posgrado: bool = False, equivalencias: dict | None = None,
+                     periodo: str | None = None) -> dict:
+        """Estados: ``aprobada``, ``habilitada`` o ``bloqueada`` (con el requisito que falta).
+
+        ``equivalencias`` = {código de la malla: texto de la equivalencia declarada}.
+        Con ``periodo`` se indica además si la materia tiene NRC en ese período.
+        """
         malla = self._malla(carrera)
-        usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado)
+        equivalencias = dict(equivalencias or {})
+        usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado,
+                                                       equivalencias)
         try:
             reporte = {e.code: e for e in malla.reglas.report(carrera, cumplidos)}
         except GraphError as exc:
             raise ErrorServicio(exc.code, str(exc)) from exc
         estados = {"PASSED": "aprobada", "ELIGIBLE": "habilitada", "UNSATISFIED_PREREQUISITES": "bloqueada",
-                   "UNKNOWN_RULES": "sin_reglas", "UNSUPPORTED_COREQUISITE": "correquisito"}
+                   "UNKNOWN_RULES": "desconocida", "UNSUPPORTED_COREQUISITE": "desconocida"}
+        oferta = None
+        if periodo is not None:
+            oferta = {}
+            for s in self._periodo(periodo).secciones:
+                oferta[s.codigo] = oferta.get(s.codigo, 0) + 1
+        propios = {m.codigo for m in malla.materias}
         materias, avisos = [], []
         for m in malla.materias:
             e = reporte[m.codigo]
             item = {"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre": m.semestre,
-                    "estado": estados[e.status], "marcador": m.marcador}
+                    "estado": estados[e.status], "marcador": m.marcador, "requisito": m.requisito}
+            if e.status == "PASSED":
+                item["origen"] = "equivalencia" if m.codigo in equivalencias else "aprobada"
+                if m.codigo in equivalencias:
+                    item["equivalencia"] = str(equivalencias[m.codigo])
             if e.status == "UNSATISFIED_PREREQUISITES":
                 item["faltan"] = [list(g) for g in e.missing_groups]
-                item["descripcion"] = describir_faltantes(e.missing_groups, self.catalogo.nombres)
+                item["motivo"] = "Debe aprobar " + describir_faltantes(e.missing_groups, self.catalogo.nombres)
+            externos = sorted({c for g in m.grupos for c in g if c not in propios and not es_condicion(c)})
+            if externos:
+                item["requisitos_externos"] = externos
+            if oferta is not None:
+                item["secciones_en_periodo"] = oferta.get(m.codigo, 0)
             if e.status == "PASSED" and m.grupos and not all(any(c in cumplidos for c in g) for g in m.grupos):
                 avisos.append({"codigo": m.codigo, "mensaje": "marcada como aprobada sin su prerrequisito"})
             materias.append(item)
         total = sum(m.creditos for m in malla.materias)
         aprobados = sum(m.creditos for m in malla.materias if m.codigo in cumplidos)
+        conteo = {k: sum(1 for x in materias if x["estado"] == k) for k in ("aprobada", "habilitada", "bloqueada")}
         return {"carrera": carrera, "version": malla.reglas.version, "aprobadas": usadas, "ignoradas": ignoradas,
+                "ingles_exonerado": ingles_exonerado, "exoneracion_posgrado": exoneracion_posgrado,
                 "creditos": {"aprobados": aprobados, "pendientes": total - aprobados, "total": total},
-                "materias": materias, "avisos": avisos}
+                "conteo": conteo, "materias": materias, "avisos": avisos,
+                "reglas_desconocidas": list(REGLAS_DESCONOCIDAS)}
 
-    # ------------------------------------------------------------------ opciones por materia
-    def _opciones(self, periodo: str, codigo: str, incluir_llenas: bool, fijados: set[str],
-                  meta: tuple[str, str]) -> tuple[list[_Opcion], dict]:
+    # ------------------------------------------------------------------ componentes vinculados
+    def _secciones_utiles(self, periodo: str, codigo: str, carrera: str, *, incluir_llenas: bool,
+                          fijados: set[str], nivel: str | None, evitar: set[str]) -> tuple[list[Seccion], dict, list]:
+        """Secciones de ``codigo`` que el estudiante puede tomar, y por qué se descartaron las demás."""
         p = self._periodo(periodo)
-        secciones = [s for s in p.secciones if s.codigo == codigo]
-        motivo = {"sin_horario": [s.nrc for s in secciones if not s.reuniones],
-                  "llenas": [s.nrc for s in secciones if s.llena and s.reuniones]}
-        por_componente: dict[str, list[Seccion]] = {}
-        for s in secciones:
-            if not s.reuniones or (s.llena and not incluir_llenas and s.nrc not in fijados):
+        todas = [s for s in p.secciones if s.codigo == codigo]
+        descartes = {"sin_horario": [], "llenas": [], "restringidas": [], "profesor_evitado": []}
+        sin_verificar: list[str] = []
+        utiles = []
+        for s in todas:
+            if not s.reuniones:
+                descartes["sin_horario"].append(s.nrc)
                 continue
-            por_componente.setdefault(s.componente, []).append(s)
-        # Un NRC fijado restringe su componente a ese NRC.
-        for comp, lista in por_componente.items():
-            elegidos = [s for s in lista if s.nrc in fijados]
-            if elegidos:
-                por_componente[comp] = elegidos
-        # Paralelos con el mismo horario son equivalentes para el motor: se usa el de más cupo.
-        grupos_comp = []
-        for comp in sorted(por_componente, key=lambda c: COMPONENTES.index(c) if c in COMPONENTES else 99):
-            por_horario: dict[tuple[Meeting, ...], list[Seccion]] = {}
-            for s in por_componente[comp]:
-                por_horario.setdefault(s.reuniones, []).append(s)
-            grupos_comp.append([sorted(v, key=lambda s: (-s.disponibles, s.nrc)) for v in por_horario.values()])
-        if not grupos_comp:
-            return [], motivo
-        opciones = []
-        for combo in product(*grupos_comp):
-            elegidas = tuple(g[0] for g in combo)
-            reuniones = tuple(sorted(m for s in elegidas for m in s.reuniones))
-            if any(meetings_overlap(a, b) for a, b in combinations(reuniones, 2)):
+            if s.llena and not incluir_llenas and s.nrc not in fijados:
+                descartes["llenas"].append(s.nrc)
                 continue
-            nrc = SEPARADOR.join(s.nrc for s in elegidas)
-            oferta = Offering(periodo, nrc, codigo, "/".join(s.paralelo for s in elegidas), "", reuniones, *meta)
-            opciones.append(_Opcion(oferta, elegidas, {g[0].nrc: tuple(s.nrc for s in g[1:]) for g in combo}))
-        return opciones, motivo
+            rev = revisar(s, carrera, nivel)
+            if not rev.permitida:
+                descartes["restringidas"].append({"nrc": s.nrc, "motivos": rev.motivos})
+                continue
+            if evitar and s.nrc not in fijados and s.docentes and all(d.casefold() in evitar for d in s.docentes):
+                descartes["profesor_evitado"].append(s.nrc)
+                continue
+            sin_verificar.extend(rev.sin_verificar)
+            utiles.append(s)
+        return utiles, descartes, sin_verificar
+
+    def _combinaciones(self, secciones: list[Seccion], fijados: set[str], preferidos: set[str]):
+        combos, estado = combinaciones(secciones)
+        if fijados:
+            con_fijo = [c for c in combos if fijados & set(c.nrcs)]
+            if con_fijo:
+                combos = con_fijo
+        if preferidos:
+            con_pref = [c for c in combos if any(d.casefold() in preferidos for s in c.secciones for d in s.docentes)]
+            if con_pref:  # si ningún paralelo tiene al profesor preferido, se usan todos
+                combos = con_pref
+        return combos, estado
+
+    def componentes(self, periodo: str, carrera: str, nrc: str, seleccion: Iterable[str] = (), *,
+                    nivel: str | None = None, incluir_llenas: bool = False) -> dict:
+        """Elige los ejercicios/laboratorios vinculados a ``nrc`` que mejor encajan con ``seleccion``.
+
+        Devuelve la combinación elegida (o ``None`` con el motivo), las alternativas
+        válidas y los NRC del mismo curso que no se pueden usar con su motivo.
+        """
+        p = self._periodo(periodo)
+        por_nrc = {s.nrc: s for s in p.secciones}
+        if nrc not in por_nrc:
+            raise ErrorServicio("UNKNOWN_NRC", f"NRC {nrc} no existe en {periodo}", 404)
+        base = por_nrc[nrc]
+        otras = [por_nrc[n] for n in dict.fromkeys(str(x) for x in seleccion) if n in por_nrc and
+                 por_nrc[n].codigo != base.codigo]
+        mismas = [s for s in p.secciones if s.codigo == base.codigo]
+        combos, estado = combinaciones([s for s in mismas if s.reuniones])
+        combos = [c for c in combos if nrc in c.nrcs]
+        validas, rechazadas = [], []
+        for c in combos:
+            motivos = []
+            for s in c.secciones:
+                if s.llena and not incluir_llenas and s.nrc != nrc:
+                    motivos.append(f"{s.componente} {s.nrc} sin cupo")
+                rev = revisar(s, carrera, nivel)
+                motivos.extend(rev.motivos)
+                for o in otras:
+                    if _se_cruzan(s.reuniones, o.reuniones):
+                        motivos.append(f"{s.nrc} se cruza con {o.codigo} ({o.nrc})")
+            (rechazadas if motivos else validas).append((c, motivos))
+        incompatibles = []
+        for s in mismas:
+            if s.componente == base.componente or any(s.nrc in c.nrcs for c in combos):
+                continue
+            incompatibles.append({"nrc": s.nrc, "componente": s.componente,
+                                  "motivo": motivo_incompatible(base, s) or "sin combinación válida"})
+
+        def clave(par):
+            c, _ = par
+            dias_nuevos = len({m.day for s in c.secciones for m in s.reuniones} -
+                              {m.day for o in otras for m in o.reuniones})
+            return (-min(s.disponibles for s in c.secciones), dias_nuevos, c.nrcs)
+
+        validas.sort(key=clave)
+        def fmt(c, motivos=()):
+            return {"nrcs": list(c.nrcs), "secciones": [_seccion(s) for s in c.secciones], "motivos": list(motivos)}
+        elegida = fmt(validas[0][0]) if validas else None
+        motivo = None
+        if not validas:
+            if estado != "compatible":
+                motivo = "el catálogo no publica cómo se vinculan los componentes de esta materia"
+            elif not combos:
+                motivo = "no hay componentes vinculados a este NRC sin cruce entre ellos"
+            else:
+                motivo = "todas las combinaciones vinculadas tienen cruce, falta de cupo o restricción"
+        return {"periodo": periodo, "codigo": base.codigo, "nrc": nrc, "vinculacion": estado,
+                "elegida": elegida, "motivo": motivo,
+                "alternativas": [fmt(c) for c, _ in validas[1:]],
+                "rechazadas": [fmt(c, m) for c, m in rechazadas], "incompatibles": incompatibles}
 
     # ------------------------------------------------------------------ horarios
     def _preferencias(self, datos: dict | None) -> Preferences:
@@ -284,7 +422,10 @@ class ServicioAcademico:
         extra = set(datos) - permitidos
         if extra:
             raise ErrorServicio("INVALID_PREFERENCES", f"preferencias desconocidas: {sorted(extra)}")
-        return Preferences(**datos, **rangos)
+        try:
+            return Preferences(**datos, **rangos)
+        except (TypeError, ScheduleError) as exc:
+            raise ErrorServicio("INVALID_PREFERENCES", str(exc)) from exc
 
     @staticmethod
     def _franja(f) -> Meeting:
@@ -298,13 +439,32 @@ class ServicioAcademico:
         except (KeyError, TypeError, ValueError, ScheduleError) as exc:
             raise ErrorServicio("INVALID_RANGE", f"franja inválida: {f!r}") from exc
 
+    @staticmethod
+    def _agrupar(combos: list[Combinacion], periodo: str, codigo: str, meta) -> list[_Opcion]:
+        """Combinaciones con el mismo horario son equivalentes para el motor: queda la de más cupo."""
+        grupos: dict[tuple, list[Combinacion]] = {}
+        for c in combos:
+            grupos.setdefault(tuple(s.reuniones for s in c.secciones), []).append(c)
+        opciones = []
+        for lista in grupos.values():
+            lista.sort(key=lambda c: (-min(s.disponibles for s in c.secciones), c.nrcs))
+            c = lista[0]
+            reuniones = tuple(sorted(m for s in c.secciones for m in s.reuniones))
+            oferta = Offering(periodo, SEPARADOR.join(c.nrcs), codigo, "/".join(s.paralelo for s in c.secciones),
+                              " / ".join(sorted({d for s in c.secciones for d in s.docentes})), reuniones, *meta)
+            opciones.append(_Opcion(oferta, c, tuple(x.nrcs for x in lista[1:])))
+        return opciones
+
     def generar_horarios(self, periodo: str, carrera: str, aprobadas: Iterable[str] = (), *,
                          requeridas: Iterable[str] = (), opcionales: Iterable[str | tuple[str, int]] = (),
                          fijados: Iterable[str] = (), dias_bloqueados: Iterable[int] = (),
                          franjas_bloqueadas: Iterable = (), preferencias: dict | None = None,
+                         profesores_preferidos: Iterable[str] | None = None,
+                         profesores_evitar: Iterable[str] | None = None,
                          creditos_min: int = CREDITOS_MIN, creditos_max: int = CREDITOS_MAX, k: int = 10,
                          metodo: str = "branch_and_bound", incluir_llenas: bool = False,
                          ingles_exonerado: int = 0, exoneracion_posgrado: bool = False,
+                         equivalencias: dict | None = None, nivel: str | None = None,
                          presupuesto_nodos: int = PRESUPUESTO_NODOS) -> dict:
         malla = self._malla(carrera)
         p = self._periodo(periodo)
@@ -318,7 +478,11 @@ class ServicioAcademico:
         if not CREDITOS_MIN <= creditos_min <= creditos_max <= CREDITOS_MAX:
             raise ErrorServicio("INVALID_RANGE",
                                 f"el horario debe tener entre {CREDITOS_MIN} y {CREDITOS_MAX} créditos")
-        usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado)
+        preferidos, evitar = _nombres(profesores_preferidos), _nombres(profesores_evitar)
+        if preferidos & evitar:
+            raise ErrorServicio("INVALID_TEACHERS", "un profesor no puede estar a la vez en preferidos y evitar")
+        usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado,
+                                                       equivalencias)
         reporte = malla.reglas.report(carrera, cumplidos)
         habilitadas = [e.code for e in reporte if e.status == "ELIGIBLE"]
         por_codigo = {m.codigo: m for m in malla.materias}
@@ -331,10 +495,10 @@ class ServicioAcademico:
             opc.append((o, 1) if isinstance(o, str) else (o[0], int(o[1])))
         sugeridas = False
         if not requeridas and not opc:
-            # Sin pedido explícito: todas las programables, con prioridad a los semestres más bajos.
+            # Sin pedido explícito: las de los semestres más bajos, hasta MAX_SUGERIDAS materias.
             sugeridas = True
-            # Se toman las de los semestres más bajos hasta MAX_SUGERIDAS materias.
-            candidatas = sorted(programables, key=lambda c: (por_codigo[c].orden, c))[:MAX_SUGERIDAS]
+            candidatas = [c for c in sorted(programables, key=lambda c: (por_codigo[c].orden, c))
+                          if any(s.codigo == c for s in p.secciones)][:MAX_SUGERIDAS]
             numeros = sorted({por_codigo[c].orden for c in candidatas})
             opc = [(c, len(numeros) - numeros.index(por_codigo[c].orden)) for c in candidatas]
         pedidas = requeridas + [c for c, _ in opc]
@@ -347,7 +511,9 @@ class ServicioAcademico:
                 materia = por_codigo[c]
                 razon = ("es una casilla genérica de la malla, elige la materia concreta" if materia.marcador else
                          "tiene 0 créditos y el motor exige créditos ≥ 1" if materia.creditos < 1 else
-                         "no está habilitada con las materias aprobadas")
+                         "ya está aprobada" if c in cumplidos else
+                         "no está habilitada: " + describir_faltantes(
+                             next(e.missing_groups for e in reporte if e.code == c), self.catalogo.nombres))
                 raise ErrorServicio("NOT_ELIGIBLE", f"{c} {razon}")
 
         fijados = {str(n) for n in fijados}
@@ -361,11 +527,19 @@ class ServicioAcademico:
         meta = (p.fuente or "catalogo", p.consultado or "sin-fecha")
         opciones: dict[str, _Opcion] = {}
         ofertas: list[Offering] = []
-        sin_opciones = {}
+        sin_opciones, sin_verificar = {}, []
         for c in pedidas:
-            lista, motivo = self._opciones(periodo, c, incluir_llenas, fijados, meta)
+            utiles, descartes, avisos = self._secciones_utiles(periodo, c, carrera, incluir_llenas=incluir_llenas,
+                                                               fijados=fijados, nivel=nivel, evitar=evitar)
+            combos, estado = self._combinaciones(utiles, fijados, preferidos)
+            for n in fijados:
+                if nrc_validos[n].codigo == c and not any(n in x.nrcs for x in combos):
+                    raise ErrorServicio("NO_LINKED_COMPONENTS",
+                                        f"el NRC fijado {n} no tiene componentes vinculados disponibles")
+            lista = self._agrupar(combos, periodo, c, meta)
             if not lista:
-                sin_opciones[c] = motivo
+                sin_opciones[c] = dict(descartes, vinculacion=estado)
+            sin_verificar.extend(a for a in avisos if a not in sin_verificar)
             for o in lista:
                 opciones[o.oferta.nrc] = o
                 ofertas.append(o.oferta)
@@ -376,7 +550,7 @@ class ServicioAcademico:
         pins = []
         for c in pedidas:
             elegidos = [o.oferta.nrc for o in opciones.values()
-                        if o.oferta.course_code == c and any(s.nrc in fijados for s in o.secciones)]
+                        if o.oferta.course_code == c and any(n in fijados for n in o.combinacion.nrcs)]
             if len(elegidos) == 1:
                 pins.append((c, elegidos[0]))
         try:
@@ -387,23 +561,25 @@ class ServicioAcademico:
                                         blocked_days=frozenset(int(d) for d in dias_bloqueados),
                                         blocked_ranges=tuple(self._franja(f) for f in franjas_bloqueadas)),
                 preferences=self._preferencias(preferencias), max_results=k)
-            vista = _VistaProgramable(programables)
-            elegibles, indice_nrc = prepare_scheduling(vista, indice, usadas, ofertas, solicitud)
-            problema = build_problem(solicitud, elegibles)
-            estadisticas = _Presupuesto(presupuesto_nodos)
-            if metodo == "backtracking":
-                # Igual que generate_schedules(generator="backtracking", selector="heap"), con presupuesto.
-                combos = generate_backtracking(problema, estadisticas)
-                resultados = top_k_heap([score_schedule(c, problema) for c in combos], problema.max_results)
-            else:
-                resultados = best_schedules_bnb(problema, estadisticas)
+            elegibles, indice_nrc = prepare_scheduling(_VistaProgramable(programables), indice, usadas, ofertas,
+                                                       solicitud)
+            estado_busqueda = "optimo"
+            try:
+                resultados = self._buscar(solicitud, elegibles, metodo, presupuesto_nodos)
+            except _BusquedaExcedida:
+                # Repetir con menos opciones por materia: resultados válidos, sin garantía de ser los mejores.
+                estado_busqueda = "parcial"
+                reducidas = [type(e)(e.course_code, e.credits, self._reducir(e.offerings, fijados))
+                             for e in elegibles]
+                try:
+                    resultados = self._buscar(solicitud, reducidas, metodo, presupuesto_nodos)
+                except _BusquedaExcedida:
+                    raise ErrorServicio(
+                        "SEARCH_LIMIT",
+                        "hay demasiadas combinaciones: marca materias como requeridas, fija algún NRC o quita opcionales",
+                        422) from None
         except ErrorServicio:
             raise
-        except _BusquedaExcedida:
-            raise ErrorServicio(
-                "SEARCH_LIMIT",
-                "hay demasiadas combinaciones: marca materias como requeridas, fija algún NRC o quita opcionales",
-                422) from None
         except ScheduleError as exc:
             raise ErrorServicio(exc.code.value, exc.message) from exc
         except (GraphError, ValueError) as exc:
@@ -411,10 +587,10 @@ class ServicioAcademico:
 
         salida = []
         for pos, r in enumerate(resultados, start=1):
-            elegidas = [opciones[n] for n in r.nrcs]
+            elegidas = sorted((opciones[n] for n in r.nrcs), key=lambda o: o.oferta.course_code)
             ofertas_r = [indice_nrc.get(periodo, n) for n in r.nrcs]
-            for a, b in combinations(ofertas_r, 2):  # Comprobación independiente con I2.
-                if conflicts(_intervalos(a.meetings), _intervalos(b.meetings)):
+            for a, b in combinations(ofertas_r, 2):  # comprobación independiente de cruces
+                if _se_cruzan(a.meetings, b.meetings):
                     raise RuntimeError("el motor devolvió un horario con cruces")
             creditos = sum(por_codigo[o.oferta.course_code].creditos for o in elegidas)
             if not creditos_min <= creditos <= creditos_max:
@@ -423,58 +599,103 @@ class ServicioAcademico:
                 "posicion": pos, "puntaje": r.score, "creditos": creditos,
                 "explicacion": [{"termino": t.name, "valor": t.raw_value, "peso": t.weight, "puntos": t.points}
                                 for t in r.explanations],
+                "profesores_preferidos": sorted({d for o in elegidas for s in o.combinacion.secciones
+                                                 for d in s.docentes if d.casefold() in preferidos}),
                 "materias": [{
                     "codigo": o.oferta.course_code, "nombre": por_codigo[o.oferta.course_code].nombre,
                     "creditos": por_codigo[o.oferta.course_code].creditos,
-                    "secciones": [dict(_seccion(s), equivalentes=list(o.equivalentes.get(s.nrc, ())))
-                                  for s in o.secciones],
-                } for o in sorted(elegidas, key=lambda o: o.oferta.course_code)],
-                "nrcs": [s.nrc for o in sorted(elegidas, key=lambda o: o.oferta.course_code) for s in o.secciones],
+                    "secciones": [_seccion(s) for s in o.combinacion.secciones],
+                    "equivalentes": [list(e) for e in o.equivalentes],
+                } for o in elegidas],
+                "nrcs": [n for o in elegidas for n in o.combinacion.nrcs],
             })
-        return {"periodo": periodo, "carrera": carrera, "metodo": metodo, "k": k,
+        return {"periodo": periodo, "carrera": carrera, "metodo": metodo, "k": k, "estado": estado_busqueda,
+                "estado_descripcion": ("Óptimos verificados: la búsqueda exploró todas las combinaciones."
+                                       if estado_busqueda == "optimo" else
+                                       f"Parciales: la búsqueda completa superó {presupuesto_nodos} nodos; se repitió "
+                                       f"con {OPCIONES_REDUCIDAS} opciones por materia. Son horarios válidos, pero "
+                                       "puede haber mejores."),
                 "creditos": {"min": creditos_min, "max": creditos_max}, "sugeridas": sugeridas,
                 "pedidas": {"requeridas": requeridas, "opcionales": [list(o) for o in opc]},
-                "ignoradas": ignoradas, "sin_opciones": sin_opciones, "horarios": salida}
+                "ignoradas": ignoradas, "sin_opciones": sin_opciones, "restricciones_sin_verificar": sin_verificar,
+                "horarios": salida}
+
+    @staticmethod
+    def _buscar(solicitud, elegibles, metodo: str, presupuesto: int):
+        problema = build_problem(solicitud, elegibles)
+        estadisticas = _Presupuesto(presupuesto)
+        if metodo == "backtracking":
+            # Igual que generate_schedules(generator="backtracking", selector="heap"), con presupuesto.
+            combos = generate_backtracking(problema, estadisticas)
+            return top_k_heap([score_schedule(c, problema) for c in combos], problema.max_results)
+        return best_schedules_bnb(problema, estadisticas)
+
+    @staticmethod
+    def _reducir(ofertas, fijados: set[str]):
+        """Hasta OPCIONES_REDUCIDAS opciones: las fijadas primero y luego horarios en días distintos."""
+        if len(ofertas) <= OPCIONES_REDUCIDAS:
+            return ofertas
+        fijas = [o for o in ofertas if fijados & set(o.nrc.split(SEPARADOR))]
+        resto = [o for o in ofertas if o not in fijas]
+        elegidas, dias_vistos = list(fijas), set()
+        for o in sorted(resto, key=lambda o: o.nrc):
+            dias = frozenset(m.day for m in o.meetings)
+            if len(elegidas) < OPCIONES_REDUCIDAS and dias not in dias_vistos:
+                elegidas.append(o)
+                dias_vistos.add(dias)
+        for o in resto:
+            if len(elegidas) >= OPCIONES_REDUCIDAS:
+                break
+            if o not in elegidas:
+                elegidas.append(o)
+        return tuple(elegidas)
 
     def mejores_k(self, periodo: str, carrera: str, aprobadas: Iterable[str] = (), **kw) -> dict:
         kw["metodo"] = "branch_and_bound"
         return self.generar_horarios(periodo, carrera, aprobadas, **kw)
 
     def validar_horario(self, periodo: str, carrera: str, nrcs: Iterable[str], aprobadas: Iterable[str] = (),
-                        ingles_exonerado: int = 0, exoneracion_posgrado: bool = False) -> dict:
+                        ingles_exonerado: int = 0, exoneracion_posgrado: bool = False,
+                        equivalencias: dict | None = None, nivel: str | None = None) -> dict:
         malla = self._malla(carrera)
         p = self._periodo(periodo)
         por_nrc = {s.nrc: s for s in p.secciones}
         por_codigo = {m.codigo: m for m in malla.materias}
         nrcs = [str(n) for n in nrcs]
-        problemas = []
-        desconocidos = [n for n in nrcs if n not in por_nrc]
-        for n in desconocidos:
+        problemas, avisos = [], []
+        for n in [n for n in nrcs if n not in por_nrc]:
             problemas.append({"tipo": "nrc_desconocido", "nrcs": [n], "mensaje": f"NRC {n} no existe en {periodo}"})
         for n in sorted({n for n in nrcs if nrcs.count(n) > 1}):
             problemas.append({"tipo": "nrc_repetido", "nrcs": [n], "mensaje": f"NRC {n} repetido"})
         secciones = [por_nrc[n] for n in dict.fromkeys(nrcs) if n in por_nrc]
         for a, b in combinations(secciones, 2):
-            if conflicts(_intervalos(a.reuniones), _intervalos(b.reuniones)):
+            if _se_cruzan(a.reuniones, b.reuniones):
                 problemas.append({"tipo": "cruce", "nrcs": [a.nrc, b.nrc],
                                   "mensaje": f"{a.codigo} ({a.nrc}) se cruza con {b.codigo} ({b.nrc})"})
-            if a.codigo == b.codigo and a.componente == b.componente:
-                problemas.append({"tipo": "componente_repetido", "nrcs": [a.nrc, b.nrc],
-                                  "mensaje": f"dos paralelos de {a.codigo} · {a.componente}"})
+            if a.codigo == b.codigo:
+                motivo = motivo_incompatible(a, b)
+                if motivo and "se cruzan" not in motivo:
+                    tipo = "componente_repetido" if a.componente == b.componente else "no_vinculados"
+                    problemas.append({"tipo": tipo, "nrcs": [a.nrc, b.nrc], "mensaje": motivo})
         for s in secciones:
             if s.llena:
                 problemas.append({"tipo": "sin_cupo", "nrcs": [s.nrc], "mensaje": f"{s.codigo} ({s.nrc}) sin cupo"})
             if not s.reuniones:
                 problemas.append({"tipo": "sin_horario", "nrcs": [s.nrc],
                                   "mensaje": f"{s.codigo} ({s.nrc}) no publica horario"})
+            rev = revisar(s, carrera, nivel)
+            for m in rev.motivos:
+                problemas.append({"tipo": "restriccion", "nrcs": [s.nrc], "mensaje": m})
+            avisos.extend(rev.sin_verificar)
         elegibilidad = {m["codigo"]: m for m in self.elegibilidad(carrera, aprobadas, ingles_exonerado,
-                                                                  exoneracion_posgrado)["materias"]}
+                                                                  exoneracion_posgrado, equivalencias)["materias"]}
         codigos = list(dict.fromkeys(s.codigo for s in secciones))
         for c in codigos:
-            estado = elegibilidad.get(c, {}).get("estado", "fuera_de_malla")
+            info = elegibilidad.get(c, {})
+            estado = info.get("estado", "fuera_de_malla")
             if estado != "habilitada":
                 problemas.append({"tipo": "no_habilitada", "nrcs": [s.nrc for s in secciones if s.codigo == c],
-                                  "mensaje": f"{c}: {estado}"})
+                                  "mensaje": f"{c}: {estado}" + (f" — {info['motivo']}" if info.get("motivo") else "")})
             ofrecidos = {s.componente for s in p.secciones if s.codigo == c and s.reuniones}
             elegidos = {s.componente for s in secciones if s.codigo == c}
             for falta in sorted(ofrecidos - elegidos):
@@ -484,4 +705,5 @@ class ServicioAcademico:
             problemas.append({"tipo": "creditos", "nrcs": [],
                               "mensaje": f"{creditos} créditos; deben ser entre {CREDITOS_MIN} y {CREDITOS_MAX}"})
         return {"periodo": periodo, "carrera": carrera, "valido": not problemas, "creditos": creditos,
-                "secciones": [_seccion(s) for s in secciones], "problemas": problemas}
+                "secciones": [_seccion(s) for s in secciones], "problemas": problemas,
+                "restricciones_sin_verificar": avisos}

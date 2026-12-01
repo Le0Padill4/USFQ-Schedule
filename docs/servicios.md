@@ -37,7 +37,7 @@ De `domain/` usa:
 ## Política
 
 - **Créditos:** cada horario suma entre 12 y 16 créditos. Se puede pedir un rango más estrecho dentro de esos límites, pero no uno más amplio.
-- **Componentes:** si una materia ofrece teoría y ejercicios o laboratorio, cada horario incluye un paralelo de cada componente. Teoría y ejercicios se pueden combinar libremente siempre que no se crucen, porque la oferta pública no dice qué paralelos van juntos.
+- **Componentes:** si una materia ofrece teoría y ejercicios o laboratorio, cada horario incluye un paralelo de cada componente, y solo combinaciones agrupadas por el catálogo («Agrupado con»). Ver `docs/vinculos_componentes.md`. *(Antes se combinaban libremente; era un error, corregido en la rama `feat/i1-oferta-vinculos`).*
 - **Cupo:** por defecto no se usan paralelos llenos. Se pueden incluir con `incluir_llenas=True` o fijando el NRC.
 - **Paralelos equivalentes:** los que tienen el mismo horario se agrupan. El horario muestra el de más cupo y lista los demás en `equivalentes`.
 - **Sin horario publicado:** esas secciones no entran al generador y se informan en `sin_opciones`.

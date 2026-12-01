@@ -13,8 +13,11 @@ def _h(dias, inicio, fin):
     return {"dias": dias, "inicio": inicio, "fin": fin}
 
 
-def _sec(nrc, codigo, tipo, paralelo, horarios, creditos=4, cupos=30, inscritos=0):
-    return {"docente": f"Docente sintético {nrc}", "nrc": nrc, "codigo": codigo, "nombre": f"Sintética {codigo}", "tipo": tipo, "paralelo": paralelo,
+def _sec(nrc, codigo, tipo, paralelo, horarios, creditos=4, cupos=30, inscritos=0, vinculos=(), docentes=None,
+         restricciones=None):
+    return {"docentes": [f"Docente sintético {nrc}"] if docentes is None else list(docentes),
+            "vinculos": list(vinculos), "restricciones": restricciones or {"campus_incluidos": ["Campus S"]},
+            "nrc": nrc, "codigo": codigo, "nombre": f"Sintética {codigo}", "tipo": tipo, "paralelo": paralelo,
             "creditos": creditos, "cupos": cupos, "inscritos": inscritos, "lugar": "Aula S", "horarios": horarios}
 
 
@@ -34,18 +37,24 @@ def catalogo_sintetico() -> Catalogo:
     ]}
     oferta = {"periodo": "202620", "periodo_nombre": "Sintético", "fuente": "fixture", "consultado": "2026-01-01",
               "ofertas": [
-                  _sec("101", "SYN 1001", "Teoría", "1", [_h("LX", "07:00", "08:20")]),
-                  _sec("102", "SYN 1001", "Teoría", "2", [_h("LX", "07:00", "08:20")], inscritos=10),
-                  _sec("103", "SYN 1001", "Teoría", "3", [_h("MJ", "07:00", "08:20")]),
-                  _sec("111", "SYN 1001", "Ejercicios", "9", [_h("V", "07:00", "08:20")], creditos=0),
-                  _sec("112", "SYN 1001", "Ejercicios", "10", [_h("M", "07:00", "08:20")], creditos=0),
+                  # SYN 1001: 101 y 102 se agrupan con los ejercicios 111; 103 con 112.
+                  _sec("101", "SYN 1001", "Teoría", "1", [_h("LX", "07:00", "08:20")], vinculos=("AA", "AB")),
+                  _sec("102", "SYN 1001", "Teoría", "2", [_h("LX", "07:00", "08:20")], inscritos=10,
+                       vinculos=("AA", "AB")),
+                  _sec("103", "SYN 1001", "Teoría", "3", [_h("MJ", "07:00", "08:20")], vinculos=("AC", "AD")),
+                  _sec("111", "SYN 1001", "Ejercicios", "9", [_h("V", "07:00", "08:20")], creditos=0,
+                       vinculos=("AA", "AB")),
+                  _sec("112", "SYN 1001", "Ejercicios", "10", [_h("J", "13:00", "14:20")], creditos=0,
+                       vinculos=("AC", "AD")),
                   _sec("201", "SYN 1002", "Teoría", "1", [_h("LX", "07:00", "08:20")]),
                   _sec("202", "SYN 1002", "Teoría", "2", [_h("MJ", "08:30", "09:50")]),
                   _sec("301", "SYN 1003", "Teoría", "1", [_h("LX", "08:30", "09:50")]),
                   _sec("302", "SYN 1003", "Teoría", "2", [_h("LX", "10:00", "11:20")], cupos=20, inscritos=20),
-                  _sec("401", "SYN 1004", "Teoría", "1", [_h("MJ", "10:00", "11:20")]),
-                  _sec("402", "SYN 1004", "Laboratorio", "5", [_h("V", "10:00", "11:50")], creditos=0),
-                  _sec("403", "SYN 1004", "Teoría", "2", []),
+                  _sec("401", "SYN 1004", "Teoría", "1", [_h("MJ", "10:00", "11:20")], vinculos=("BA", "BB"),
+                       docentes=["Docente Uno, Ana", "Docente Dos, Beto"]),
+                  _sec("402", "SYN 1004", "Laboratorio", "5", [_h("V", "10:00", "11:50")], creditos=0,
+                       vinculos=("BA", "BB"), docentes=[]),
+                  _sec("403", "SYN 1004", "Teoría", "2", [], vinculos=("BA", "BB")),
               ]}
     otro = {"periodo": "202710", "periodo_nombre": "Otro", "fuente": "fixture", "consultado": "2027-01-01",
             "ofertas": [_sec("101", "SYN 1001", "Teoría", "1", [_h("LX", "13:00", "14:20")])]}
@@ -162,9 +171,10 @@ class HorariosTest(unittest.TestCase):
 
     def test_paralelos_equivalentes_se_agrupan(self):
         r = self.s.generar_horarios("202620", "1CMP", [], requeridas=["SYN 1001", "SYN 1002", "SYN 1003"], k=20)
-        secciones = [s for h in r["horarios"] for m in h["materias"] for s in m["secciones"] if s["nrc"] == "101"]
-        self.assertTrue(secciones)
-        self.assertEqual(secciones[0]["equivalentes"], ["102"])  # mismo horario, menos cupo
+        materias = [m for h in r["horarios"] for m in h["materias"] if m["codigo"] == "SYN 1001"
+                    and [x["nrc"] for x in m["secciones"]] == ["101", "111"]]
+        self.assertTrue(materias)
+        self.assertEqual(materias[0]["equivalentes"], [["102", "111"]])  # mismo horario, menos cupo
         self.assertFalse(any("102" in h["nrcs"] for h in r["horarios"]))
 
     def test_branch_and_bound_y_backtracking_coinciden(self):
@@ -227,7 +237,7 @@ class HorariosTest(unittest.TestCase):
         self.assertIn("falta_componente", tipos)
         cruce = next(p for p in r["problemas"] if p["tipo"] == "cruce")
         self.assertEqual(sorted(cruce["nrcs"]), ["101", "201"])
-        ok = self.s.validar_horario("202620", "1CMP", ["103", "111", "201", "301", "401", "402"])
+        ok = self.s.validar_horario("202620", "1CMP", ["103", "112", "201", "301", "401", "402"])
         self.assertTrue(ok["valido"], ok["problemas"])
         self.assertEqual(ok["creditos"], 16)
 
@@ -239,7 +249,7 @@ class HorariosTest(unittest.TestCase):
         self.assertIn("SYN 2001", self.s.prerrequisitos("1CMP", "SYN 1001")["habilita"])
         secciones = self.s.oferta("202620", "SYN 1001")["secciones"]
         self.assertEqual(len(secciones), 5)
-        self.assertEqual(secciones[0]["docente"], "Docente sintético 101")
+        self.assertEqual(secciones[0]["docentes"], ["Docente sintético 101"])
 
 
 class DatosPublicadosTest(unittest.TestCase):

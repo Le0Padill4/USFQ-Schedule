@@ -18,7 +18,9 @@ from .requisitos import Nodo, a_grupos, analizar, codigos, es_condicion
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIAS = "LMXJVSD"  # 0 = lunes, como Meeting.day
-COMPONENTES = ("Teoría", "Ejercicios", "Laboratorio")
+# Orden de presentación de los componentes. Cada tipo del catálogo es un componente: en 202620 las
+# materias con varios tipos combinan Teoría, Ejercicios y Laboratorio, o Servicios y Práctica (GST 2001).
+COMPONENTES = ("Teoría", "Ejercicios", "Laboratorio", "Servicios", "Práctica")
 
 
 @dataclass(frozen=True)
@@ -64,12 +66,25 @@ class Seccion:
     inscritos: int
     lugar: str
     reuniones: tuple[Meeting, ...]
-    docente: str = ""  # nombre publicado por el catálogo (excepción de AGENTS.md); nunca correo ni ID
+    # Nombres publicados por el catálogo (excepción de AGENTS.md); nunca correo ni ID. Vacío = sin asignar.
+    docentes: tuple[str, ...] = ()
+    # Códigos de «Agrupado con» (campo `liga` del catálogo), en el orden publicado, y el texto original.
+    vinculos: tuple[str, ...] = ()
+    liga: str = ""
+    # Bloques «X INCLUIDOS/EXCLUIDOS» del catálogo, valores originales.
+    restricciones: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    @property
+    def docente(self) -> str:
+        return " / ".join(self.docentes)
+
+    def restriccion(self, clave: str) -> tuple[str, ...]:
+        return next((v for k, v in self.restricciones if k == clave), ())
 
     @property
     def componente(self) -> str:
-        """Teoría, Ejercicios o Laboratorio; los demás tipos son de la materia completa."""
-        return self.tipo if self.tipo in COMPONENTES else "Teoría"
+        """El tipo publicado (Teoría, Ejercicios, Laboratorio, Práctica…); vacío se trata como Teoría."""
+        return self.tipo or "Teoría"
 
     @property
     def disponibles(self) -> int:
@@ -138,14 +153,23 @@ def construir_malla(carrera: str, datos: dict, version: str) -> Malla:
                  frozenset(c for c in externos if es_condicion(c)))
 
 
+def _docentes(o: dict) -> tuple[str, ...]:
+    if isinstance(o.get("docentes"), list):
+        return tuple(str(d).strip() for d in o["docentes"] if str(d).strip())
+    texto = str(o.get("docente", "") or "")
+    return tuple(d.strip() for d in texto.split(" / ") if d.strip())
+
+
 def construir_periodo(datos: dict) -> Periodo:
     codigo = str(datos["periodo"])
     secciones = []
     for o in datos["ofertas"]:
+        restr = o.get("restricciones") or {}
         secciones.append(Seccion(codigo, str(o["nrc"]), o["codigo"], o["nombre"], o.get("tipo", ""),
                                  str(o.get("paralelo", "")), int(o.get("creditos", 0)), int(o.get("cupos", 0)),
                                  int(o.get("inscritos", 0)), o.get("lugar", ""), reuniones_de(o.get("horarios", [])),
-                                 str(o.get("docente", "") or "")))
+                                 _docentes(o), tuple(o.get("vinculos") or ()), str(o.get("liga", "") or ""),
+                                 tuple((k, tuple(v)) for k, v in sorted(restr.items()))))
     return Periodo(codigo, datos.get("periodo_nombre", codigo), datos.get("fuente", ""),
                    datos.get("consultado", ""), tuple(secciones))
 
