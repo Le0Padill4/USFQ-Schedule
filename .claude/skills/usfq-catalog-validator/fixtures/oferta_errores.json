@@ -1,0 +1,279 @@
+{
+ "periodo": "202620",
+ "ofertas": [
+  {
+   "nrc": "9101",
+   "codigo": "SYN 1001",
+   "nombre": "SYN 1001",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "LX",
+     "inicio": "07:00",
+     "fin": "08:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [
+    "AA",
+    "AB"
+   ]
+  },
+  {
+   "nrc": "9101",
+   "codigo": "SYN 1002",
+   "nombre": "SYN 1002",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "MJ",
+     "inicio": "07:00",
+     "fin": "08:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": []
+  },
+  {
+   "nrc": "9102",
+   "codigo": "SYN 1003",
+   "nombre": "SYN 1003",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "LX",
+     "inicio": "10:00",
+     "fin": "09:00"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": []
+  },
+  {
+   "nrc": "9103",
+   "codigo": "SYN 1004",
+   "nombre": "SYN 1004",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "LQ",
+     "inicio": "10:00",
+     "fin": "11:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": []
+  },
+  {
+   "nrc": "9104",
+   "codigo": "SYN 1005",
+   "nombre": "SYN 1005",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "LX",
+     "inicio": "10:00",
+     "fin": "11:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [],
+   "periodo": "202710"
+  },
+  {
+   "nrc": "9105",
+   "codigo": "SYN 1006",
+   "nombre": "SYN 1006",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "LX",
+     "inicio": "13:00",
+     "fin": "14:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [
+    "CA",
+    "CB"
+   ]
+  },
+  {
+   "nrc": "9106",
+   "codigo": "SYN 1006",
+   "nombre": "SYN 1006",
+   "tipo": "Laboratorio",
+   "paralelo": "1",
+   "creditos": 0,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "V",
+     "inicio": "13:00",
+     "fin": "14:50"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": []
+  },
+  {
+   "nrc": "9107",
+   "codigo": "SYN 1007",
+   "nombre": "SYN 1007",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "MJ",
+     "inicio": "13:00",
+     "fin": "14:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [
+    "DA",
+    "DB"
+   ]
+  },
+  {
+   "nrc": "9108",
+   "codigo": "SYN 1007",
+   "nombre": "SYN 1007",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "MJ",
+     "inicio": "15:00",
+     "fin": "16:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [
+    "DC",
+    "DD"
+   ]
+  },
+  {
+   "nrc": "9109",
+   "codigo": "SYN 1007",
+   "nombre": "SYN 1007",
+   "tipo": "Ejercicios",
+   "paralelo": "1",
+   "creditos": 0,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "V",
+     "inicio": "15:00",
+     "fin": "16:20"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": [
+    "DC",
+    "DD"
+   ]
+  },
+  {
+   "nrc": "9110",
+   "codigo": "SYN 1008",
+   "nombre": "SYN 1008",
+   "tipo": "Teoría",
+   "paralelo": "1",
+   "creditos": 3,
+   "cupos": 30,
+   "inscritos": 5,
+   "lugar": "Aula S1",
+   "horarios": [
+    {
+     "dias": "L",
+     "inicio": "16:00",
+     "fin": "17:20"
+    },
+    {
+     "dias": "L",
+     "inicio": "17:00",
+     "fin": "18:00"
+    }
+   ],
+   "docentes": [
+    "Docente Sintético 001"
+   ],
+   "docente": "Docente Sintético 001",
+   "vinculos": []
+  }
+ ]
+}

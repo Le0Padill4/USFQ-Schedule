@@ -74,6 +74,29 @@ se ha realizado scraping; la accesibilidad visual no equivale a permiso para
 automatizar. No se debe implementar un scraper específico hasta documentar
 permisos y presentar y aprobar el plan de extracción correspondiente.
 
+### Extracciones realizadas (período 202620)
+
+El texto anterior describe la inspección inicial. Después se hicieron dos
+consultas con la sesión de estudiante de I3, quien inició sesión por su cuenta;
+no se guardaron cookies ni credenciales.
+
+- **Primera consulta (2026-12-01):** oferta de las materias de 1CMP y 1MAC.
+  - Método: 19 búsquedas por área con 2 s de espera entre búsquedas.
+  - Resultado: `public/data/oferta.json`. El método está detallado en
+    `docs/importacion_oferta.md`.
+- **Segunda consulta (2026-12-01):** solo el nombre de los docentes de cada NRC.
+  - Método: las mismas 19 búsquedas, con las mismas esperas.
+  - El catálogo también devuelve correo institucional e ID Banner del docente;
+    esos campos **no** se guardan.
+  - Base: la excepción de `AGENTS.md` aprobada por I3. Fue **sustituida** por la
+    política de seudónimos (`docs/privacidad_docentes.md`): el repositorio ya no
+    guarda nombres reales.
+
+Sigue sin verificarse si los términos de uso o una autorización institucional
+permiten automatizar o redistribuir estos resultados. El equipo asume ese
+riesgo al publicar la oferta; si la USFQ lo pide, se retira el campo `docente`
+(o la oferta completa) del sitio.
+
 ## Plan pendiente de validación
 
 1. Completar inspección de filtros, paginación, datos vinculados y una muestra

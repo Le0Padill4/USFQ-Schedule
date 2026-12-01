@@ -1,0 +1,30 @@
+{
+ "careers": {
+  "1CMP": {
+   "courses": [
+    {
+     "code": "SYN 1001",
+     "name": "A",
+     "credits": 3,
+     "sem": 1,
+     "req": ""
+    },
+    {
+     "code": "SYN 2001",
+     "name": "B",
+     "credits": 3,
+     "sem": 2,
+     "req": "SYN 1001 | (SYN 1002 & ESLEXO>=2)"
+    },
+    {
+     "code": "SYN 1002",
+     "name": "C",
+     "credits": 0,
+     "sem": 1,
+     "req": ""
+    }
+   ]
+  }
+ },
+ "names": {}
+}

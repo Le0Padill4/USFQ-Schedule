@@ -1,0 +1,79 @@
+# Calidad del código PAA (I1): linter y cobertura
+
+Resultados medidos el 2026-12-01 en la rama `feat/i1-skill-validador`, con Python 3.13.18. El job `calidad` de `.github/workflows/paa-calidad.yml` los repite en CI con Python 3.11.
+
+## Herramientas
+
+| Herramienta | Versión | Licencia | Por qué | Costo y mantenimiento |
+|---|---|---|---|---|
+| ruff | 0.14.10 (fija) | MIT | Linter rápido. Una sola herramienta cubre pycodestyle, pyflakes, bugbear, pyupgrade e isort. | Gratis. Solo se instala en CI y desarrollo; no es una dependencia del producto. |
+| coverage.py | 7.10.7 (fija) | Apache-2.0 | Mide cobertura de líneas y ramas sobre el runner de unittest que ya existe. | Gratis. Solo se usa en CI y desarrollo. |
+
+## Linter
+
+- **Configuración** (`ruff.toml`):
+  - reglas `E, F, W, B, UP, I`, con líneas de 120 caracteres;
+  - se ignora solo `E731`, porque las lambdas asignadas son intencionales en las tablas de ordenamiento.
+- **Alcance:** el código PAA de I1, que incluye:
+  - `services/`;
+  - `scripts/dev`, `scripts/oferta` y `scripts/auditoria`;
+  - `benchmarks/generador_bnb.py`;
+  - el skill;
+  - las pruebas e2e;
+  - las pruebas de PAA.
+- **Fuera del alcance, a propósito:**
+  - `domain/` y `experimentos/`;
+  - `scripts/run_unittest_ci.py`;
+  - las pruebas `test_i1_curriculum_*`, `test_i1_eligibility_*`, `test_i1_period_*`, `test_i1_rules_*` y `test_i2_*`.
+
+  Son parte de la entrega histórica de Estructuras de Datos, con autoría de otros integrantes, y no se modifican.
+
+**Primera ejecución:**
+- 106 hallazgos. 13 los corrigió `ruff --fix`: orden de imports, `datetime.UTC`, una anotación entre comillas y un import sin uso (`HTTPStatus`).
+- Las correcciones automáticas también habían tocado archivos históricos de ED. **Se revirtieron**, y esos archivos quedaron fuera del alcance.
+
+**Correcciones manuales en el código PAA:**
+- **37 líneas largas:** se partieron. No se subió el límite.
+- **6 `B023` en el validador del skill:** la función de búsqueda de ciclos estaba definida dentro de un bucle y capturaba sus variables. No era un error en la práctica, porque se llamaba dentro de la misma iteración, pero se extrajo a `_ciclos(grafo)` para que no dependa de eso.
+- **4 `B905`:** cada `zip` lleva ahora `strict=`. Es `True` donde las listas deben medir lo mismo y `False` en el par de vecinos (`ms`, `ms[1:]`), que miden distinto a propósito.
+
+**Resultado:** `python -m ruff check .` devuelve «All checks passed!».
+
+Después de los cambios siguen OK las 229 pruebas de unittest y las dos pruebas e2e, `test_web_cuentas.py` y `test_asistente.py`.
+
+## Cobertura
+
+Comando, igual al de CI:
+
+```bash
+python -m coverage run --branch \
+  --source=services,scripts/dev,scripts/oferta,scripts/auditoria,.claude/skills/usfq-catalog-validator/scripts \
+  scripts/run_unittest_ci.py
+python -m coverage report --omit='*/__init__.py'
+```
+
+Resultado real: 229 pruebas OK.
+
+| Módulo | Sentencias | Sin cubrir | Ramas | Ramas parciales | Cobertura |
+|---|---:|---:|---:|---:|---:|
+| `services/requisitos.py` | 113 | 1 | 48 | 1 | 99 % |
+| `services/catalogo.py` | 139 | 4 | 28 | 3 | 96 % |
+| `services/restricciones_seccion.py` | 31 | 2 | 12 | 2 | 91 % |
+| `services/academico.py` | 498 | 42 | 218 | 23 | 90 % |
+| `services/vinculos.py` | 53 | 4 | 26 | 4 | 90 % |
+| `.claude/skills/.../validar_catalogo.py` | 269 | 29 | 160 | 21 | 88 % |
+| `services/asistente/asistente.py` | 302 | 46 | 122 | 20 | 80 % |
+| `scripts/oferta/normalizar_oferta.py` | 111 | 26 | 32 | 4 | 76 % |
+| `services/asistente/herramientas.py` | 62 | 15 | 42 | 6 | 70 % |
+| `scripts/dev/servidor_dev.py` | 312 | 106 | 130 | 23 | 65 % |
+| `.claude/skills/.../evaluar.py` | 31 | 11 | 12 | 3 | 58 % |
+| `scripts/auditoria/auditar_restricciones.py` | 124 | 57 | 40 | 5 | 52 % |
+| **Total** | **2045** | **343** | **870** | **115** | **81 %** |
+
+El umbral de CI es 80 %: `--fail-under=80`.
+
+**Cómo leer las cifras bajas:**
+- **`servidor_dev.py`:** el 65 % solo cuenta la API en proceso de `test_i1_api_contrato.py`. Las rutas HTTP reales, cookies y archivos estáticos se ejercitan en las pruebas e2e, que lanzan el servidor como subproceso y no se miden. Además, este archivo es un adaptador temporal y no código de producción.
+- **`auditar_restricciones.py` y `evaluar.py`:** son scripts de informe. Las pruebas cubren su lógica, pero no la escritura del Markdown ni la línea de comandos.
+- **`herramientas.py`:** no se prueban todos los caminos de error de validación de argumentos de las 8 herramientas. Es la primera mejora pendiente.
+- **JavaScript (`public/js`):** no se mide. Está cubierto funcionalmente por las pruebas e2e.
