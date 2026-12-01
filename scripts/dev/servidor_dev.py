@@ -1,0 +1,386 @@
+"""ADAPTADOR DE PRUEBA — SOLO DESARROLLO. No es el backend del producto.
+
+Sirve ``public/`` y una API en memoria que sigue ``docs/contratos_paa.md``, para
+desarrollar y probar la web mientras I2 implementa la API real (FastAPI +
+PostgreSQL). Las cuentas son sintéticas, viven en memoria y se pierden al
+reiniciar. Solo escucha en 127.0.0.1 y exige ``USFQ_DEV=1``.
+
+    USFQ_DEV=1 python scripts/dev/servidor_dev.py --puerto 8780
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import mimetypes
+import os
+import re
+import secrets
+import sys
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ))
+
+from services import ErrorServicio, ServicioAcademico  # noqa: E402
+
+PUBLICO = RAIZ / "public"
+COOKIE = "usfq_dev_sesion"
+USUARIO_RE = re.compile(r"^[a-z0-9._-]{3,40}$")
+PREFERENCIAS_BASE = {"free_day": None, "minimize_days": False, "minimize_gaps": True, "preferred_ranges": [],
+                     "avoided_ranges": [], "dias_bloqueados": [], "profesores_preferidos": [],
+                     "profesores_evitar": [], "creditos_min": 12, "creditos_max": 16, "k": 5}
+
+
+class ErrorApi(Exception):
+    def __init__(self, estado: int, codigo: str, mensaje: str, extra: dict | None = None):
+        super().__init__(mensaje)
+        self.estado, self.codigo, self.mensaje, self.extra = estado, codigo, mensaje, extra or {}
+
+
+def _hash(password: str, sal: bytes) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=sal, n=2 ** 14, r=8, p=1)
+
+
+class Almacen:
+    """Estado en memoria: usuarios, perfiles, progreso, preferencias y horarios."""
+
+    def __init__(self):
+        self.bloqueo = threading.Lock()
+        self.usuarios: dict[str, dict] = {}
+        self.sesiones: dict[str, dict] = {}
+        self.intentos: dict[str, list[float]] = {}
+
+
+class Api:
+    def __init__(self, servicio: ServicioAcademico):
+        self.s = servicio
+        self.db = Almacen()
+        self.periodo_actual = next(iter(servicio.catalogo.periodos))
+
+    # ---------------------------------------------------------------- sesión
+    def _sesion(self, token: str | None) -> dict:
+        ses = self.db.sesiones.get(token or "")
+        if not ses:
+            raise ErrorApi(401, "NO_SESSION", "inicia sesión")
+        return ses
+
+    def _usuario(self, token: str | None) -> dict:
+        return self.db.usuarios[self._sesion(token)["usuario"]]
+
+    def _limitar(self, clave: str):
+        ahora = time.time()
+        lista = [t for t in self.db.intentos.get(clave, []) if ahora - t < 60]
+        if len(lista) >= 10:
+            raise ErrorApi(429, "TOO_MANY_ATTEMPTS", "demasiados intentos; espera un minuto")
+        lista.append(ahora)
+        self.db.intentos[clave] = lista
+
+    def registrar(self, cuerpo: dict) -> tuple[dict, str]:
+        usuario = str(cuerpo.get("usuario", "")).strip().lower()
+        password = str(cuerpo.get("password", ""))
+        nickname = str(cuerpo.get("nickname", "")).strip()
+        if not USUARIO_RE.match(usuario):
+            raise ErrorApi(400, "INVALID_USER", "usuario: 3 a 40 caracteres a-z, 0-9, punto, guion o guion bajo")
+        if len(password) < 10:
+            raise ErrorApi(400, "WEAK_PASSWORD", "la contraseña debe tener al menos 10 caracteres")
+        if not 3 <= len(nickname) <= 20:
+            raise ErrorApi(400, "INVALID_NICKNAME", "el nickname debe tener entre 3 y 20 caracteres")
+        with self.db.bloqueo:
+            if usuario in self.db.usuarios:
+                raise ErrorApi(409, "USER_EXISTS", "ese usuario ya existe")
+            sal = secrets.token_bytes(16)
+            self.db.usuarios[usuario] = {
+                "usuario": usuario, "sal": sal, "hash": _hash(password, sal),
+                "perfil": {"nickname": nickname, "carrera": None, "version_malla": None, "ingles_exonerado": 0,
+                           "exoneracion_posgrado": False, "nivel": None, "onboarding_completo": False},
+                "aprobadas": [], "equivalencias": {}, "preferencias": dict(PREFERENCIAS_BASE), "horarios": {}}
+        return self._abrir(usuario)
+
+    def entrar(self, cuerpo: dict, ip: str) -> tuple[dict, str]:
+        usuario = str(cuerpo.get("usuario", "")).strip().lower()
+        self._limitar("ip:" + ip)
+        self._limitar("u:" + usuario)
+        u = self.db.usuarios.get(usuario)
+        if not u or not hmac.compare_digest(u["hash"], _hash(str(cuerpo.get("password", "")), u["sal"])):
+            raise ErrorApi(401, "INVALID_CREDENTIALS", "usuario o contraseña incorrectos")
+        return self._abrir(usuario)
+
+    def _abrir(self, usuario: str) -> tuple[dict, str]:
+        token = secrets.token_urlsafe(32)
+        self.db.sesiones[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(16)}
+        u = self.db.usuarios[usuario]
+        return {"usuario": usuario, "nickname": u["perfil"]["nickname"]}, token
+
+    # ---------------------------------------------------------------- rutas
+    def manejar(self, metodo: str, ruta: str, query: dict, cuerpo: dict | None, token: str | None,
+                csrf: str | None, ip: str):
+        """Devuelve (estado, json, cookie_nueva | "" para borrar | None)."""
+        q = {k: v[-1] for k, v in query.items()}
+        if ruta == "/api/v1/auth/register" and metodo == "POST":
+            datos, nuevo = self.registrar(cuerpo or {})
+            return 201, datos, nuevo
+        if ruta == "/api/v1/auth/login" and metodo == "POST":
+            datos, nuevo = self.entrar(cuerpo or {}, ip)
+            return 200, datos, nuevo
+        if ruta == "/api/v1/auth/session" and metodo == "GET":
+            ses = self._sesion(token)
+            u = self.db.usuarios[ses["usuario"]]
+            return 200, {"usuario": u["usuario"], "nickname": u["perfil"]["nickname"], "csrf": ses["csrf"]}, None
+        if ruta == "/api/v1/auth/logout" and metodo == "POST":
+            self.db.sesiones.pop(token or "", None)
+            return 204, None, ""
+        # Catálogo (sin sesión)
+        if ruta == "/api/v1/careers" and metodo == "GET":
+            return 200, self.s.carreras(), None
+        m = re.fullmatch(r"/api/v1/careers/([^/]+)/curriculum", ruta)
+        if m and metodo == "GET":
+            return 200, self.s.malla(m.group(1)), None
+        m = re.fullmatch(r"/api/v1/careers/([^/]+)/courses/([^/]+)/prerequisites", ruta)
+        if m and metodo == "GET":
+            return 200, self.s.prerrequisitos(m.group(1), m.group(2)), None
+        if ruta == "/api/v1/offerings" and metodo == "GET":
+            return 200, self.s.oferta(q.get("term", self.periodo_actual), q.get("course_code"), q.get("career"),
+                                      q.get("instructor")), None
+        if ruta == "/api/v1/instructors" and metodo == "GET":
+            return 200, self.s.profesores(q.get("term", self.periodo_actual), q.get("q"), q.get("course_code")), None
+        m = re.fullmatch(r"/api/v1/offerings/([^/]+)/([^/]+)/components", ruta)
+        if m and metodo == "GET":
+            sel = [x for x in q.get("selected", "").split(",") if x]
+            u = self._usuario(token) if token in self.db.sesiones else None
+            if u and u["perfil"]["carrera"]:
+                p = u["perfil"]  # con sesión: carrera y progreso del perfil, nunca de la URL
+                return 200, self.s.componentes(m.group(1), p["carrera"], m.group(2), sel, nivel=p["nivel"],
+                                               aprobadas=u["aprobadas"], ingles_exonerado=p["ingles_exonerado"],
+                                               exoneracion_posgrado=p["exoneracion_posgrado"],
+                                               equivalencias=u["equivalencias"]), None
+            return 200, self.s.componentes(m.group(1), q.get("career", "1CMP"), m.group(2), sel), None
+
+        # Rutas con sesión
+        u = self._usuario(token)
+        if metodo in {"POST", "PUT", "PATCH", "DELETE"}:
+            if not csrf or csrf != self.db.sesiones[token]["csrf"]:
+                raise ErrorApi(403, "CSRF", "falta o no coincide el token CSRF")
+        perfil = u["perfil"]
+        if ruta == "/api/v1/me/profile":
+            if metodo == "GET":
+                return 200, perfil, None
+            if metodo == "PATCH":
+                cambios = dict(cuerpo or {})
+                ignoradas = []
+                if "carrera" in cambios and cambios["carrera"] is None:
+                    cambios["version_malla"] = None
+                elif "carrera" in cambios:
+                    carrera = cambios["carrera"]
+                    malla = self.s.malla(carrera)  # valida la carrera
+                    cambios["version_malla"] = malla["version"]
+                    codigos = {x["codigo"] for x in malla["materias"]}
+                    ignoradas = [c for c in u["aprobadas"] if c not in codigos]
+                    u["aprobadas"] = [c for c in u["aprobadas"] if c in codigos]
+                    u["equivalencias"] = {k: v for k, v in u["equivalencias"].items() if k in codigos}
+                for k in ("nickname", "carrera", "version_malla", "ingles_exonerado", "exoneracion_posgrado",
+                          "nivel", "onboarding_completo"):
+                    if k in cambios:
+                        perfil[k] = cambios[k]
+                if not isinstance(perfil["ingles_exonerado"], int) or not 0 <= perfil["ingles_exonerado"] <= 7:
+                    raise ErrorApi(400, "INVALID_PROFILE", "ingles_exonerado debe estar entre 0 y 7")
+                return 200, dict(perfil, ignoradas=ignoradas), None
+        if ruta == "/api/v1/me/passed-courses":
+            if metodo == "GET":
+                return 200, {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]}, None
+            if metodo == "PUT":
+                if not perfil["carrera"]:
+                    raise ErrorApi(409, "NO_CAREER", "elige tu carrera primero")
+                codigos = {x["codigo"] for x in self.s.malla(perfil["carrera"])["materias"]}
+                aprobadas = list(dict.fromkeys((cuerpo or {}).get("aprobadas", [])))
+                equivalencias = dict((cuerpo or {}).get("equivalencias", {}))
+                malos = [c for c in aprobadas + list(equivalencias) if c not in codigos]
+                if malos:
+                    raise ErrorApi(400, "UNKNOWN_COURSE", f"no están en la malla: {', '.join(malos)}")
+                u["aprobadas"], u["equivalencias"] = aprobadas, equivalencias
+                return 200, {"aprobadas": aprobadas, "equivalencias": equivalencias}, None
+        if ruta == "/api/v1/me/eligibility" and metodo == "GET":
+            self._requiere_carrera(perfil)
+            return 200, self.s.elegibilidad(perfil["carrera"], u["aprobadas"], perfil["ingles_exonerado"],
+                                            perfil["exoneracion_posgrado"], u["equivalencias"],
+                                            q.get("term", self.periodo_actual)), None
+        if ruta == "/api/v1/me/preferences":
+            if metodo == "GET":
+                return 200, u["preferencias"], None
+            if metodo == "PUT":
+                nuevas = dict(PREFERENCIAS_BASE)
+                nuevas.update({k: v for k, v in (cuerpo or {}).items() if k in PREFERENCIAS_BASE})
+                u["preferencias"] = nuevas
+                return 200, nuevas, None
+        if ruta == "/api/v1/me/schedules":
+            if metodo == "GET":
+                return 200, [{k: v for k, v in h.items() if k != "detalle"} for h in
+                             sorted(u["horarios"].values(), key=lambda h: h["creado"], reverse=True)], None
+            if metodo == "POST":
+                self._requiere_carrera(perfil)
+                c = cuerpo or {}
+                nombre = str(c.get("nombre", "")).strip()[:60] or "Mi horario"
+                periodo = str(c.get("periodo", self.periodo_actual))
+                nrcs = [str(n) for n in c.get("nrcs", [])]
+                v = self._validar(u, periodo, nrcs)
+                if not v["valido"]:
+                    raise ErrorApi(422, "INVALID_SCHEDULE", "el horario tiene problemas", {"problemas": v["problemas"]})
+                h = {"id": str(uuid.uuid4()), "nombre": nombre, "periodo": periodo, "nrcs": nrcs,
+                     "origen": "generado" if c.get("origen") == "generado" else "manual",
+                     "puntaje": c.get("puntaje"), "creado": datetime.now(timezone.utc).isoformat()}
+                u["horarios"][h["id"]] = h
+                return 201, h, None
+        m = re.fullmatch(r"/api/v1/me/schedules/([0-9a-f-]+)", ruta)
+        if m:
+            h = u["horarios"].get(m.group(1))
+            if not h:
+                raise ErrorApi(404, "NOT_FOUND", "no existe ese horario")
+            if metodo == "GET":
+                return 200, dict(h, detalle=self._validar(u, h["periodo"], h["nrcs"])), None
+            if metodo == "DELETE":
+                del u["horarios"][h["id"]]
+                return 204, None, None
+        if ruta == "/api/v1/schedules/validate" and metodo == "POST":
+            c = cuerpo or {}
+            return 200, self._validar(u, str(c.get("periodo", self.periodo_actual)), c.get("nrcs", [])), None
+        if ruta == "/api/v1/schedules/generate" and metodo == "POST":
+            self._requiere_carrera(perfil)
+            c = dict(u["preferencias"])
+            c.update(cuerpo or {})
+            pref = {k: c[k] for k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges",
+                                      "avoided_ranges") if k in c and c[k] not in (None, [], False)}
+            return 200, self.s.generar_horarios(
+                str(c.get("periodo", self.periodo_actual)), perfil["carrera"], u["aprobadas"],
+                requeridas=c.get("requeridas", []), opcionales=[tuple(x) if isinstance(x, list) else x
+                                                                 for x in c.get("opcionales", [])],
+                fijados=c.get("fijados", []), dias_bloqueados=c.get("dias_bloqueados", []),
+                preferencias=pref, profesores_preferidos=c.get("profesores_preferidos"),
+                profesores_evitar=c.get("profesores_evitar"), creditos_min=int(c.get("creditos_min", 12)),
+                creditos_max=int(c.get("creditos_max", 16)), k=int(c.get("k", 5)),
+                metodo=c.get("metodo", "branch_and_bound"), incluir_llenas=bool(c.get("incluir_llenas", False)),
+                ingles_exonerado=perfil["ingles_exonerado"], exoneracion_posgrado=perfil["exoneracion_posgrado"],
+                equivalencias=u["equivalencias"], nivel=perfil["nivel"]), None
+        raise ErrorApi(404, "NOT_FOUND", f"ruta desconocida: {metodo} {ruta}")
+
+    def _requiere_carrera(self, perfil):
+        if not perfil["carrera"]:
+            raise ErrorApi(409, "NO_CAREER", "elige tu carrera primero")
+
+    def _validar(self, u, periodo, nrcs):
+        p = u["perfil"]
+        return self.s.validar_horario(periodo, p["carrera"], nrcs, u["aprobadas"], p["ingles_exonerado"],
+                                      p["exoneracion_posgrado"], u["equivalencias"], p["nivel"])
+
+
+def crear_manejador(api: Api, publico: Path = PUBLICO, config_js: str | None = None):
+    class Manejador(BaseHTTPRequestHandler):
+        server_version = "USFQ-dev"
+
+        def log_message(self, *a):  # silencioso
+            pass
+
+        def _responder(self, estado, datos=None, cookie=None, tipo="application/json; charset=utf-8", crudo=None):
+            self.send_response(estado)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if cookie is not None:
+                if cookie == "":
+                    self.send_header("Set-Cookie", f"{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0")
+                else:
+                    self.send_header("Set-Cookie", f"{COOKIE}={cookie}; Path=/; HttpOnly; SameSite=Lax")
+            if crudo is not None:
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(crudo)))
+                self.end_headers()
+                self.wfile.write(crudo)
+                return
+            cuerpo = b"" if datos is None else json.dumps(datos, ensure_ascii=False).encode()
+            self.send_header("Content-Type", tipo)
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            if cuerpo:
+                self.wfile.write(cuerpo)
+
+        def _api(self, metodo):
+            url = urlparse(self.path)
+            token = None
+            if "Cookie" in self.headers:
+                c = SimpleCookie(self.headers["Cookie"])
+                token = c[COOKIE].value if COOKIE in c else None
+            cuerpo = None
+            if metodo in {"POST", "PUT", "PATCH"}:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 200_000:
+                    return self._responder(413, {"error": {"codigo": "TOO_LARGE", "mensaje": "cuerpo muy grande"}})
+                try:
+                    cuerpo = json.loads(self.rfile.read(n) or b"{}")
+                except json.JSONDecodeError:
+                    return self._responder(400, {"error": {"codigo": "INVALID_JSON", "mensaje": "JSON inválido"}})
+            try:
+                estado, datos, cookie = api.manejar(metodo, unquote(url.path), parse_qs(url.query), cuerpo, token,
+                                                    self.headers.get("X-CSRF-Token"), self.client_address[0])
+                self._responder(estado, datos, cookie)
+            except ErrorApi as e:
+                self._responder(e.estado, {"error": dict({"codigo": e.codigo, "mensaje": e.mensaje}, **e.extra)})
+            except ErrorServicio as e:
+                self._responder(e.estado_http, {"error": e.como_dict()})
+
+        def _estatico(self):
+            ruta = urlparse(self.path).path
+            if ruta == "/config.js" and config_js is not None:
+                return self._responder(200, tipo="application/javascript", crudo=config_js.encode())
+            if ruta in ("", "/"):
+                ruta = "/index.html"
+            archivo = (publico / ruta.lstrip("/")).resolve()
+            if publico.resolve() not in archivo.parents or not archivo.is_file():
+                return self._responder(404, {"error": {"codigo": "NOT_FOUND", "mensaje": "no existe"}})
+            tipo = mimetypes.guess_type(archivo.name)[0] or "application/octet-stream"
+            if tipo.startswith("text/") or tipo in ("application/javascript", "application/json"):
+                tipo += "; charset=utf-8"
+            self._responder(200, tipo=tipo, crudo=archivo.read_bytes())
+
+        def do_GET(self):
+            (self._api if self.path.startswith("/api/") else lambda m: self._estatico())("GET")
+
+        def do_POST(self):
+            self._api("POST")
+
+        def do_PUT(self):
+            self._api("PUT")
+
+        def do_PATCH(self):
+            self._api("PATCH")
+
+        def do_DELETE(self):
+            self._api("DELETE")
+
+    return Manejador
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="Adaptador de prueba (solo desarrollo)")
+    p.add_argument("--puerto", type=int, default=8780)
+    a = p.parse_args(argv)
+    if os.environ.get("USFQ_DEV") != "1":
+        print("Adaptador de prueba: define USFQ_DEV=1 para arrancarlo (solo desarrollo).", file=sys.stderr)
+        return 2
+    api = Api(ServicioAcademico())
+    # La web usa la API del mismo origen en desarrollo.
+    config = "window.USFQ_CONFIG = { apiBase: '', modo: 'desarrollo' };\n"
+    servidor = ThreadingHTTPServer(("127.0.0.1", a.puerto), crear_manejador(api, config_js=config))
+    print(f"Adaptador de prueba en http://127.0.0.1:{a.puerto} (datos en memoria)", file=sys.stderr)
+    servidor.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
