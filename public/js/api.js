@@ -87,6 +87,8 @@ export const api = {
   componentes: (term, nrc, career, seleccion) =>
     pedir("GET", `/api/v1/offerings/${encodeURIComponent(term)}/${encodeURIComponent(nrc)}/components` +
       q({ career, selected: seleccion.join(",") })),
+  preguntasAsistente: () => pedir("GET", "/api/v1/assistant/faq"),
+  preguntarAsistente: (mensaje) => pedir("POST", "/api/v1/assistant/messages", { mensaje }),
   validar: (periodo, nrcs) => pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs }),
   generar: (solicitud) => pedir("POST", "/api/v1/schedules/generate", solicitud),
 };

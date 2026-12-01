@@ -1,6 +1,7 @@
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { api, configurada, modo } from "./api.js";
+import { montarAsistente } from "./asistente.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, confirmar, docentesTexto, errorHtml, esc,
   horarioTexto, toast, vacio,
@@ -60,7 +61,8 @@ const PUBLICAS = new Set(["/entrar", "/registro"]);
 
 function ir(ruta) {
   if (location.hash !== "#" + ruta) location.hash = ruta;
-  else enrutar();
+  else montarAsistente();
+enrutar();
 }
 
 async function enrutar() {
@@ -104,6 +106,7 @@ function pintarCabecera(ruta) {
 
 async function salir() {
   await api.salir();
+  window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, malla: null, eleg: null, progreso: null, oferta: null,
     seleccion: [], generados: null });
   toast("Sesión cerrada");
@@ -758,9 +761,11 @@ async function vistaPerfil() {
       E.generados = null;
       await cargarPerfil();
       toast(r.ignoradas?.length ? `Guardado. Se quitaron ${r.ignoradas.length} materias de la otra malla.` : "Perfil guardado");
-      enrutar();
+      montarAsistente();
+enrutar();
     } catch (e) { f.querySelector(".form-error").textContent = e.message; }
   });
 }
 
+montarAsistente();
 enrutar();

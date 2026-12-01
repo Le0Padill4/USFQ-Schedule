@@ -35,3 +35,5 @@ Equipo PAA: I1 Soaks2112 (experiencia de usuario, importación académica, elegi
 - R18: un nivel cubierto por una exoneración que la malla acepta en su lugar (`ESL 000k` ← `ESLEXO>=k`) aparece como «exonerada» y no se ofrece. No se infiere lo que la malla no dice.
 - R19: ninguna materia bloqueada puede agregarse por el generador, la validación manual ni la selección de componentes (`docs/auditoria_restricciones.md`).
 - R20: el repositorio, la demo y las pruebas usan docentes seudónimos; los nombres reales solo existen en importaciones privadas fuera de git (`docs/privacidad_docentes.md`).
+- R21: un asistente académico con la mascota (GIF original) responde preguntas frecuentes desde una base de conocimiento con fuentes oficiales, fecha de consulta y limitaciones. Si no tiene información verificada, lo dice y remite a Registro.
+- R22: el asistente consulta el motor (elegibilidad, componentes, generación) con el contexto de la sesión. No modifica datos sin confirmación explícita y rechaza peticiones de secretos o de datos de otros usuarios (`docs/asistente.md`).

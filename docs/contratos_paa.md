@@ -134,6 +134,10 @@ Notas sobre el esquema:
 - `section_instructors` guarda solo nombres; nunca correo ni ID Banner. Una sección sin filas es una sección sin docente asignado.
 - `section_links` conserva los códigos y su orden; `sections.link_raw` conserva el texto original.
 
+## Asistente académico (propuesta adicional)
+
+Los endpoints `/api/v1/assistant/faq` y `/api/v1/assistant/messages`, las fuentes, el contexto, los errores y la integración futura con un modelo o MCP están en `docs/contratos_asistente.md`.
+
 ## Aceptación conjunta
 
 Antes de dar la integración por terminada hay que comprobar contra la API real de I2 lo siguiente:

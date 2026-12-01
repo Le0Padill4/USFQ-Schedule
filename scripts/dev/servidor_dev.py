@@ -32,6 +32,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
 
 from services import ErrorServicio, ServicioAcademico  # noqa: E402
+from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes  # noqa: E402
 
 PUBLICO = RAIZ / "public"
 COOKIE = "usfq_dev_sesion"
@@ -66,6 +67,7 @@ class Api:
         self.s = servicio
         self.db = Almacen()
         self.periodo_actual = next(iter(servicio.catalogo.periodos))
+        self.asistente = Asistente(servicio)
 
     # ---------------------------------------------------------------- sesión
     def _sesion(self, token: str | None) -> dict:
@@ -77,10 +79,10 @@ class Api:
     def _usuario(self, token: str | None) -> dict:
         return self.db.usuarios[self._sesion(token)["usuario"]]
 
-    def _limitar(self, clave: str):
+    def _limitar(self, clave: str, maximo: int = 10):
         ahora = time.time()
         lista = [t for t in self.db.intentos.get(clave, []) if ahora - t < 60]
-        if len(lista) >= 10:
+        if len(lista) >= maximo:
             raise ErrorApi(429, "TOO_MANY_ATTEMPTS", "demasiados intentos; espera un minuto")
         lista.append(ahora)
         self.db.intentos[clave] = lista
@@ -164,6 +166,20 @@ class Api:
                                                exoneracion_posgrado=p["exoneracion_posgrado"],
                                                equivalencias=u["equivalencias"]), None
             return 200, self.s.componentes(m.group(1), q.get("career", "1CMP"), m.group(2), sel), None
+
+        # Asistente: las preguntas frecuentes funcionan sin sesión; con sesión usa el perfil.
+        if ruta == "/api/v1/assistant/faq" and metodo == "GET":
+            return 200, {"preguntas": preguntas_frecuentes(self.asistente.base)}, None
+        if ruta == "/api/v1/assistant/messages" and metodo == "POST":
+            u = self.db.usuarios[self.db.sesiones[token]["usuario"]] if token in self.db.sesiones else None
+            if u is not None and (not csrf or csrf != self.db.sesiones[token]["csrf"]):
+                raise ErrorApi(403, "CSRF", "falta o no coincide el token CSRF")
+            self._limitar("asistente:" + (u["usuario"] if u else ip), 30)
+            ctx = None
+            if u is not None and u["perfil"]["carrera"]:
+                ctx = contexto_desde_perfil(u["perfil"], u["aprobadas"], u["equivalencias"], u["preferencias"],
+                                            list(u["horarios"].values()), self.periodo_actual)
+            return 200, {"respuesta": self.asistente.responder((cuerpo or {}).get("mensaje"), ctx)}, None
 
         # Rutas con sesión
         u = self._usuario(token)

@@ -24,6 +24,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Registro, onboarding, malla, vínculos, generador, guardado, aislamiento y móvil
         run: python tests/e2e/test_web_cuentas.py /tmp/capturas
+      - name: Asistente académico (apertura, GIF, FAQ, motor, seguridad, teclado, móvil, movimiento reducido)
+        run: python tests/e2e/test_asistente.py /tmp/capturas
       - uses: actions/upload-artifact@v4
         if: always()
         with:
