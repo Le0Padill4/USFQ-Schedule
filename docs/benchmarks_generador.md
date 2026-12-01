@@ -50,4 +50,3 @@ Puntajes de B&B y de la referencia: iguales en todos los casos.
 | orden pedido ['ESP 1001', 'CMP 1001', 'MAT 1201', 'ECN 1001', 'MAT 1401'] | optimo | 4204 | 0 | 3689 | 22022 | 405 | 0.2 | [-80, -80, -80] |
 | menos opciones primero ['ESP 1001', 'CMP 1001', 'MAT 1201', 'ECN 1001', 'MAT 1401'] | optimo | 4204 | 0 | 3689 | 22022 | 468 | 0.2 | [-80, -80, -80] |
 | más opciones primero ['MAT 1401', 'ECN 1001', 'MAT 1201', 'CMP 1001', 'ESP 1001'] | optimo | 4204 | 0 | 3689 | 22022 | 490 | 0.2 | [-80, -80, -80] |
-
