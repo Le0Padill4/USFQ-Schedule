@@ -48,3 +48,9 @@ Característica: Planificador web con malla real y oferta cargada
     Entonces no puedo elegir otra materia de 3 créditos y el motivo dice "Superaría el máximo de 16 créditos"
     Pero sí puedo elegir el Laboratorio de una materia ya elegida, porque no suma créditos
     Y con menos de 12 créditos el botón "Ver mi horario" está deshabilitado e indica cuántos faltan
+
+  Escenario: Ver el docente de cada NRC
+    Dado la oferta 202620 publicada con el nombre del docente
+    Cuando el estudiante abre las secciones de una materia
+    Entonces cada NRC muestra el docente tal como lo publica el catálogo
+    Y la oferta no contiene correos ni identificadores de docentes
