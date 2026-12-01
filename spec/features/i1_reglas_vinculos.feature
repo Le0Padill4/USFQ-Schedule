@@ -56,3 +56,10 @@ Característica: Reglas académicas estrictas y componentes vinculados
   Escenario: Resultados parciales
     Cuando la búsqueda exacta supera el presupuesto de nodos
     Entonces los horarios devueltos son válidos y se marcan como parciales
+
+  Escenario: Cuenta, progreso y aislamiento (web)
+    Dado una cuenta sintética nueva
+    Cuando completa el onboarding con su carrera y sus materias aprobadas
+    Y cierra sesión y vuelve a entrar
+    Entonces entra directo al panel con su carrera y su progreso
+    Y otro usuario no puede ver ni borrar sus horarios guardados

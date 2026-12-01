@@ -83,7 +83,7 @@ no se guardaron cookies ni credenciales.
 - **Primera consulta (2026-12-01):** oferta de las materias de 1CMP y 1MAC.
   - Método: 19 búsquedas por área con 2 s de espera entre búsquedas.
   - Resultado: `public/data/oferta.json`. El método está detallado en
-    `docs/interfaz_web.md`.
+    `docs/importacion_oferta.md`.
 - **Segunda consulta (2026-12-01):** solo el nombre de los docentes de cada NRC.
   - Método: las mismas 19 búsquedas, con las mismas esperas.
   - El catálogo también devuelve correo institucional e ID Banner del docente;

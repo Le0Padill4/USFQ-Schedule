@@ -197,6 +197,9 @@ Las restricciones duras se validan antes de puntuar preferencias.
 
 ## REST y aceptación de la integración
 
+La propuesta detallada de la web con cuentas (autenticación, perfil, progreso, horarios guardados, componentes vinculados, profesores y esquema PostgreSQL) está en `docs/contratos_paa.md`.
+
+
 Se conservan estas rutas propuestas:
 
 ```text

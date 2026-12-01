@@ -6,7 +6,7 @@ Planificador académico para explorar una malla de la USFQ, registrar materias a
 
 ## Equipo y alcance
 
-La pareja de Programación Asistida de Aplicaciones es Integrantes 1 y 2. El usuario autoriza que el equipo trabaje como trío; la rúbrica entregada indica parejas, así que la aceptación académica del trío queda pendiente de confirmación docente. El Integrante 3 participa en el motor académico, no en la nota de la aplicación por pareja.
+La pareja de Programación Asistida de Aplicaciones (actualizada el 2026-12-01) es I1 Soaks2112 (web, importación, reglas y generador) e I2 Le0Padill4 (PostgreSQL, FastAPI, autenticación, MCP e infraestructura); ver `docs/DIVISION_TRABAJO.md`. Antes de esa fecha se registraba así: El usuario autoriza que el equipo trabaje como trío; la rúbrica entregada indica parejas, así que la aceptación académica del trío queda pendiente de confirmación docente. El Integrante 3 participa en el motor académico, no en la nota de la aplicación por pareja.
 
 ## Decisiones
 
