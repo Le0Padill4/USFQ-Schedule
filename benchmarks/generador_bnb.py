@@ -78,7 +78,8 @@ def fila(nombre, m):
             f"{m['ms']:.0f} | {m['mib']:.1f} | {m['puntajes'][:3]} |")
 
 
-CAB = ["| Caso | Estado | Nodos | Podas | Horarios evaluados | Chequeos de cruce | ms (mediana) | MiB pico | Mejores puntajes |",
+CAB = ["| Caso | Estado | Nodos | Podas | Horarios evaluados | Chequeos de cruce | ms (mediana) | MiB pico "
+       "| Mejores puntajes |",
        "|---|---|---|---|---|---|---|---|---|"]
 
 
@@ -98,36 +99,42 @@ def main(argv=None):
         b = medir(s, rep, requeridas=PRIMER, k=5, preferencias=pref, metodo="branch_and_bound")
         c = medir(s, rep, requeridas=PRIMER, k=5, preferencias=pref, metodo="backtracking")
         coinciden &= b.get("puntajes") == c.get("puntajes")
-        filas += [fila(f"B&B · 5 obligatorias · {pref_nombre}", b), fila(f"CSP+heap · 5 obligatorias · {pref_nombre}", c)]
+        filas += [fila(f"B&B · 5 obligatorias · {pref_nombre}", b),
+                  fila(f"CSP+heap · 5 obligatorias · {pref_nombre}", c)]
     sec += ["## B&B frente a la referencia CSP + heap Top-K", "", *filas, "",
             f"Puntajes de B&B y de la referencia: {'iguales en todos los casos' if coinciden else 'DIFERENTES'}.", ""]
 
     # 2. Influencia de K.
     filas = list(CAB)
     for k in (1, 5, 10, 20, 50):
-        filas.append(fila(f"K={k} · menos huecos", medir(s, rep, requeridas=PRIMER, k=k, preferencias={"minimize_gaps": True})))
+        m = medir(s, rep, requeridas=PRIMER, k=k, preferencias={"minimize_gaps": True})
+        filas.append(fila(f"K={k} · menos huecos", m))
     sec += ["## Influencia de K (5 obligatorias, menos huecos)", "", *filas, ""]
 
     # 3. Influencia de las opcionales.
     filas = list(CAB)
     for n in (4, 5, 6, 7, 8):
         for pref_nombre, pref in [("sin preferencias", {}), ("menos días", {"minimize_days": True})]:
-            filas.append(fila(f"{n} opcionales · {pref_nombre}", medir(s, 1, opcionales=OPC[:n], k=10, preferencias=pref)))
+            m = medir(s, 1, opcionales=OPC[:n], k=10, preferencias=pref)
+            filas.append(fila(f"{n} opcionales · {pref_nombre}", m))
     sec += ["## Influencia del número de opcionales (K=10)", "", *filas, ""]
 
     # 4. Orden de las materias (experimento: el motor respeta el orden pedido).
     filas = list(CAB)
     base = medir(s, rep, requeridas=PRIMER, k=5, preferencias={"minimize_gaps": True})
-    orden = [c for _, c in sorted(zip(base["opciones"], PRIMER))]
+    orden = [c for _, c in sorted(zip(base["opciones"], PRIMER, strict=True))]
     inverso = list(reversed(orden))
-    for nombre, lista in [("orden pedido", PRIMER), ("menos opciones primero", orden), ("más opciones primero", inverso)]:
+    ordenes = [("orden pedido", PRIMER), ("menos opciones primero", orden), ("más opciones primero", inverso)]
+    for nombre, lista in ordenes:
         m = medir(s, rep, requeridas=lista, k=5, preferencias={"minimize_gaps": True})
         filas.append(fila(f"{nombre} {lista}", m))
     sec += ["## Orden de las materias (5 obligatorias, menos huecos, K=5)", "", *filas, ""]
 
     texto = "\n".join(["# Benchmarks del generador", "",
-                       f"Generado por `benchmarks/generador_bnb.py` con la oferta 202620 ({rep} repeticiones, mediana).",
-                       f"Python {sys.version.split()[0]}. Tiempos del entorno de desarrollo; sirven para comparar casos "
+                       f"Generado por `benchmarks/generador_bnb.py` con la oferta 202620 "
+                       f"({rep} repeticiones, mediana).",
+                       f"Python {sys.version.split()[0]}. Tiempos del entorno de desarrollo; "
+                       "sirven para comparar casos "
                        "entre sí, no como cifra absoluta.", "", *sec])
     a.salida.write_text(texto.rstrip("\n") + "\n", encoding="utf-8")
     print(texto)

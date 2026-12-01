@@ -23,9 +23,9 @@ import json
 import math
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 from services import ErrorServicio, ServicioAcademico
 
@@ -111,7 +111,7 @@ class BaseConocimiento:
         """BM25 (k1=1.2, b=0.75) sobre pregunta + variantes."""
         q = terminos(consulta)
         resultados = []
-        for doc, entrada in zip(self._docs, self.entradas):
+        for doc, entrada in zip(self._docs, self.entradas, strict=True):
             puntaje = 0.0
             for t in set(q):
                 f = doc.count(t)
@@ -282,7 +282,8 @@ class Asistente:
         disp = [m for m in e["materias"] if m["estado"] == "habilitada" and not m["marcador"]]
         con_nrc = [m for m in disp if m.get("secciones_en_periodo")]
         sin_nrc = [m for m in disp if not m.get("secciones_en_periodo")]
-        partes = [f"Según tu progreso, tienes {len(disp)} materias disponibles; {len(con_nrc)} tienen NRC en este período:"]
+        partes = [f"Según tu progreso, tienes {len(disp)} materias disponibles; "
+                  f"{len(con_nrc)} tienen NRC en este período:"]
         partes += [f"• {m['codigo']} {m['nombre']} ({m['creditos']} cr.)" for m in con_nrc[:12]]
         if len(con_nrc) > 12:
             partes.append(f"… y {len(con_nrc) - 12} más en «Clases y NRC».")
@@ -313,7 +314,8 @@ class Asistente:
             else:
                 lineas.append(f"No puedo verificar el requisito de {c}.")
         return Respuesta(" ".join(lineas), "motor", "por_que_bloqueada", self._fuentes_motor(),
-                         {"materias": [e[c] for c in codigos]}, [{"tipo": "abrir", "ruta": "#/malla", "texto": "Ver malla"}])
+                         {"materias": [e[c] for c in codigos]},
+                         [{"tipo": "abrir", "ruta": "#/malla", "texto": "Ver malla"}])
 
     def _prerrequisitos(self, texto, n, ctx):
         codigos = self._materias(texto, n, ctx)
@@ -360,7 +362,8 @@ class Asistente:
         opciones = ([r["elegida"]] if r["elegida"] else []) + r["alternativas"]
         if not opciones:
             return Respuesta(f"Para el NRC {nrcs[0]} ({r['codigo']}) no hay componentes compatibles disponibles: "
-                             f"{r['motivo']}.", "motor", "componentes", self.base.fuentes_de(self.base.entrada("agrupado_con")),
+                             f"{r['motivo']}.", "motor", "componentes",
+                             self.base.fuentes_de(self.base.entrada("agrupado_con")),
                              {"componentes": r})
         lineas = [f"Con la teoría {nrcs[0]} de {r['codigo']} puedes tomar:"]
         for o in opciones[:6]:
@@ -376,7 +379,8 @@ class Asistente:
     def _generar(self, texto, n, ctx):
         bloqueados = sorted({DIAS[d] for d in re.findall(r"\b(?:sin|no)\b[a-z ]{0,20}?\b(lunes|martes|miercoles|"
                                                         r"jueves|viernes|sabado)\b", n)} |
-                            {DIAS[d] for d in re.findall(r"\b(lunes|martes|miercoles|jueves|viernes|sabado)s? libres?\b", n)})
+                            {DIAS[d] for d in re.findall(r"\b(lunes|martes|miercoles|jueves|viernes|sabado)s? "
+                                                         r"libres?\b", n)})
         pref = {k: v for k, v in ctx.preferencias.items()
                 if k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges", "avoided_ranges")
                 and v not in (None, [], False)}
@@ -390,15 +394,18 @@ class Asistente:
             return Respuesta(f"No encontré horarios{dias_txt} con tus materias disponibles. Prueba en «Generar» "
                              "eligiendo otras materias.", "motor", "generar", [], {"generacion": r},
                              [{"tipo": "abrir", "ruta": "#/generar", "texto": "Abrir el generador"}])
-        lineas = [f"Te propongo {len(r['horarios'])} horarios{dias_txt} ({'óptimos verificados' if r['estado'] == 'optimo' else 'parciales'}"
+        calidad = "óptimos verificados" if r["estado"] == "optimo" else "parciales"
+        lineas = [f"Te propongo {len(r['horarios'])} horarios{dias_txt} ({calidad}"
                   f"{', con materias sugeridas de los semestres más bajos' if r['sugeridas'] else ''}):"]
         for h in r["horarios"]:
             lineas.append(f"#{h['posicion']} · {h['creditos']} créditos · {h['puntaje']} pts: " +
-                          ", ".join(f"{m['codigo']} ({'+'.join(s['nrc'] for s in m['secciones'])})" for m in h["materias"]))
+                          ", ".join(f"{m['codigo']} ({'+'.join(s['nrc'] for s in m['secciones'])})"
+                                    for m in h["materias"]))
         lineas.append("No guardo nada por mi cuenta: usa «Guardar» si te gusta alguno.")
         return Respuesta("\n".join(lineas), "motor", "generar", [], {"generacion": r},
                          [{"tipo": "guardar_horario", "posicion": h["posicion"], "texto": f"Guardar #{h['posicion']}"}
-                          for h in r["horarios"]] + [{"tipo": "abrir", "ruta": "#/generar", "texto": "Ajustar en el generador"}])
+                          for h in r["horarios"]]
+                         + [{"tipo": "abrir", "ruta": "#/generar", "texto": "Ajustar en el generador"}])
 
     def _horarios_guardados(self, texto, n, ctx):
         if not ctx.horarios_guardados:

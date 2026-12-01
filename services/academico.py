@@ -15,9 +15,9 @@ son diccionarios JSON para que la API, el MCP y la web devuelvan lo mismo.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
-from typing import Iterable
 
 from domain.course_index.conflicts import Interval, conflicts
 from domain.course_index.course_index import CourseIndex
@@ -215,7 +215,8 @@ class ServicioAcademico:
                              "externo": not es_condicion(c) and c not in propios} for c in g]
                            for g in materia.grupos],
                 # Todas las alternativas alcanzables: no son todas obligatorias.
-                "dependencias_posibles": [c for c in malla.reglas.potential_dependencies(codigo) if not es_condicion(c)],
+                "dependencias_posibles": [c for c in malla.reglas.potential_dependencies(codigo)
+                                          if not es_condicion(c)],
                 "habilita": dependientes}
 
     def oferta(self, periodo: str, codigo: str | None = None, carrera: str | None = None,
@@ -270,7 +271,8 @@ class ServicioAcademico:
                    equivalencias: dict | None = None):
         if isinstance(aprobadas, (str, bytes)):
             raise ErrorServicio("INVALID_PASSED", "aprobadas debe ser una lista de códigos")
-        if isinstance(ingles_exonerado, bool) or not isinstance(ingles_exonerado, int) or not 0 <= ingles_exonerado <= 7:
+        if (isinstance(ingles_exonerado, bool) or not isinstance(ingles_exonerado, int)
+                or not 0 <= ingles_exonerado <= 7):
             raise ErrorServicio("INVALID_PASSED", "ingles_exonerado debe ser un nivel entre 0 y 7")
         equivalencias = dict(equivalencias or {})
         conocidos = {r.code for r in malla.reglas.snapshot()[1]}
@@ -614,7 +616,8 @@ class ServicioAcademico:
                 except _BusquedaExcedida:
                     raise ErrorServicio(
                         "SEARCH_LIMIT",
-                        "hay demasiadas combinaciones: marca materias como requeridas, fija algún NRC o quita opcionales",
+                        "hay demasiadas combinaciones: marca materias como requeridas, "
+                        "fija algún NRC o quita opcionales",
                         422) from None
         except ErrorServicio:
             raise

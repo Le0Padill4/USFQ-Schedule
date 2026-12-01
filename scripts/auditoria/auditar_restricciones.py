@@ -37,7 +37,8 @@ def profundidad(malla, codigo, memo):
 
 def estructura(s: ServicioAcademico) -> list[str]:
     filas = ["| Carrera | Materias | Con requisito | Con O | Con Y de varios grupos | Condiciones de inglés/posgrado | "
-             "Requisitos externos | Casillas genéricas | 0 créditos | Cadena más larga |", "|---|---|---|---|---|---|---|---|---|---|"]
+             "Requisitos externos | Casillas genéricas | 0 créditos | Cadena más larga |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for car, malla in s.catalogo.mallas.items():
         ms = [m for m in malla.materias]
         propios = {m.codigo for m in ms}
@@ -56,7 +57,8 @@ def ingles(s: ServicioAcademico) -> list[str]:
     escenarios = [("Sin niveles", [], 0), ("Inglés 1–3 aprobados", ["ESL 0001", "ESL 0002", "ESL 0003"], 0),
                   ("Exonerado hasta nivel 3", [], 3), ("Inglés 1–4 aprobados", [f"ESL 000{i}" for i in range(1, 5)], 0),
                   ("Exonerado hasta nivel 6", [], 6)]
-    filas = ["| Escenario (1CMP) | ESL 0001 | ESL 0002 | ESL 0003 | ESL 0004 | ESL 0005 | ESL 0006 |", "|---|---|---|---|---|---|---|"]
+    filas = ["| Escenario (1CMP) | ESL 0001 | ESL 0002 | ESL 0003 | ESL 0004 | ESL 0005 | ESL 0006 |",
+             "|---|---|---|---|---|---|---|"]
     for nombre, apr, exo in escenarios:
         e = {m["codigo"]: m["estado"] for m in s.elegibilidad("1CMP", apr, ingles_exonerado=exo)["materias"]}
         filas.append(f"| {nombre} | " + " | ".join(e[f"ESL 000{i}"] for i in range(1, 7)) + " |")
@@ -130,7 +132,8 @@ def invariantes(s: ServicioAcademico, n: int, semilla: int = 20261201) -> tuple[
              "- Estado de cada materia = evaluación independiente de la expresión de la malla: "
              f"{'sin diferencias' if not any('≠' in f for f in cont['fallos']) else 'HAY DIFERENCIAS'}.",
              f"- Intentos de pedir una bloqueada al generador: rechazados {cont['rechazos_generador']}.",
-             f"- Validación manual de un NRC de una bloqueada: marcada `no_habilitada` {cont['rechazos_validar']} veces.",
+             "- Validación manual de un NRC de una bloqueada: marcada `no_habilitada` "
+             f"{cont['rechazos_validar']} veces.",
              f"- Selección de componentes de una bloqueada: rechazada {cont['rechazos_componentes']} veces.",
              f"- Generaciones sugeridas: {cont['generaciones']}, horarios: {cont['horarios_generados']}; "
              "ninguno incluye materias no habilitadas." if not any("horario con" in f for f in cont["fallos"])

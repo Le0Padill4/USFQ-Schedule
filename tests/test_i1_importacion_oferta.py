@@ -1,11 +1,16 @@
 """Normalizador de la exportación del catálogo (datos sintéticos)."""
-import unittest
-
 import json
+import unittest
 from pathlib import Path
 
-from scripts.oferta.normalizar_oferta import (_dentro_del_repo, codigo_malla, codigos_liga, horarios, normalizar,
-                                             restricciones)
+from scripts.oferta.normalizar_oferta import (
+    _dentro_del_repo,
+    codigo_malla,
+    codigos_liga,
+    horarios,
+    normalizar,
+    restricciones,
+)
 
 MALLAS = {"careers": {"1CMP": {"courses": [
     {"code": "SYN 1001", "name": "Sintética", "credits": 3, "sem": 1, "req": ""},
@@ -60,7 +65,8 @@ class NormalizarTest(unittest.TestCase):
 
     def test_restricciones_del_catalogo(self):
         html = (" <strong>CAMPUS INCLUIDOS:</strong> <br>Cumbayá<br><strong>CARRERAS INCLUIDOS:</strong> <br>"
-                "CARRERA SINTÉTICA<br>OTRA CARRERA<br><strong>CLASES EXCLUIDOS:</strong> <br>Primer Año, Semestre 1<br>")
+                "CARRERA SINTÉTICA<br>OTRA CARRERA<br><strong>CLASES EXCLUIDOS:</strong> <br>"
+                "Primer Año, Semestre 1<br>")
         self.assertEqual(restricciones(html), {"campus_incluidos": ["Cumbayá"],
                                                "carreras_incluidos": ["CARRERA SINTÉTICA", "OTRA CARRERA"],
                                                "clases_excluidos": ["Primer Año, Semestre 1"]})

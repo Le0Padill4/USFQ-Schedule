@@ -37,8 +37,10 @@ class ContratoTest(unittest.TestCase):
     def setUp(self):
         self.api = Api(ServicioAcademico(catalogo()))
         self.a, self.b = Cliente(self.api), Cliente(self.api, "10.0.0.2")
-        self.a("POST", "/api/v1/auth/register", {"usuario": "demo.ana", "password": "clave-sintetica-1", "nickname": "Ana"})
-        self.b("POST", "/api/v1/auth/register", {"usuario": "demo.beto", "password": "clave-sintetica-2", "nickname": "Beto"})
+        self.a("POST", "/api/v1/auth/register",
+               {"usuario": "demo.ana", "password": "clave-sintetica-1", "nickname": "Ana"})
+        self.b("POST", "/api/v1/auth/register",
+               {"usuario": "demo.beto", "password": "clave-sintetica-2", "nickname": "Beto"})
 
     def onboarding(self, c, aprobadas=("SYN 0001", "SYN 0002", "SYN 0003")):
         c("PATCH", "/api/v1/me/profile", {"carrera": "1CMP"})

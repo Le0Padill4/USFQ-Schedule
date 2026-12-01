@@ -30,7 +30,8 @@ HERRAMIENTAS: dict[str, dict] = {
     "get_prerequisites": {"descripcion": "Prerrequisitos (grupos Y de O) de una materia de la malla del usuario.",
                           "parametros": {"type": "object", "properties": {"codigo": _CODIGO}, "required": ["codigo"],
                                          "additionalProperties": False}},
-    "get_eligible_courses": {"descripcion": "Estado de cada materia para el usuario: aprobada, habilitada, bloqueada o exonerada.",
+    "get_eligible_courses": {"descripcion": "Estado de cada materia para el usuario: aprobada, habilitada, "
+                                            "bloqueada o exonerada.",
                              "parametros": {"type": "object", "properties": {}, "additionalProperties": False}},
     "list_offerings": {"descripcion": "NRC del período para una materia (horario, cupos, docentes, vínculos).",
                        "parametros": {"type": "object", "properties": {"codigo": _CODIGO}, "required": ["codigo"],
@@ -46,7 +47,8 @@ HERRAMIENTAS: dict[str, dict] = {
                            "parametros": {"type": "object", "properties": {
                                "requeridas": {"type": "array", "items": _CODIGO, "maxItems": 8},
                                "opcionales": {"type": "array", "items": _CODIGO, "maxItems": 8},
-                               "dias_bloqueados": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 6}},
+                               "dias_bloqueados": {"type": "array",
+                                                   "items": {"type": "integer", "minimum": 0, "maximum": 6}},
                                "k": {"type": "integer", "minimum": 1, "maximum": 5}},
                                "additionalProperties": False}},
 }
@@ -86,7 +88,8 @@ def _validar(nombre: str, args: dict) -> dict:
                         "pattern" in prop and not re.fullmatch(prop["pattern"], x)):
                     raise ErrorServicio("INVALID_TOOL_ARGS", f"{k}: valor inválido")
             if prop.get("type") == "integer":
-                if isinstance(x, bool) or not isinstance(x, int) or not prop.get("minimum", 0) <= x <= prop.get("maximum", 99):
+                fuera = not prop.get("minimum", 0) <= x <= prop.get("maximum", 99) if isinstance(x, int) else True
+                if isinstance(x, bool) or fuera:
                     raise ErrorServicio("INVALID_TOOL_ARGS", f"{k}: valor inválido")
     return args
 

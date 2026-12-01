@@ -27,7 +27,7 @@ class RequisitoInvalido(ValueError):
 class Nodo:
     tipo: str  # "codigo", "y", "o"
     codigo: str = ""
-    hijos: tuple["Nodo", ...] = ()
+    hijos: tuple[Nodo, ...] = ()
 
 
 def _tokens(texto: str) -> list[str]:

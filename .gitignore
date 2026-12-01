@@ -15,3 +15,5 @@ build/
 # Importaciones privadas (nombres reales de docentes, exportaciones del catálogo)
 data/privado/
 exportacion*.json
+.coverage
+htmlcov/

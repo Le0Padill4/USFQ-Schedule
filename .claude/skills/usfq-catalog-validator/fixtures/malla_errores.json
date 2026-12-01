@@ -1,0 +1,44 @@
+{
+ "careers": {
+  "1CMP": {
+   "courses": [
+    {
+     "code": "SYN 1001",
+     "name": "A",
+     "credits": 3,
+     "sem": 1,
+     "req": "SYN 3001"
+    },
+    {
+     "code": "SYN 2001",
+     "name": "B",
+     "credits": 3,
+     "sem": 2,
+     "req": "SYN 1001 &"
+    },
+    {
+     "code": "SYN 3001",
+     "name": "C",
+     "credits": 3,
+     "sem": 3,
+     "req": "SYN 1001"
+    },
+    {
+     "code": "SYN 4001",
+     "name": "D",
+     "credits": 3,
+     "sem": 4,
+     "req": "SYN 4001"
+    },
+    {
+     "code": "SYN 5001",
+     "name": "E",
+     "credits": 3,
+     "sem": 5,
+     "req": "SYN 1001 & EXT 9999"
+    }
+   ]
+  }
+ },
+ "names": {}
+}

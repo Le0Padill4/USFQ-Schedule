@@ -67,14 +67,15 @@ def referencia(ofertas, creditos, requeridas, opcionales, cmin, cmax, k, free_da
         return salida
 
     def reuniones(combo):
-        return [(DIAS.index(d), _min(h["inicio"]), _min(h["fin"])) for s in combo for h in s["horarios"] for d in h["dias"]]
+        return [(DIAS.index(d), _min(h["inicio"]), _min(h["fin"]))
+                for s in combo for h in s["horarios"] for d in h["dias"]]
 
     pedidas = [(c, False) for c in requeridas] + [(c, True) for c, _ in opcionales]
     prio = dict(opcionales)
     elecciones = [([None] if opt else []) + opciones(c) for c, opt in pedidas]
     resultados = []
     for eleccion in product(*elecciones):
-        usados = [(c, x) for (c, _), x in zip(pedidas, eleccion) if x is not None]
+        usados = [(c, x) for (c, _), x in zip(pedidas, eleccion, strict=True) if x is not None]
         rs = [r for _, x in usados for r in reuniones(x)]
         if any(a[0] == b[0] and a[1] < b[2] and b[1] < a[2] for a, b in combinations(rs, 2)):
             continue
@@ -86,7 +87,8 @@ def referencia(ofertas, creditos, requeridas, opcionales, cmin, cmax, k, free_da
         por_dia = {}
         for r in rs:
             por_dia.setdefault(r[0], []).append(r)
-        gaps = sum(max(0, b[1] - a[2]) for ms in por_dia.values() for a, b in zip(sorted(ms), sorted(ms)[1:]))
+        gaps = sum(max(0, b[1] - a[2]) for ms in por_dia.values()
+                   for a, b in zip(sorted(ms), sorted(ms)[1:], strict=False))
         puntos = (W["free"] * (1 if free_day is not None and free_day not in por_dia else 0)
                   - (W["gaps"] * gaps if minimize_gaps else 0) + W["prio"] * sum(prio.get(c, 0) for c, _ in usados))
         resultados.append((puntos, frozenset(s["nrc"] for _, x in usados for s in x)))
@@ -151,7 +153,8 @@ class CeroCreditosTest(unittest.TestCase):
         self.assertTrue(all(nrc in h["nrcs"] for h in r["horarios"]))
         r = s.generar_horarios("202620", "1CMP", [], dias_bloqueados=[4], **base)
         for h in r["horarios"]:
-            self.assertFalse(any(x["dia"] == 4 for m in h["materias"] for sec in m["secciones"] for x in sec["reuniones"]))
+            self.assertFalse(any(x["dia"] == 4 for m in h["materias"]
+                                 for sec in m["secciones"] for x in sec["reuniones"]))
 
     def test_ingles_real_entra_al_generador(self):
         s = ServicioAcademico()

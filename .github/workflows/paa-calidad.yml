@@ -1,0 +1,35 @@
+name: Calidad PAA (linter y cobertura)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Herramientas solo de CI (ruff MIT, coverage Apache-2.0; versiones fijas)
+        run: python -m pip install ruff==0.14.10 coverage==7.10.7
+      - name: Linter (alcance definido en ruff.toml; excluye la entrega histórica de ED)
+        run: python -m ruff check .
+      - name: Pruebas con cobertura de ramas
+        run: >
+          python -m coverage run --branch
+          --source=services,scripts/dev,scripts/oferta,scripts/auditoria,.claude/skills/usfq-catalog-validator/scripts
+          scripts/run_unittest_ci.py
+      - name: Informe de cobertura (umbral 80 %)
+        run: |
+          python -m coverage report --omit='*/__init__.py' --fail-under=80 | tee cobertura.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cobertura-paa
+          path: cobertura.txt

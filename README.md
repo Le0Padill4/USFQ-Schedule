@@ -17,3 +17,13 @@ La pareja de Programación Asistida de Aplicaciones (actualizada el 2026-12-01) 
 - GitHub Actions para validaciones. Vercel y Supabase son opciones de despliegue, no dependencias del entorno de prueba gratuito.
 
 Consulta `docs/ESTADO_PROYECTO.md` para comandos que estén realmente disponibles y `docs/PLAN_MAESTRO.md` para los siguientes hitos.
+
+Trabajo de I1 en PAA:
+
+- interfaz y cuentas: `docs/interfaz_web.md`;
+- asistente: `docs/asistente.md` y `docs/contratos_asistente.md`;
+- contratos para I2: `docs/contratos_paa.md`;
+- privacidad de docentes: `docs/privacidad_docentes.md`;
+- investigación: `docs/investigacion.md`;
+- linter y cobertura: `docs/calidad.md`;
+- guion de demostración: `docs/guion_demo.md`.

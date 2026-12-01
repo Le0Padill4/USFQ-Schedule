@@ -106,7 +106,10 @@ def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos
     permitidos = malla | set(EXTRAS)
     periodo = str(exportacion["periodo"])
     ofertas = []
-    for rec in sorted(exportacion["registros"].values(), key=lambda r: (r["code_numb"], int(r["seq_num"] or 0), r["nrc"])):
+    def clave(r):
+        return (r["code_numb"], int(r["seq_num"] or 0), r["nrc"])
+
+    for rec in sorted(exportacion["registros"].values(), key=clave):
         if str(rec.get("periodo")) != periodo:
             continue
         catalogo = str(rec["code_numb"]).replace("-", " ").strip()
@@ -119,7 +122,8 @@ def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos
         bloques = horarios(rec.get("reuniones"))
         item = {
             "nrc": str(rec["nrc"]), "codigo": codigo, "nombre": rec.get("nombre_curso", ""),
-            "tipo": rec.get("tipo", ""), "paralelo": str(rec.get("seq_num", "")), "creditos": int(rec.get("creditos") or 0),
+            "tipo": rec.get("tipo", ""), "paralelo": str(rec.get("seq_num", "")),
+            "creditos": int(rec.get("creditos") or 0),
             "cupos": int(rec.get("maximo_registrados") or 0), "inscritos": int(rec.get("numero_registrados") or 0),
             "lugar": bloques[0]["lugar"] if bloques else "",
             "horarios": [{k: b[k] for k in ("dias", "inicio", "fin")} for b in bloques],

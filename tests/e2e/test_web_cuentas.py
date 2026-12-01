@@ -170,7 +170,8 @@ def main() -> int:
     reales = [e for e in errores if "401" not in e and "Failed to load resource" not in e]
     print("errores de consola:", reales)
     assert not reales, reales
-    print("OK: registro, onboarding, malla, constructor con vínculos, generador, guardado, recarga, aislamiento y móvil")
+    print("OK: registro, onboarding, malla, constructor con vínculos, generador, guardado, recarga, "
+          "aislamiento y móvil")
     return 0
 
 

@@ -1,0 +1,26 @@
+# Linter del código PAA de I1 (servicios, adaptador de desarrollo, importación, asistente,
+# skill y sus pruebas). El código histórico de Estructuras de Datos (domain/, experimentos/,
+# pruebas de otros integrantes) queda fuera a propósito: no se modifica la entrega histórica.
+line-length = 120
+target-version = "py311"
+include = [
+    "services/**/*.py",
+    "scripts/dev/*.py",
+    "scripts/oferta/*.py",
+    "scripts/auditoria/*.py",
+    "benchmarks/generador_bnb.py",
+    ".claude/skills/**/*.py",
+    "tests/e2e/*.py",
+    "tests/test_u1_servicios.py",
+    "tests/test_i1_reglas_y_vinculos.py",
+    "tests/test_i1_importacion_oferta.py",
+    "tests/test_i1_api_contrato.py",
+    "tests/test_i1_cero_creditos.py",
+    "tests/test_i1_auditoria.py",
+    "tests/test_i1_asistente.py",
+    "tests/test_skill_validador.py",
+]
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+ignore = ["E731"]

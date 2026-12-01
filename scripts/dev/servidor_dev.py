@@ -21,8 +21,7 @@ import sys
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
-from http import HTTPStatus
+from datetime import UTC, datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -252,7 +251,7 @@ class Api:
                     raise ErrorApi(422, "INVALID_SCHEDULE", "el horario tiene problemas", {"problemas": v["problemas"]})
                 h = {"id": str(uuid.uuid4()), "nombre": nombre, "periodo": periodo, "nrcs": nrcs,
                      "origen": "generado" if c.get("origen") == "generado" else "manual",
-                     "puntaje": c.get("puntaje"), "creado": datetime.now(timezone.utc).isoformat()}
+                     "puntaje": c.get("puntaje"), "creado": datetime.now(UTC).isoformat()}
                 u["horarios"][h["id"]] = h
                 return 201, h, None
         m = re.fullmatch(r"/api/v1/me/schedules/([0-9a-f-]+)", ruta)

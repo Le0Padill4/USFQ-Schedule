@@ -8,8 +8,7 @@ import unittest
 
 from scripts.dev.servidor_dev import Api, ErrorApi
 from services import ErrorServicio, ServicioAcademico
-from services.asistente.asistente import (DOMINIOS_PERMITIDOS, MAX_CARACTERES, Asistente, BaseConocimiento,
-                                          Contexto)
+from services.asistente.asistente import DOMINIOS_PERMITIDOS, MAX_CARACTERES, Asistente, BaseConocimiento, Contexto
 from services.asistente.herramientas import HERRAMIENTAS, ProveedorNulo, ejecutar
 
 
@@ -88,7 +87,8 @@ class MotorTest(unittest.TestCase):
 
     def test_por_que_bloqueada_usa_el_motor(self):
         r = self.a.responder("¿Por qué no puedo tomar MAT 1202?", self.ctx)
-        esperado = next(m for m in self.s.elegibilidad("1CMP", self.ctx.aprobadas)["materias"] if m["codigo"] == "MAT 1202")
+        materias = self.s.elegibilidad("1CMP", self.ctx.aprobadas)["materias"]
+        esperado = next(m for m in materias if m["codigo"] == "MAT 1202")
         self.assertIn(esperado["motivo"], r["texto"])
         r = self.a.responder("por qué está bloqueada inglés 5", self.ctx)
         self.assertIn("ESL 0005", r["texto"])

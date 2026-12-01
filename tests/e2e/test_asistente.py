@@ -51,7 +51,8 @@ def main() -> int:
             expect(page.locator("#asis-chips .chip")).to_have_count(22)
             page.locator("#asis-chips .chip", has_text="¿Cómo funciona un NRC?").click()
             # Durante la respuesta el avatar reproduce el GIF; al terminar vuelve al reposo.
-            expect(page.locator("#asis-avatar")).to_have_attribute("src", re.compile(r"cerdito-habla\.gif"), timeout=5000)
+            avatar = page.locator("#asis-avatar")
+            expect(avatar).to_have_attribute("src", re.compile(r"cerdito-habla\.gif"), timeout=5000)
             r = esperar_respuesta(page, 2)
             expect(r).to_contain_text("identifica una sección")
             expect(page.locator("#asis-avatar")).to_have_attribute("src", re.compile(r"cerdito-reposo"))
@@ -72,7 +73,8 @@ def main() -> int:
             page.keyboard.press("Enter")
             expect(page.locator("#asis-panel")).to_be_visible()
             expect(page.locator("#asis-input")).to_be_focused()
-            expect(page.locator(".asis-msg")).to_have_count(5)  # bienvenida + 2 preguntas y 2 respuestas: el historial se conserva
+            # bienvenida + 2 preguntas y 2 respuestas: el historial se conserva
+            expect(page.locator(".asis-msg")).to_have_count(5)
             page.click("#asis-min")
             expect(page.locator("#asis")).to_have_class(re.compile("minimizado"))
 
