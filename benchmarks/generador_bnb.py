@@ -129,7 +129,7 @@ def main(argv=None):
                        f"Generado por `benchmarks/generador_bnb.py` con la oferta 202620 ({rep} repeticiones, mediana).",
                        f"Python {sys.version.split()[0]}. Tiempos del entorno de desarrollo; sirven para comparar casos "
                        "entre sí, no como cifra absoluta.", "", *sec])
-    a.salida.write_text(texto + "\n", encoding="utf-8")
+    a.salida.write_text(texto.rstrip("\n") + "\n", encoding="utf-8")
     print(texto)
     return 0 if coinciden else 1
 
