@@ -64,6 +64,7 @@ class Seccion:
     inscritos: int
     lugar: str
     reuniones: tuple[Meeting, ...]
+    docente: str = ""  # nombre publicado por el catálogo (excepción de AGENTS.md); nunca correo ni ID
 
     @property
     def componente(self) -> str:
@@ -143,7 +144,8 @@ def construir_periodo(datos: dict) -> Periodo:
     for o in datos["ofertas"]:
         secciones.append(Seccion(codigo, str(o["nrc"]), o["codigo"], o["nombre"], o.get("tipo", ""),
                                  str(o.get("paralelo", "")), int(o.get("creditos", 0)), int(o.get("cupos", 0)),
-                                 int(o.get("inscritos", 0)), o.get("lugar", ""), reuniones_de(o.get("horarios", []))))
+                                 int(o.get("inscritos", 0)), o.get("lugar", ""), reuniones_de(o.get("horarios", [])),
+                                 str(o.get("docente", "") or "")))
     return Periodo(codigo, datos.get("periodo_nombre", codigo), datos.get("fuente", ""),
                    datos.get("consultado", ""), tuple(secciones))
 

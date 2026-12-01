@@ -79,6 +79,7 @@ def _seccion(s: Seccion) -> dict:
         "periodo": s.periodo, "nrc": s.nrc, "codigo": s.codigo, "nombre": s.nombre, "tipo": s.tipo,
         "componente": s.componente, "paralelo": s.paralelo, "creditos": s.creditos, "cupos": s.cupos,
         "inscritos": s.inscritos, "disponibles": s.disponibles, "llena": s.llena, "lugar": s.lugar,
+        "docente": s.docente,
         "reuniones": [_reunion(m) for m in s.reuniones],
     }
 

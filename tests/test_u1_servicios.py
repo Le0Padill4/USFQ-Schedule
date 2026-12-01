@@ -14,7 +14,7 @@ def _h(dias, inicio, fin):
 
 
 def _sec(nrc, codigo, tipo, paralelo, horarios, creditos=4, cupos=30, inscritos=0):
-    return {"nrc": nrc, "codigo": codigo, "nombre": f"Sintética {codigo}", "tipo": tipo, "paralelo": paralelo,
+    return {"docente": f"Docente sintético {nrc}", "nrc": nrc, "codigo": codigo, "nombre": f"Sintética {codigo}", "tipo": tipo, "paralelo": paralelo,
             "creditos": creditos, "cupos": cupos, "inscritos": inscritos, "lugar": "Aula S", "horarios": horarios}
 
 
@@ -237,7 +237,9 @@ class HorariosTest(unittest.TestCase):
         self.assertEqual([[x["codigo"] for x in g] for g in p["grupos"]], [["SYN 1001", "SYN 1002"],
                                                                          ["SYN 1001", "SYN 1003"]])
         self.assertIn("SYN 2001", self.s.prerrequisitos("1CMP", "SYN 1001")["habilita"])
-        self.assertEqual(len(self.s.oferta("202620", "SYN 1001")["secciones"]), 5)
+        secciones = self.s.oferta("202620", "SYN 1001")["secciones"]
+        self.assertEqual(len(secciones), 5)
+        self.assertEqual(secciones[0]["docente"], "Docente sintético 101")
 
 
 class DatosPublicadosTest(unittest.TestCase):
@@ -263,11 +265,13 @@ class DatosPublicadosTest(unittest.TestCase):
             seleccion = self.s.validar_horario("202620", "1CMP", h["nrcs"])
             self.assertFalse([p for p in seleccion["problemas"] if p["tipo"] != "sin_cupo"], seleccion["problemas"])
 
-    def test_sin_docentes_en_la_salida(self):
+    def test_docente_solo_con_nombre(self):
         r = self.s.oferta("202620", "MAT 1201")
         self.assertTrue(r["secciones"])
         for s in r["secciones"]:
-            self.assertFalse({"docente", "profesor", "instructor"} & set(s))
+            self.assertIn("docente", s)
+            self.assertFalse({"correo", "mail", "banner_id", "profesor"} & set(s))
+            self.assertNotIn("@", s["docente"])
 
     def test_reuniones_reales_validas(self):
         for s in self.s.catalogo.periodos["202620"].secciones:
