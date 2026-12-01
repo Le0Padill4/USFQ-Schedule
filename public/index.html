@@ -5,40 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>USFQ Schedule — Planificador de horarios</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="app.css">
+  <script src="config.js"></script>
 </head>
 <body>
+  <div id="banda-modo" class="banda" hidden>Modo desarrollo: adaptador de prueba con datos en memoria y cuentas sintéticas.</div>
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" href="#/panel">
       <img id="logo" src="assets/logo-usfq.png" alt="Logo USFQ" onerror="this.hidden=true;document.getElementById('wordmark').hidden=false">
       <span id="wordmark" class="wordmark" hidden>USFQ</span>
-      <div class="brand-text">
-        <strong>Schedule</strong>
-        <span>Planificador de horarios</span>
-      </div>
-    </div>
-    <nav class="steps" id="steps" aria-label="Pasos">
-      <button data-step="0"><span>1</span>Carrera</button>
-      <button data-step="1"><span>2</span>Materias aprobadas</button>
-      <button data-step="2"><span>3</span>Elegir clases</button>
-      <button data-step="3"><span>4</span>Mi horario</button>
-    </nav>
+      <span class="brand-text"><strong>Schedule</strong><span>Planificador de horarios</span></span>
+    </a>
+    <nav class="mainnav" id="nav" aria-label="Secciones"></nav>
+    <div class="user-chip" id="user-chip"></div>
   </header>
 
   <main id="app" tabindex="-1"></main>
 
   <footer class="foot">
-    Proyecto académico de Estructuras de Datos (CMP 3002). No es un sistema oficial de la USFQ:
-    confirma NRC, cupos y prerrequisitos en el sistema de la universidad antes de inscribirte.
-    <span id="malla-source"></span>
+    Proyecto académico (CMP 3002 · PAA). No es un sistema oficial de la USFQ: confirma NRC, cupos, vinculaciones y
+    prerrequisitos en el sistema de la universidad antes de inscribirte.
   </footer>
 
-  <template id="tpl-upload">
-    <label class="btn btn-ghost upload">
-      Cargar oferta (CSV o JSON)
-      <input type="file" accept=".csv,.json,text/csv,application/json" hidden>
-    </label>
-  </template>
-
-  <script type="module" src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -11,3 +11,7 @@ coverage/
 dist/
 build/
 .DS_Store
+
+# Importaciones privadas (nombres reales de docentes, exportaciones del catálogo)
+data/privado/
+exportacion*.json

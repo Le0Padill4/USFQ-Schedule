@@ -1,0 +1,59 @@
+# Privacidad de los docentes
+
+## Política vigente (desde la rama `feat/i1-catalogo-sintetico`)
+
+| Dónde | Docentes |
+|---|---|
+| `public/data/oferta.json` (repositorio, Vercel, demo PAA) | Seudónimos «Docente Sintético NNN». |
+| Pruebas y fixtures | Nombres inventados («Prof Alfa, Ana», «Docente sintético 3»…). |
+| Capturas de `docs/capturas/` | Generadas con la oferta sintética. |
+| Importación privada (`data/privado/`, ignorado por git) | Nombres reales, solo si la universidad o el equipo lo autorizan. Nunca correo, ID Banner ni fotos. |
+
+Los seudónimos conservan la estructura de los datos:
+- el mismo docente en varios NRC recibe el mismo seudónimo;
+- 3 NRC tienen dos docentes;
+- 74 NRC no tienen docente asignado.
+
+Así siguen funcionando la búsqueda, el filtro y las preferencias por profesor. El orden de asignación es aleatorio y la semilla no se guarda, de modo que un seudónimo no revela el nombre ni su posición alfabética.
+
+## Cómo se usa cada versión
+
+```bash
+# Repositorio y demo (por defecto)
+python scripts/oferta/normalizar_oferta.py exportacion.json --salida public/data/oferta.json
+# Importación privada: el script se niega a escribir nombres reales dentro del repo salvo en data/privado/
+python scripts/oferta/normalizar_oferta.py exportacion.json --docentes reales --salida data/privado/oferta_202620.json
+USFQ_OFERTA=data/privado/oferta_202620.json USFQ_DEV=1 python scripts/dev/servidor_dev.py
+```
+
+`tests/test_i1_importacion_oferta.py` comprueba tres cosas:
+- la oferta del repositorio solo contiene seudónimos;
+- el script de normalización no escribe nombres reales dentro del repositorio;
+- los seudónimos conservan la estructura.
+
+## Exposición existente
+
+Este documento no reproduce los datos. Entre el 2026-12-01 y este cambio, se subieron nombres reales de docentes de 202620 a ramas del repositorio público `Le0Padill4/USFQ-Schedule`. Ninguna de esas ramas está fusionada.
+
+| Commit | Rama / PR | Archivos con nombres |
+|---|---|---|
+| `cdc8365` | `feat/docentes-visibles` (#39) | `public/data/oferta.json` |
+| `f547a63` | `feat/i1-oferta-vinculos` (#40) | `public/data/oferta.json` |
+| `a14e5cb` | `feat/i1-web-cuentas` (#41) | `public/data/oferta.json`, `docs/capturas/06-constructor-vinculos.png`, `07-generador.png`, `08-horario-guardado.png` |
+| (heredados) | `feat/i1-cero-creditos` (#42) | Los mismos, por estar apilada sobre #41 |
+
+Además:
+- **Ramas sin nombres:** `main` y `post-entrega` no los contienen.
+- **Correos e IDs:** no se publicaron en ningún momento; el procedimiento de exportación los descarta antes de guardar nada.
+- **Datos de estudiantes:** no se publicaron.
+
+## Remediación propuesta (requiere autorización del equipo; no se ejecutó)
+
+1. **No fusionar los nombres reales en `post-entrega` ni en `main`.**
+   - Cerrar #39 sin fusionar.
+   - Fusionar el resto de la pila (#38, #40, #41, #42 y el PR de este cambio) con **squash** y en orden. O bien fusionar solo el último PR con squash, después de reapuntarlo.
+   - Lo importante es que ningún commit resultante en `post-entrega` contenga la oferta con nombres reales. Hay que comprobarlo antes de cada fusión con `git grep` sobre el resultado.
+2. **Borrar las ramas** `feat/docentes-visibles`, `feat/i1-oferta-vinculos`, `feat/i1-web-cuentas` y `feat/i1-cero-creditos` después de fusionar o cerrar.
+3. **Referencias de los PR.** GitHub conserva `refs/pull/N/head` de los PR cerrados. Para eliminarlas hay que pedirlo a GitHub Support («remove sensitive data»), indicando el repositorio, los PR #39–#42 y los commits de la tabla.
+4. **Copias en cachés.** Las copias en forks o cachés de terceros no se pueden retirar desde el repositorio.
+5. **Historial.** No se reescribió: hacerlo exigiría `push --force`, que está prohibido sin autorización.
