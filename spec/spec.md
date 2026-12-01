@@ -18,3 +18,7 @@ Cuenta de demostración; carrera y malla; materias aprobadas; consulta de oferta
 - R8: CI verifica lint, pruebas y build; release final documenta límites.
 
 Criterios verificables y BDD están en `spec/features/`. Toda ampliación del MVP necesita aceptación en PR.
+
+## Contrato PAA propuesto para integración
+
+El contrato de la web de Soaks en `docs/contratos_paa.md` de la rama `feat/i1-web-cuentas` es la referencia a revisar y aceptar en PR antes de cerrar la integración. PostgreSQL conserva cuentas, progreso, horarios y oferta autorizada; FastAPI autentica, valida y delega las reglas a `ServicioAcademico` y `domain/`. La sesión usa cookie HttpOnly, Secure y SameSite=Lax, CSRF, expiración y revocación. El aislamiento, la persistencia tras reinicio y los límites de acceso son criterios verificables, no capacidades ya demostradas. Los escenarios propuestos están en `spec/features/paa_backend.feature`.
