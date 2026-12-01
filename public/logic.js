@@ -205,6 +205,7 @@ const ALIASES = {
   end: ["fin", "hora_fin", "hasta", "end"],
   schedule: ["horario", "schedule"],
   credits: ["creditos", "créditos", "credits"],
+  kind: ["tipo", "tipo_curso", "componente", "type"],
 };
 
 function pick(obj, key) {
@@ -309,6 +310,7 @@ export function parseOffering(text, filename = "") {
         section: String(pick(rec, "section") ?? "").trim(),
         teacher: String(pick(rec, "teacher") ?? "").trim(),
         place: String(pick(rec, "place") ?? "").trim(),
+        kind: String(pick(rec, "kind") ?? "").trim(),
         credits: toInt(pick(rec, "credits")),
         capacity, enrolled,
         available: availableField !== null ? availableField
@@ -345,15 +347,32 @@ export function conflictsWith(section, chosen) {
 }
 
 /**
- * ¿Se puede elegir la sección? Reglas: tiene cupo, no repite materia y no se
+ * Componentes (Teoría, Ejercicios, Laboratorio...) que la oferta tiene para una
+ * materia elegida y que todavía no se eligieron.
+ */
+export function missingComponents(chosen, offer) {
+  const out = [];
+  for (const code of new Set(chosen.map((c) => c.code))) {
+    const offered = new Set(offer.filter((s) => s.code === code).map((s) => s.kind).filter(Boolean));
+    const picked = new Set(chosen.filter((c) => c.code === code).map((c) => c.kind));
+    for (const kind of offered) if (!picked.has(kind)) out.push({ code, kind });
+  }
+  return out;
+}
+
+/**
+ * ¿Se puede elegir la sección? Reglas: tiene cupo, no repite materia (por componente) y no se
  * cruza con lo ya elegido. Una sección sin dato de cupo se permite con aviso.
  */
 export function canChoose(section, chosen) {
   if (section.available !== null && section.available <= 0) {
     return { ok: false, reason: "Sin cupo disponible" };
   }
-  const same = chosen.find((c) => c.code === section.code && c.nrc !== section.nrc);
-  if (same) return { ok: false, reason: `Ya elegiste ${same.code} (NRC ${same.nrc})` };
+  const same = chosen.find((c) => c.code === section.code && (c.kind ?? "") === (section.kind ?? "") && c.nrc !== section.nrc);
+  if (same) {
+    const what = section.kind ? `${same.code} · ${section.kind}` : same.code;
+    return { ok: false, reason: `Ya elegiste ${what} (NRC ${same.nrc})` };
+  }
   const hits = conflictsWith(section, chosen);
   if (hits.length) {
     const h = hits[0];

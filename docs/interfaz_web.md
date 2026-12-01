@@ -44,15 +44,30 @@ La malla está sujeta a cambios: la universidad es la fuente oficial.
 que es acíclica (orden topológico) y que cada prerrequisito interno aparece antes
 que la materia que lo exige.
 
-### Oferta de NRC (no incluida)
+### Oferta de NRC (`public/data/oferta.json`)
 
-El repositorio **no** contiene NRC reales: el catálogo de cursos exige inicio de
-sesión institucional y no hay autorización documentada para extraerlo
-(`docs/fuentes_academicas.md`). La interfaz no inventa NRC ni cupos. La oferta se
-carga de una de estas formas:
+Período **Segundo Semestre 2026/2027 (202620)**, consultado el 1 dic 2026 (07:41,
+hora de Ecuador) en `catalogodecursos.usfq.edu.ec` (Oferta de cursos) con la sesión
+de estudiante de Soaks2112 (I3), a pedido del equipo.
 
-- botón **Cargar oferta (CSV o JSON)** en el paso 3 (queda en el navegador);
-- archivo `public/data/oferta.json` o `public/data/oferta.csv` antes de desplegar.
+- **Método:** 19 consultas por área (ADM, ARL, CMP, DEP, DIT, ECN, ESL, ESP, FIS, GST,
+  ICV, IEE, IIN, ING, MAC, MAT, PAS, PRC, REL), una cada 2 s, usando la misma búsqueda
+  que ofrece la página. No hay scraper en el repositorio; es una foto de ese momento.
+- **Filtro:** solo las materias de las mallas 1CMP y 1MAC y las optativas de gestión de
+  proyectos de 1CMP (IIN 4011, ADM 4006, REL 4005, DIT 4001, ICV 4080): 631 NRC.
+  `DEP 0010` y `DIT 4001` no tienen secciones con ese código en el período.
+- **Campos:** NRC, código, nombre, componente (Teoría, Ejercicios, Laboratorio…),
+  paralelo, créditos, `cupos` (capacidad máxima de registro), `inscritos` (registrados
+  al momento de la consulta), aula y horario.
+- **Privacidad:** no se guardan nombres, correos ni identificadores de docentes
+  (`AGENTS.md`: sin datos personales reales).
+- **Límites:** los cupos cambian a diario; la universidad es la fuente oficial. Para
+  actualizar, repetir la consulta y reemplazar el archivo.
+
+Teoría y Ejercicios/Laboratorio son NRC distintos de la misma materia: la interfaz
+permite elegir uno de cada componente y avisa si falta alguno.
+
+También se puede cargar otra oferta con el botón **Cargar oferta (CSV o JSON)**.
 
 CSV (coma o punto y coma; una fila por bloque horario, las filas con el mismo
 `periodo` + `nrc` se agrupan):

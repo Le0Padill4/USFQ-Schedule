@@ -1,6 +1,6 @@
 import {
   DAYS, DAY_NAMES, normalizeCode, parseReq, classifyCourses, inconsistentPassed,
-  parseOffering, canChoose, formatTime,
+  parseOffering, canChoose, formatTime, missingComponents,
 } from "./logic.js";
 
 const STORE_KEY = "usfq-schedule-v1";
@@ -83,8 +83,16 @@ async function loadOffer() {
     try {
       const r = await fetch(name, { cache: "no-store" });
       if (!r.ok) continue;
-      OFFER = parseOffering(await r.text(), name);
+      const text = await r.text();
+      OFFER = parseOffering(text, name);
       OFFER_SOURCE = name;
+      if (name.endsWith(".json")) {
+        const meta = JSON.parse(text);
+        if (meta.periodo_nombre) {
+          OFFER_SOURCE = `catálogo de cursos USFQ, ${meta.periodo_nombre}` +
+            (meta.consultado ? `, consultado el ${new Date(meta.consultado).toLocaleString("es-EC", { dateStyle: "medium", timeStyle: "short" })}` : "");
+        }
+      }
       return;
     } catch (e) {
       console.warn(`No se pudo leer ${name}:`, e);
@@ -256,9 +264,9 @@ function sectionRow(sec, chosen) {
   const capacity = sec.capacity !== null ? `<span class="muted small"> / ${sec.capacity}</span>` : "";
   return `
     <tr>
-      <td class="num"><b>${esc(sec.nrc)}</b>${sec.section ? `<br><span class="muted small">Paralelo ${esc(sec.section)}</span>` : ""}</td>
+      <td class="num"><b>${esc(sec.nrc)}</b>${sec.section || sec.kind ? `<br><span class="muted small">${[sec.section ? `Paralelo ${esc(sec.section)}` : "", esc(sec.kind)].filter(Boolean).join(" · ")}</span>` : ""}</td>
       <td>${esc(scheduleText(sec))}${sec.place ? `<br><span class="muted small">${esc(sec.place)}</span>` : ""}</td>
-      <td>${esc(sec.teacher || "—")}</td>
+      ${OFFER.some((s) => s.teacher) ? `<td>${esc(sec.teacher || "—")}</td>` : ""}
       <td><span class="seats ${sec.available !== null && sec.available <= 0 ? "zero" : ""}">${seats}</span>${capacity}</td>
       <td>
         ${isChosen
@@ -276,7 +284,7 @@ function courseCard(course, chosen) {
   const body = !OFFER.length
     ? `<div class="empty">Carga la oferta del período para ver NRC, horarios y cupos.</div>`
     : secs.length
-      ? `<table class="nrc"><thead><tr><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th><th></th></tr></thead>
+      ? `<table class="nrc"><thead><tr><th>NRC</th><th>Horario</th>${OFFER.some((s) => s.teacher) ? "<th>Docente</th>" : ""}<th>Cupos libres</th><th></th></tr></thead>
          <tbody>${secs.map((s) => sectionRow(s, chosen)).join("")}</tbody></table>`
       : `<div class="empty">${state.onlyWithSeats && sectionsFor(course.code).length ? "Todas las secciones están llenas." : "No hay secciones de esta materia en la oferta cargada."}</div>`;
   return `
@@ -305,10 +313,12 @@ function renderPick() {
     const s = OFFER.find((x) => x.code === code);
     return code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
   }).slice(0, 15) : [];
-  const credits = chosen.reduce((sum, s) => {
-    const co = malla().courses.find((x) => x.code === s.code);
-    return sum + (co?.credits ?? s.credits ?? 0);
+  const credits = [...new Set(chosen.map((s) => s.code))].reduce((sum, code) => {
+    const co = malla().courses.find((x) => x.code === code);
+    const sec = chosen.find((s) => s.code === code);
+    return sum + (co?.credits ?? sec.credits ?? 0);
   }, 0);
+  const missing = missingComponents(chosen, OFFER);
 
   const node = el(`<div class="grid-2"></div>`);
   const left = el(`<div></div>`);
@@ -316,7 +326,7 @@ function renderPick() {
   offerInfo.innerHTML = OFFER.length
     ? `<div class="row between"><div><h2>Materias habilitadas para ti</h2>
          <p class="muted small">Oferta: ${esc(OFFER_SOURCE)} · ${OFFER.length} NRC.
-         ${[...new Set(OFFER.map((s) => s.term).filter(Boolean))].map((t) => `Período ${esc(t)}`).join(", ")}</p></div>
+         Los cupos cambian a diario: confírmalos en el catálogo antes de inscribirte.</p></div>
          <div class="row no-print" data-upload></div></div>
        <div class="row" style="margin-top:8px">
          <input class="search" type="search" placeholder="Buscar por código o nombre (también electivas)" value="${esc(state.query)}" style="flex:1;min-width:220px">
@@ -380,9 +390,10 @@ function renderPick() {
     <h3>Tu selección</h3>
     ${chosen.length ? chosen.map((s) => `
       <div class="sel-item">
-        <div class="grow"><b>${esc(s.code)}</b> · NRC ${esc(s.nrc)}<br><span class="muted small">${esc(scheduleText(s))}</span></div>
+        <div class="grow"><b>${esc(s.code)}</b> · NRC ${esc(s.nrc)}${s.kind ? ` <span class="tag">${esc(s.kind)}</span>` : ""}<br><span class="muted small">${esc(scheduleText(s))}</span></div>
         <button class="btn btn-ghost btn-sm" data-remove="${esc(s.term)}|${esc(s.nrc)}" aria-label="Quitar ${esc(s.code)}">✕</button>
       </div>`).join("") : '<p class="muted small">Aún no eliges clases.</p>'}
+    ${missing.length ? `<p class="notice small" style="margin:12px 0 0">Te falta elegir: ${missing.map((m) => `${esc(m.code)} · ${esc(m.kind)}`).join(", ")}.</p>` : ""}
     <div class="total"><span>Créditos</span><span>${credits}</span></div>
     <div style="margin-top:16px">${weekGrid(chosen, true)}</div>
     <button class="btn btn-red" style="width:100%;margin-top:16px" data-next ${chosen.length ? "" : "disabled"}>Ver mi horario</button>
@@ -446,9 +457,9 @@ function renderSchedule() {
     </div>
     <div style="margin-top:16px">${weekGrid(chosen)}</div>
     <table class="nrc" style="margin-top:16px">
-      <thead><tr><th>Materia</th><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead>
-      <tbody>${chosen.map((s) => `<tr><td><b>${esc(s.code)}</b> ${esc(malla().courses.find((c) => c.code === s.code)?.name ?? s.name)}</td>
-        <td>${esc(s.nrc)}</td><td>${esc(scheduleText(s))}</td><td>${esc(s.teacher || "—")}</td>
+      <thead><tr><th>Materia</th><th>NRC</th><th>Horario</th>${OFFER.some((s) => s.teacher) ? "<th>Docente</th>" : ""}<th>Cupos libres</th></tr></thead>
+      <tbody>${chosen.map((s) => `<tr><td><b>${esc(s.code)}</b> ${esc(malla().courses.find((c) => c.code === s.code)?.name ?? s.name)}${s.kind ? ` <span class="tag">${esc(s.kind)}</span>` : ""}</td>
+        <td>${esc(s.nrc)}</td><td>${esc(scheduleText(s))}</td>${OFFER.some((x) => x.teacher) ? `<td>${esc(s.teacher || "—")}</td>` : ""}
         <td>${s.available === null ? "—" : s.available}</td></tr>`).join("")}</tbody>
     </table>
   </section>`);

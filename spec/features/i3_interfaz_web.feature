@@ -31,3 +31,14 @@ Característica: Planificador web con malla real y oferta cargada
   Escenario: Sin oferta cargada no se inventan NRC
     Dado que no existe public/data/oferta.json ni public/data/oferta.csv
     Entonces el paso "Elegir clases" pide cargar la oferta y no muestra ningún NRC
+
+  Escenario: Teoría y Laboratorio de la misma materia
+    Dado que elegí el NRC de Teoría de "IEE 2001"
+    Entonces puedo elegir además un NRC de Laboratorio de "IEE 2001"
+    Pero no otro NRC de Teoría de "IEE 2001"
+    Y la selección avisa "Te falta elegir: IEE 2001 · Laboratorio" hasta que lo elija
+
+  Escenario: Oferta real del período publicada sin datos de docentes
+    Dado public/data/oferta.json del período 202620
+    Entonces todas sus materias pertenecen a las mallas 1CMP y 1MAC o a las optativas listadas
+    Y ningún registro contiene nombre, correo ni identificador de docentes

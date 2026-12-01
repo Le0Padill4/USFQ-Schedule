@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   normalizeCode, parseReq, evalReq, classifyCourses, describeMissing, parseDays,
-  parseOffering, conflictsWith, canChoose,
+  parseOffering, conflictsWith, canChoose, missingComponents,
 } from "../../public/logic.js";
 
 const MALLAS = JSON.parse(readFileSync(new URL("../../public/data/mallas.json", import.meta.url), "utf8"));
@@ -142,4 +142,36 @@ test("no se elige dos veces la misma materia", () => {
   const a2 = offer.find((s) => s.nrc === "A2");
   const otro = { ...a2, nrc: "A9", blocks: [{ day: "S", start: 600, end: 660 }], available: 4 };
   assert.equal(canChoose(otro, [a2]).ok, false);
+});
+
+test("Teoría y Ejercicios de la misma materia se pueden elegir juntos", () => {
+  const offer = parseOffering(`nrc,codigo,tipo,dias,inicio,fin,cupos,inscritos
+K1,MAT 1201,Teoría,LX,07:00,08:20,30,10
+K2,MAT 1201,Ejercicios,V,07:00,07:50,30,10
+K3,MAT 1201,Teoría,MJ,07:00,08:20,30,10`);
+  const [k1, k2, k3] = offer;
+  assert.equal(k1.kind, "Teoría");
+  assert.equal(canChoose(k2, [k1]).ok, true);
+  const r = canChoose(k3, [k1]);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /MAT 1201 · Teoría/);
+  assert.deepEqual(missingComponents([k1], offer), [{ code: "MAT 1201", kind: "Ejercicios" }]);
+  assert.deepEqual(missingComponents([k1, k2], offer), []);
+});
+
+test("la oferta real publicada es coherente con la malla", () => {
+  const text = readFileSync(new URL("../../public/data/oferta.json", import.meta.url), "utf8");
+  const meta = JSON.parse(text);
+  assert.equal(meta.periodo, "202620");
+  const offer = parseOffering(text, "oferta.json");
+  assert.ok(offer.length > 100);
+  const malla = new Set(Object.values(MALLAS.careers).flatMap((c) => c.courses.map((x) => x.code)));
+  const extra = new Set(["ADM 4006", "DIT 4001", "ICV 4080", "IIN 4011", "REL 4005"]);
+  for (const s of offer) {
+    assert.ok(malla.has(s.code) || extra.has(s.code), s.code);
+    assert.ok(s.capacity !== null && s.enrolled !== null, s.nrc);
+    for (const b of s.blocks) assert.ok(b.start < b.end, s.nrc);
+  }
+  assert.equal(new Set(offer.map((s) => s.nrc)).size, offer.length);
+  assert.ok(!/profesor|docente|mail|banner/i.test(JSON.stringify(meta.ofertas)), "no se publican datos de docentes");
 });
