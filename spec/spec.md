@@ -18,3 +18,20 @@ Cuenta de demostración; carrera y malla; materias aprobadas; consulta de oferta
 - R8: CI verifica lint, pruebas y build; release final documenta límites.
 
 Criterios verificables y BDD están en `spec/features/`. Toda ampliación del MVP necesita aceptación en PR.
+
+## Ampliación PAA (2026-12-01, I1 Soaks2112)
+
+Equipo PAA: I1 Soaks2112 (experiencia de usuario, importación académica, elegibilidad y generador) e I2 Le0Padill4 (PostgreSQL, FastAPI, autenticación, MCP e infraestructura). La autoría histórica de Estructuras de Datos no cambia.
+
+- R9: solo se muestran como disponibles las materias cuyo requisito Y/O se cumple con lo aprobado, lo exonerado (inglés `ESLEXO>=n`, posgrado `GREXO>=1`) o las equivalencias declaradas. Lo que no se puede verificar (correquisitos, notas mínimas, equivalencias oficiales) se informa como regla desconocida.
+- R10: cada materia tiene un estado (`aprobada`, `habilitada` o `bloqueada`). Las bloqueadas dicen qué requisito falta.
+- R11: teoría, ejercicios y laboratorio de una materia solo se combinan si el catálogo los agrupa («Agrupado con»: comparten al menos un código; ver `docs/vinculos_componentes.md`). Si una materia con varios componentes no publica códigos, la vinculación es desconocida y no se combina automáticamente.
+- R12: al elegir una teoría se seleccionan automáticamente sus componentes vinculados, con cupo y sin cruces. Se puede cambiar a otra alternativa válida. Ejercicios y laboratorios no suman créditos.
+- R13: las restricciones del catálogo por carrera se aplican. Las de nivel se aplican si el estudiante declara su nivel; si no, se avisan como no verificadas.
+- R14: la oferta muestra los docentes publicados (varios, ninguno o sin asignar). Se puede buscar y filtrar por docente, preferir docentes y evitarlos en el generador.
+- R15: el generador usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap del dominio. Si corta por presupuesto, marca los resultados como parciales; si no, como óptimos verificados.
+- R16: cuenta, perfil y progreso académico (carrera, versión de malla, aprobadas, inglés, equivalencias, preferencias y horarios guardados) se guardan en PostgreSQL vía la API de I2. Cada usuario solo ve y modifica lo suyo. `localStorage` solo guarda preferencias visuales.
+- R17: las materias de 0 créditos (inglés) entran al generador: ocupan su horario, cumplen sus prerrequisitos y no suman créditos (`docs/generador_cero_creditos.md`).
+- R18: un nivel cubierto por una exoneración que la malla acepta en su lugar (`ESL 000k` ← `ESLEXO>=k`) aparece como «exonerada» y no se ofrece. No se infiere lo que la malla no dice.
+- R19: ninguna materia bloqueada puede agregarse por el generador, la validación manual ni la selección de componentes (`docs/auditoria_restricciones.md`).
+- R20: el repositorio, la demo y las pruebas usan docentes seudónimos; los nombres reales solo existen en importaciones privadas fuera de git (`docs/privacidad_docentes.md`).
