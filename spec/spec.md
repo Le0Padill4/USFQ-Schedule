@@ -22,3 +22,11 @@ Criterios verificables y BDD están en `spec/features/`. Toda ampliación del MV
 ## Contrato PAA propuesto para integración
 
 El contrato de la web de Soaks en `docs/contratos_paa.md` de la rama `feat/i1-web-cuentas` es la referencia a revisar y aceptar en PR antes de cerrar la integración. PostgreSQL conserva cuentas, progreso, horarios y oferta autorizada; FastAPI autentica, valida y delega las reglas a `ServicioAcademico` y `domain/`. La sesión usa cookie HttpOnly, Secure y SameSite=Lax, CSRF, expiración y revocación. El aislamiento, la persistencia tras reinicio y los límites de acceso son criterios verificables, no capacidades ya demostradas. Los escenarios propuestos están en `spec/features/paa_backend.feature`.
+
+## U2: primer incremento de persistencia
+
+La primera migración propuesta conserva instantáneas por período y procedencia,
+NRC como texto, reuniones y múltiples docentes. Una clave foránea compuesta
+impide mezclar períodos. Una publicación por período es única; la publicación
+transaccional, importación, usuarios y el resto del esquema requieren incrementos
+posteriores y no se consideran implementados por esta migración.

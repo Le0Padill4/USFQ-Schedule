@@ -20,3 +20,14 @@ Feature: Backend persistente de PAA
     When el estudiante genera un horario que la incluye
     Then ocupa sus reuniones sin sumar créditos
     And las restricciones y los componentes se evalúan mediante el servicio académico
+
+  Scenario: Identidad de NRC por instantánea y período
+    Given dos períodos con el mismo NRC como texto y catálogos distintos
+    When se guardan sus ofertas
+    Then ambas se conservan incluyendo los ceros iniciales
+
+  Scenario: Impedir reuniones y referencias inválidas
+    Given una oferta de una instantánea
+    When se intenta guardar una reunión con hora final anterior a la inicial
+    Then PostgreSQL rechaza la operación
+    And no puede asociarse la oferta a una instantánea de otro período
