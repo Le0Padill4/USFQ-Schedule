@@ -16,6 +16,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Dependencias opcionales del repositorio (igual que python-all; el runner falla si una prueba se omite)
+        run: |
+          if [ -f requirements-i2-mcp.txt ]; then
+            python -m pip install -r requirements-i2-mcp.txt
+          elif [ -f requirements-i2-api.txt ]; then
+            python -m pip install -r requirements-i2-api.txt
+          fi
+          if [ -f requirements-i3-bench.txt ]; then
+            python -m pip install -r requirements-i3-bench.txt
+          fi
+          python -m pip check
       - name: Herramientas solo de CI (ruff MIT, coverage Apache-2.0; versiones fijas)
         run: python -m pip install ruff==0.14.10 coverage==7.10.7
       - name: Linter (alcance definido en ruff.toml; excluye la entrega histórica de ED)
