@@ -61,9 +61,10 @@ de estudiante de Soaks2112 (I3), a pedido del equipo.
   `DEP 0010` y `DIT 4001` no tienen secciones con ese código en el período.
 - **Campos:** NRC, código, nombre, componente (Teoría, Ejercicios, Laboratorio…),
   paralelo, créditos, `cupos` (capacidad máxima de registro), `inscritos` (registrados
-  al momento de la consulta), aula y horario.
-- **Privacidad:** no se guardan nombres, correos ni identificadores de docentes
-  (`AGENTS.md`: sin datos personales reales).
+  al momento de la consulta), aula, horario y `docente`.
+- **Docentes:** desde el 2026-12-01 se guarda el nombre que muestra el catálogo
+  (`"Apellidos, Nombres"`; si hay varios, separados por ` / `). Es una excepción
+  aprobada por I3 en `AGENTS.md`. No se guardan correos, ID Banner ni otros datos.
 - **Límites:** los cupos cambian a diario; la universidad es la fuente oficial. Para
   actualizar, repetir la consulta y reemplazar el archivo.
 

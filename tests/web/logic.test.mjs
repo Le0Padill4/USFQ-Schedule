@@ -173,7 +173,13 @@ test("la oferta real publicada es coherente con la malla", () => {
     for (const b of s.blocks) assert.ok(b.start < b.end, s.nrc);
   }
   assert.equal(new Set(offer.map((s) => s.nrc)).size, offer.length);
-  assert.ok(!/profesor|docente|mail|banner/i.test(JSON.stringify(meta.ofertas)), "no se publican datos de docentes");
+  // Docentes: solo el nombre (excepción de AGENTS.md); nunca correo ni ID Banner.
+  const conDocente = offer.filter((s) => s.teacher);
+  assert.ok(conDocente.length > offer.length / 2, "la mayoría de NRC traen docente");
+  for (const s of meta.ofertas) {
+    assert.deepEqual(Object.keys(s).filter((k) => /profesor|mail|banner|instructor/i.test(k)), [], s.nrc);
+    assert.ok(!/@|\d{6,}/.test(s.docente ?? ""), `solo nombres en ${s.nrc}`);
+  }
 });
 
 test("los créditos cuentan una vez por materia y respetan 12–16", () => {
