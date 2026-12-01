@@ -63,3 +63,19 @@ Característica: Reglas académicas estrictas y componentes vinculados
     Y cierra sesión y vuelve a entrar
     Entonces entra directo al panel con su carrera y su progreso
     Y otro usuario no puede ver ni borrar sus horarios guardados
+
+  Escenario: Materias de cero créditos en el generador
+    Dado un estudiante con Inglés 3 aprobado
+    Cuando pide un horario con cuatro materias de 3 créditos y ESL 0004 como obligatoria
+    Entonces cada horario incluye ESL 0004, sin cruces con las demás
+    Y suma 12 créditos (ESL 0004 no suma)
+    Y Inglés 5 no se puede pedir
+
+  Escenario: Exoneración declarada
+    Dado un estudiante con inglés exonerado hasta el nivel 3
+    Entonces ESL 0001 a ESL 0003 aparecen como exoneradas y no se ofrecen
+    Y ESL 0004 está habilitado
+
+  Escenario: Ninguna materia bloqueada se agrega
+    Dado cualquier estudiante con materias bloqueadas
+    Entonces el generador, la validación manual y la selección de componentes las rechazan

@@ -163,12 +163,14 @@ Decisiones que tocan los contratos de arriba y que deben revisar sus dueños:
 - **Componentes.** Teoría, Ejercicios y Laboratorio de una misma materia forman
   una sola `Offering` compuesta con NRC `"4090+4097"`. La oferta pública no
   indica qué paralelos van juntos, así que se permite cualquier combinación sin
-  cruce. Los paralelos con el mismo horario se agrupan y se usa el de más cupo;
+  cruce (*superado*: ahora se usa «Agrupado con», ver `docs/vinculos_componentes.md`).
+  Los paralelos con el mismo horario se agrupan y se usa el de más cupo;
   los demás se devuelven como `equivalentes`.
-- **Créditos.** El horario debe sumar entre 12 y 16 créditos (política del
-  producto). `EligibleCourse` exige `credits >= 1`, así que las materias de 0
-  créditos (niveles de inglés `ESL 000x`) no se generan. **Pendiente de I3:**
-  decidir si el dominio acepta 0 créditos.
+- **Créditos.** El horario debe sumar entre 12 y 16 créditos. Es una política
+  de USFQ Schedule, no una norma verificada de la USFQ. `EligibleCourse` exige
+  `credits >= 1`; las materias de 0 créditos (niveles de inglés `ESL 000x`) se
+  generan con créditos escalados, sin tocar el dominio. Ver
+  `docs/generador_cero_creditos.md`.
 - **Presupuesto de búsqueda.** El branch and bound no poda empates, que son la
   regla para el desempate determinista por NRC. Con la oferta real hay muchos
   empates, y una búsqueda amplia se vuelve lenta. Medido en el entorno de

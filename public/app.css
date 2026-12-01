@@ -54,6 +54,7 @@ fieldset.sem legend { font-weight: 700; margin-bottom: 8px; }
 .tile.habilitada .est { color: var(--red); }
 .tile.bloqueada { border-color: #d6d6da; background: #f4f4f5; color: var(--muted); }
 .tile.marcador { border-style: dashed; }
+.tile.exonerada { background: #3a3a40; color: #fff; border-color: #3a3a40; }
 .tile:focus-visible, .chip:focus-visible, .mainnav a:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 .drawer { border-top: 4px solid var(--red); margin-top: 16px; }
 

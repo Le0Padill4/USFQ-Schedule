@@ -48,7 +48,7 @@ De `domain/` usa:
   - 400 000 nodos de búsqueda; al pasarlos se devuelve `SEARCH_LIMIT` y se pide acotar.
 - **Materias que no se generan:**
   - las casillas genéricas (`HUM`, `OPT 1`, …);
-  - las de 0 créditos (`ESL 000x`), porque `EligibleCourse` exige créditos ≥ 1.
+  - (desde `feat/i1-cero-creditos`, las de 0 créditos **sí** se generan: ver `docs/generador_cero_creditos.md`).
 
 Los puntos pendientes de decisión están en `docs/CONTRATOS_INTEGRACION.md`, sección *Capa de servicios*.
 

@@ -55,6 +55,12 @@ PRESUPUESTO_NODOS = 400_000
 # y el resultado se marca como parcial (válido, pero sin garantía de ser el mejor).
 OPCIONES_REDUCIDAS = 3
 METODOS = ("branch_and_bound", "backtracking")
+# Créditos escalados para el motor: una materia de c créditos entra con c·ESCALA y una de 0
+# créditos (p. ej. inglés ESL) con 1. Con a lo sumo MAX_PEDIDAS < ESCALA materias de 0
+# créditos, «12 ≤ créditos reales ≤ 16» equivale exactamente a
+# «12·ESCALA ≤ créditos escalados ≤ 16·ESCALA + n_cero», así que el motor (que exige
+# créditos ≥ 1) recibe un problema equivalente y sus cotas siguen siendo válidas.
+ESCALA = 100
 SEPARADOR = "+"
 REGLAS_DESCONOCIDAS = (
     "Correquisitos: la malla pública no los publica; no se verifican.",
@@ -244,6 +250,22 @@ class ServicioAcademico:
         return {"periodo": periodo, "profesores": lista, "nrcs_sin_docente": sin_asignar}
 
     # ------------------------------------------------------------------ elegibilidad
+    @staticmethod
+    def _exoneradas(malla: Malla, cumplidos: set[str]) -> set[str]:
+        """Materias que una condición cumplida reemplaza según la propia malla.
+
+        La malla escribe, p. ej., ``ESL 0004`` ← ``ESL 0003 | ESLEXO>=3``: la exoneración hasta el
+        nivel 3 cuenta en lugar de ``ESL 0003``. Si ``ESLEXO>=3`` se cumple, ``ESL 0003`` queda
+        «exonerada»: no se ofrece ni se sugiere, pero tampoco se marca como aprobada.
+        """
+        salida = set()
+        for m in malla.materias:
+            for g in m.grupos:
+                conds = [c for c in g if es_condicion(c) and c in cumplidos]
+                if conds:
+                    salida.update(c for c in g if not es_condicion(c) and c not in cumplidos and len(g) == 2)
+        return salida
+
     def _aprobadas(self, malla: Malla, aprobadas: Iterable[str], ingles_exonerado: int, exoneracion_posgrado: bool,
                    equivalencias: dict | None = None):
         if isinstance(aprobadas, (str, bytes)):
@@ -286,16 +308,20 @@ class ServicioAcademico:
             for s in self._periodo(periodo).secciones:
                 oferta[s.codigo] = oferta.get(s.codigo, 0) + 1
         propios = {m.codigo for m in malla.materias}
+        exoneradas = self._exoneradas(malla, cumplidos)
         materias, avisos = [], []
         for m in malla.materias:
             e = reporte[m.codigo]
             item = {"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre": m.semestre,
                     "estado": estados[e.status], "marcador": m.marcador, "requisito": m.requisito}
+            if m.codigo in exoneradas and e.status != "PASSED":
+                item["estado"] = "exonerada"
+                item["motivo"] = "Cubierta por tu exoneración declarada (según la malla); no necesitas tomarla"
             if e.status == "PASSED":
                 item["origen"] = "equivalencia" if m.codigo in equivalencias else "aprobada"
                 if m.codigo in equivalencias:
                     item["equivalencia"] = str(equivalencias[m.codigo])
-            if e.status == "UNSATISFIED_PREREQUISITES":
+            if e.status == "UNSATISFIED_PREREQUISITES" and item["estado"] == "bloqueada":
                 item["faltan"] = [list(g) for g in e.missing_groups]
                 item["motivo"] = "Debe aprobar " + describir_faltantes(e.missing_groups, self.catalogo.nombres)
             externos = sorted({c for g in m.grupos for c in g if c not in propios and not es_condicion(c)})
@@ -308,7 +334,8 @@ class ServicioAcademico:
             materias.append(item)
         total = sum(m.creditos for m in malla.materias)
         aprobados = sum(m.creditos for m in malla.materias if m.codigo in cumplidos)
-        conteo = {k: sum(1 for x in materias if x["estado"] == k) for k in ("aprobada", "habilitada", "bloqueada")}
+        conteo = {k: sum(1 for x in materias if x["estado"] == k)
+                  for k in ("aprobada", "habilitada", "bloqueada", "exonerada")}
         return {"carrera": carrera, "version": malla.reglas.version, "aprobadas": usadas, "ignoradas": ignoradas,
                 "ingles_exonerado": ingles_exonerado, "exoneracion_posgrado": exoneracion_posgrado,
                 "creditos": {"aprobados": aprobados, "pendientes": total - aprobados, "total": total},
@@ -355,7 +382,9 @@ class ServicioAcademico:
         return combos, estado
 
     def componentes(self, periodo: str, carrera: str, nrc: str, seleccion: Iterable[str] = (), *,
-                    nivel: str | None = None, incluir_llenas: bool = False) -> dict:
+                    nivel: str | None = None, incluir_llenas: bool = False,
+                    aprobadas: Iterable[str] | None = None, ingles_exonerado: int = 0,
+                    exoneracion_posgrado: bool = False, equivalencias: dict | None = None) -> dict:
         """Elige los ejercicios/laboratorios vinculados a ``nrc`` que mejor encajan con ``seleccion``.
 
         Devuelve la combinación elegida (o ``None`` con el motivo), las alternativas
@@ -366,6 +395,14 @@ class ServicioAcademico:
         if nrc not in por_nrc:
             raise ErrorServicio("UNKNOWN_NRC", f"NRC {nrc} no existe en {periodo}", 404)
         base = por_nrc[nrc]
+        if aprobadas is not None:
+            # Con el progreso del estudiante: una materia no habilitada no se puede agregar.
+            info = next((m for m in self.elegibilidad(carrera, aprobadas, ingles_exonerado, exoneracion_posgrado,
+                                                      equivalencias)["materias"] if m["codigo"] == base.codigo), None)
+            if info is None or info["estado"] != "habilitada":
+                motivo = (info or {}).get("motivo") or ("ya está aprobada" if info and info["estado"] == "aprobada"
+                                                         else f"no está en la malla {carrera}")
+                raise ErrorServicio("NOT_ELIGIBLE", f"{base.codigo}: {motivo}")
         otras = [por_nrc[n] for n in dict.fromkeys(str(x) for x in seleccion) if n in por_nrc and
                  por_nrc[n].codigo != base.codigo]
         mismas = [s for s in p.secciones if s.codigo == base.codigo]
@@ -484,10 +521,10 @@ class ServicioAcademico:
         usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado,
                                                        equivalencias)
         reporte = malla.reglas.report(carrera, cumplidos)
-        habilitadas = [e.code for e in reporte if e.status == "ELIGIBLE"]
+        exoneradas = self._exoneradas(malla, cumplidos)
+        habilitadas = [e.code for e in reporte if e.status == "ELIGIBLE" and e.code not in exoneradas]
         por_codigo = {m.codigo: m for m in malla.materias}
-        programables = tuple(c for c in habilitadas
-                             if c in por_codigo and not por_codigo[c].marcador and por_codigo[c].creditos >= 1)
+        programables = tuple(c for c in habilitadas if c in por_codigo and not por_codigo[c].marcador)
 
         requeridas = list(dict.fromkeys(requeridas))
         opc: list[tuple[str, int]] = []
@@ -510,8 +547,8 @@ class ServicioAcademico:
             if c not in programables:
                 materia = por_codigo[c]
                 razon = ("es una casilla genérica de la malla, elige la materia concreta" if materia.marcador else
-                         "tiene 0 créditos y el motor exige créditos ≥ 1" if materia.creditos < 1 else
                          "ya está aprobada" if c in cumplidos else
+                         "está cubierta por tu exoneración" if c in exoneradas else
                          "no está habilitada: " + describir_faltantes(
                              next(e.missing_groups for e in reporte if e.code == c), self.catalogo.nombres))
                 raise ErrorServicio("NOT_ELIGIBLE", f"{c} {razon}")
@@ -546,7 +583,8 @@ class ServicioAcademico:
 
         indice = CourseIndex()
         for c in programables:
-            indice.add(c, CourseData(por_codigo[c].creditos, frozenset({carrera})))
+            indice.add(c, CourseData(self._escalar(por_codigo[c].creditos), frozenset({carrera})))
+        n_cero = sum(1 for c in pedidas if por_codigo[c].creditos == 0)
         pins = []
         for c in pedidas:
             elegidos = [o.oferta.nrc for o in opciones.values()
@@ -557,7 +595,7 @@ class ServicioAcademico:
             solicitud = ScheduleRequest(
                 term=periodo, career_id=carrera, required_courses=tuple(requeridas), optional_courses=tuple(opc),
                 pinned=tuple(pins),
-                constraints=Constraints(max_credits=creditos_max, min_credits=creditos_min,
+                constraints=Constraints(max_credits=creditos_max * ESCALA + n_cero, min_credits=creditos_min * ESCALA,
                                         blocked_days=frozenset(int(d) for d in dias_bloqueados),
                                         blocked_ranges=tuple(self._franja(f) for f in franjas_bloqueadas)),
                 preferences=self._preferencias(preferencias), max_results=k)
@@ -565,14 +603,14 @@ class ServicioAcademico:
                                                        solicitud)
             estado_busqueda = "optimo"
             try:
-                resultados = self._buscar(solicitud, elegibles, metodo, presupuesto_nodos)
+                resultados, estadisticas = self._buscar(solicitud, elegibles, metodo, presupuesto_nodos)
             except _BusquedaExcedida:
                 # Repetir con menos opciones por materia: resultados válidos, sin garantía de ser los mejores.
                 estado_busqueda = "parcial"
                 reducidas = [type(e)(e.course_code, e.credits, self._reducir(e.offerings, fijados))
                              for e in elegibles]
                 try:
-                    resultados = self._buscar(solicitud, reducidas, metodo, presupuesto_nodos)
+                    resultados, estadisticas = self._buscar(solicitud, reducidas, metodo, presupuesto_nodos)
                 except _BusquedaExcedida:
                     raise ErrorServicio(
                         "SEARCH_LIMIT",
@@ -610,6 +648,7 @@ class ServicioAcademico:
                 "nrcs": [n for o in elegidas for n in o.combinacion.nrcs],
             })
         return {"periodo": periodo, "carrera": carrera, "metodo": metodo, "k": k, "estado": estado_busqueda,
+                "estadisticas": estadisticas,
                 "estado_descripcion": ("Óptimos verificados: la búsqueda exploró todas las combinaciones."
                                        if estado_busqueda == "optimo" else
                                        f"Parciales: la búsqueda completa superó {presupuesto_nodos} nodos; se repitió "
@@ -621,14 +660,23 @@ class ServicioAcademico:
                 "horarios": salida}
 
     @staticmethod
+    def _escalar(creditos: int) -> int:
+        return creditos * ESCALA if creditos > 0 else 1
+
+    @staticmethod
     def _buscar(solicitud, elegibles, metodo: str, presupuesto: int):
         problema = build_problem(solicitud, elegibles)
         estadisticas = _Presupuesto(presupuesto)
         if metodo == "backtracking":
             # Igual que generate_schedules(generator="backtracking", selector="heap"), con presupuesto.
             combos = generate_backtracking(problema, estadisticas)
-            return top_k_heap([score_schedule(c, problema) for c in combos], problema.max_results)
-        return best_schedules_bnb(problema, estadisticas)
+            resultados = top_k_heap([score_schedule(c, problema) for c in combos], problema.max_results, estadisticas)
+        else:
+            resultados = best_schedules_bnb(problema, estadisticas)
+        return resultados, {
+            "nodos": estadisticas.nodes, "cotas": estadisticas.bounds, "podas": estadisticas.pruned,
+            "chequeos_de_cruce": estadisticas.conflict_checks, "comparaciones_heap": estadisticas.comparisons,
+            "opciones_por_materia": [len(sl.options) for sl in problema.slots]}
 
     @staticmethod
     def _reducir(ofertas, fijados: set[str]):

@@ -147,6 +147,10 @@ class ElegibilidadTest(unittest.TestCase):
                         esperado = "aprobada"
                     else:
                         esperado = "habilitada" if evaluar(materia.arbol, cumplidos) else "bloqueada"
+                    if item["estado"] == "exonerada" and esperado == "habilitada":
+                        # La malla acepta ESLEXO>=k en lugar de ESL 000k.
+                        self.assertTrue(item["codigo"].startswith("ESL") and int(item["codigo"][-1]) <= nivel)
+                        continue
                     self.assertEqual(item["estado"], esperado, (carrera, item["codigo"]))
 
 
@@ -211,7 +215,6 @@ class HorariosTest(unittest.TestCase):
         casos = [
             (dict(requeridas=["SYN 2001"]), "NOT_ELIGIBLE"),
             (dict(requeridas=["HUM"]), "NOT_ELIGIBLE"),
-            (dict(requeridas=["SYN 0001"]), "NOT_ELIGIBLE"),
             (dict(requeridas=["SYN 1001"], creditos_min=10), "INVALID_RANGE"),
             (dict(requeridas=["SYN 1001"], creditos_max=18), "INVALID_RANGE"),
             (dict(requeridas=["SYN 1001"], k=0), "INVALID_RANGE"),
@@ -227,6 +230,12 @@ class HorariosTest(unittest.TestCase):
             with self.assertRaises(ErrorServicio) as e:
                 self.s.generar_horarios(*args, [], requeridas=["SYN 1001"])
             self.assertEqual(e.exception.codigo, codigo)
+
+    def test_cero_creditos_sin_oferta(self):
+        r = self.s.generar_horarios("202620", "1CMP", [], requeridas=["SYN 1001", "SYN 1002", "SYN 1003"],
+                                    opcionales=["SYN 0001"], k=5)
+        self.assertIn("SYN 0001", r["sin_opciones"])
+        self.assertTrue(r["horarios"])
 
     def test_validar_seleccion_manual(self):
         r = self.s.validar_horario("202620", "1CMP", ["101", "201", "302", "401"])

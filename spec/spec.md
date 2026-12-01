@@ -31,3 +31,6 @@ Equipo PAA: I1 Soaks2112 (experiencia de usuario, importación académica, elegi
 - R14: la oferta muestra los docentes publicados (varios, ninguno o sin asignar). Se puede buscar y filtrar por docente, preferir docentes y evitarlos en el generador.
 - R15: el generador usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap del dominio. Si corta por presupuesto, marca los resultados como parciales; si no, como óptimos verificados.
 - R16: cuenta, perfil y progreso académico (carrera, versión de malla, aprobadas, inglés, equivalencias, preferencias y horarios guardados) se guardan en PostgreSQL vía la API de I2. Cada usuario solo ve y modifica lo suyo. `localStorage` solo guarda preferencias visuales.
+- R17: las materias de 0 créditos (inglés) entran al generador: ocupan su horario, cumplen sus prerrequisitos y no suman créditos (`docs/generador_cero_creditos.md`).
+- R18: un nivel cubierto por una exoneración que la malla acepta en su lugar (`ESL 000k` ← `ESLEXO>=k`) aparece como «exonerada» y no se ofrece. No se infiere lo que la malla no dice.
+- R19: ninguna materia bloqueada puede agregarse por el generador, la validación manual ni la selección de componentes (`docs/auditoria_restricciones.md`).

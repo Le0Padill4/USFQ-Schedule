@@ -338,7 +338,7 @@ async function vistaMalla() {
       <div class="malla">${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
         ${lista.map((m) => `<button class="tile ${m.estado} ${m.marcador ? "marcador" : ""}" data-c="${esc(m.codigo)}">
           <span class="code">${esc(m.codigo)}</span><span class="nom">${esc(m.nombre)}</span>
-          <span class="est">${m.estado === "habilitada" ? "Disponible" : m.estado === "aprobada" ? (m.origen === "equivalencia" ? "Equivalencia" : "Aprobada") : m.estado === "bloqueada" ? "Bloqueada" : "Desconocida"}</span></button>`).join("")}
+          <span class="est">${m.estado === "habilitada" ? "Disponible" : m.estado === "aprobada" ? (m.origen === "equivalencia" ? "Equivalencia" : "Aprobada") : m.estado === "bloqueada" ? "Bloqueada" : m.estado === "exonerada" ? "Exonerada" : "Desconocida"}</span></button>`).join("")}
       </div>`).join("") || vacio("No hay materias con este filtro.")}</div>
       <div id="detalle"></div>`;
     app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => pintar(b.dataset.f)));
@@ -564,8 +564,7 @@ async function vistaGenerar() {
   await cargarOferta();
   const pref = await api.preferencias();
   const conOferta = new Set(E.oferta.map((s) => s.codigo));
-  const disponibles = E.eleg.materias.filter((m) => m.estado === "habilitada" && !m.marcador && m.creditos > 0 && conOferta.has(m.codigo));
-  const ceroCreditos = E.eleg.materias.filter((m) => m.estado === "habilitada" && m.creditos === 0 && conOferta.has(m.codigo));
+  const disponibles = E.eleg.materias.filter((m) => m.estado === "habilitada" && !m.marcador && conOferta.has(m.codigo));
   const profes = await api.profesores(E.periodo);
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
@@ -578,7 +577,7 @@ async function vistaGenerar() {
           <option value="opt">Opcional</option></select>
         <span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}</span><span class="cr">${m.creditos} cr. · sem. ${esc(m.semestre)}</span></label>`).join("")}</div>`
         : vacio("No tienes materias disponibles con NRC en este período.")}
-      ${ceroCreditos.length ? `<p class="small muted">Las materias de 0 créditos (${esc(ceroCreditos.map((m) => m.codigo).join(", "))}) no entran al generador automático; agrégalas en «Clases y NRC».</p>` : ""}
+      <p class="small muted">Las materias de 0 créditos (p. ej. inglés) ocupan su horario pero no suman créditos.</p>
       <p class="small muted">Si no marcas ninguna, el motor propone hasta 5 de los semestres más bajos.</p>
       <div class="grid-form">
         <label class="field">NRC fijados<input name="fijados" placeholder="p. ej. 4348, 4090" class="search"></label>

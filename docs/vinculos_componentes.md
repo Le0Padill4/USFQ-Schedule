@@ -43,8 +43,36 @@ Con tres componentes, la regla se exige **entre cada par**. En FIS 2701, la teor
 
 - **Significado oficial.** El catálogo no documenta los códigos. Banner suele usar un «identificador de enlace» propio y un «conector» que apunta al componente requerido, pero aquí los dos códigos vienen ordenados por su secuencia (`PV|P2`, `O9|PA`), no como (propio, conector). Por eso la regla se aplica de forma simétrica. Conviene confirmarla con Registro.
 - **Componentes opcionales.** No apareció ninguno: si una materia publica un componente, todas sus combinaciones lo incluyen.
-- **Vinculaciones entre materias distintas:** ningún código se repite fuera de su materia en 202620.
+- **Vinculaciones entre materias distintas:** ninguno de los códigos se repite fuera de su materia en 202620 (comprobado sobre los 1164 NRC el 2026-12-01).
 - **Vinculación desconocida.** Si en otro período una materia con varios componentes publica alguno sin códigos, la vinculación es **desconocida**. Esa materia no se combina automáticamente y el estudiante ve el aviso.
+
+## Búsqueda de contraejemplos (2026-12-01, 1164 NRC)
+
+**Materias con dos componentes:** se revisaron 941 pares de NRC de componentes distintos.
+- 251 pares comparten **los dos** códigos.
+- Ningún par comparte uno solo.
+- El resto no comparte ninguno.
+
+Aquí la regla «comparten al menos un código» y la alternativa más estricta «tienen exactamente el mismo par» dan el mismo resultado: no hay contraejemplo que las distinga.
+
+**Materias con tres componentes:** de 565 pares, 473 comparten **exactamente un** código. La regla estricta dejaría estas materias sin ninguna combinación posible, así que se descarta. La regla «al menos uno, entre cada par» es la más simple que explica todos los datos.
+
+**Otros hallazgos:**
+- Dentro de un mismo componente, varias secciones comparten un código; por ejemplo, las cinco teorías de FIS 2701 comparten `PG`. No es un problema, porque la regla solo se aplica entre componentes distintos.
+- Ningún NRC trae más de dos códigos.
+- Ningún código conecta materias distintas.
+
+**Sigue sin poderse distinguir** si los códigos son (identificador propio, conector requerido), como en Banner. La regla simétrica da los mismos resultados en todos los datos observados, pero podría diferir en un período futuro con otra estructura.
+
+Las pruebas de `tests/test_i1_reglas_y_vinculos.py` cubren:
+- dos y tres componentes;
+- componentes incompatibles y sin cupo;
+- cruces con la selección;
+- vinculación desconocida;
+- cambio manual de ejercicio (alternativas);
+- validación de pares no vinculados.
+
+Quitar una teoría en la web quita también sus componentes (prueba e2e).
 
 ## Dónde se aplica
 

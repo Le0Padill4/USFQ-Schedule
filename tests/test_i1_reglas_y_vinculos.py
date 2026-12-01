@@ -79,7 +79,11 @@ class ElegibilidadEstrictaTest(unittest.TestCase):
         _, m = self.estados([], ingles_exonerado=3)
         self.assertEqual(m["SYN 0004"]["estado"], "habilitada")
         self.assertEqual(m["SYN 0005"]["estado"], "bloqueada")
-        self.assertEqual(m["SYN 0003"]["estado"], "habilitada")  # exonerar no marca como aprobada
+        self.assertEqual(m["SYN 0003"]["estado"], "exonerada")  # cubierta por ESLEXO>=3, no «aprobada»
+        self.assertEqual(m["SYN 0001"]["estado"], "exonerada")
+        with self.assertRaises(ErrorServicio) as e:
+            self.s.generar_horarios("202620", "1CMP", [], requeridas=["SYN 0003"], ingles_exonerado=3)
+        self.assertIn("exoneración", e.exception.mensaje)
 
     def test_y_o_cadena_y_externos(self):
         _, m = self.estados(["SYN 1001"])

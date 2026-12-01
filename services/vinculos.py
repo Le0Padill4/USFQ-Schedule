@@ -75,6 +75,8 @@ class Combinacion:
 
 def combinaciones(secciones: list[Seccion]) -> tuple[list[Combinacion], str]:
     """Todas las combinaciones válidas (un NRC por componente, vinculadas y sin cruce interno)."""
+    if not secciones:
+        return [], COMPATIBLE
     por_comp: dict[str, list[Seccion]] = {}
     for s in secciones:
         por_comp.setdefault(s.componente, []).append(s)

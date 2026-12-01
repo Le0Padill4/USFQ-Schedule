@@ -157,8 +157,13 @@ class Api:
         if m and metodo == "GET":
             sel = [x for x in q.get("selected", "").split(",") if x]
             u = self._usuario(token) if token in self.db.sesiones else None
-            nivel = u["perfil"]["nivel"] if u else None
-            return 200, self.s.componentes(m.group(1), q.get("career", "1CMP"), m.group(2), sel, nivel=nivel), None
+            if u and u["perfil"]["carrera"]:
+                p = u["perfil"]  # con sesión: carrera y progreso del perfil, nunca de la URL
+                return 200, self.s.componentes(m.group(1), p["carrera"], m.group(2), sel, nivel=p["nivel"],
+                                               aprobadas=u["aprobadas"], ingles_exonerado=p["ingles_exonerado"],
+                                               exoneracion_posgrado=p["exoneracion_posgrado"],
+                                               equivalencias=u["equivalencias"]), None
+            return 200, self.s.componentes(m.group(1), q.get("career", "1CMP"), m.group(2), sel), None
 
         # Rutas con sesión
         u = self._usuario(token)
