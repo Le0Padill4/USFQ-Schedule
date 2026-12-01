@@ -34,3 +34,4 @@ Equipo PAA: I1 Soaks2112 (experiencia de usuario, importación académica, elegi
 - R17: las materias de 0 créditos (inglés) entran al generador: ocupan su horario, cumplen sus prerrequisitos y no suman créditos (`docs/generador_cero_creditos.md`).
 - R18: un nivel cubierto por una exoneración que la malla acepta en su lugar (`ESL 000k` ← `ESLEXO>=k`) aparece como «exonerada» y no se ofrece. No se infiere lo que la malla no dice.
 - R19: ninguna materia bloqueada puede agregarse por el generador, la validación manual ni la selección de componentes (`docs/auditoria_restricciones.md`).
+- R20: el repositorio, la demo y las pruebas usan docentes seudónimos; los nombres reales solo existen en importaciones privadas fuera de git (`docs/privacidad_docentes.md`).

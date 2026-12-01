@@ -7,6 +7,7 @@ mismo contrato. Aquí solo se traducen formatos; las reglas viven en ``domain/``
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -176,7 +177,11 @@ def construir_periodo(datos: dict) -> Periodo:
 
 def cargar_json(ruta_mallas: Path | str | None = None, rutas_oferta: list[Path | str] | None = None) -> Catalogo:
     ruta_mallas = Path(ruta_mallas or RAIZ / "public/data/mallas.json")
-    rutas_oferta = rutas_oferta or [RAIZ / "public/data/oferta.json"]
+    # Por defecto, la oferta del repositorio (docentes sintéticos). USFQ_OFERTA apunta a una
+    # importación privada (p. ej. data/privado/oferta_202620.json, ignorada por git).
+    privada = os.environ.get("USFQ_OFERTA")
+    rutas_oferta = rutas_oferta or ([Path(x) for x in privada.split(os.pathsep) if x] if privada
+                                    else [RAIZ / "public/data/oferta.json"])
     mallas_json = json.loads(Path(ruta_mallas).read_text(encoding="utf-8"))
     version = f"malla-publica@{mallas_json.get('retrieved', 'sin-fecha')}"
     mallas = {car: construir_malla(car, d, version) for car, d in mallas_json["careers"].items()}

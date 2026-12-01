@@ -88,8 +88,9 @@ no se guardaron cookies ni credenciales.
   - Método: las mismas 19 búsquedas, con las mismas esperas.
   - El catálogo también devuelve correo institucional e ID Banner del docente;
     esos campos **no** se guardan.
-  - Base: la excepción de `AGENTS.md` aprobada por I3, pendiente de visto bueno
-    del equipo en el PR.
+  - Base: la excepción de `AGENTS.md` aprobada por I3. Fue **sustituida** por la
+    política de seudónimos (`docs/privacidad_docentes.md`): el repositorio ya no
+    guarda nombres reales.
 
 Sigue sin verificarse si los términos de uso o una autorización institucional
 permiten automatizar o redistribuir estos resultados. El equipo asume ese

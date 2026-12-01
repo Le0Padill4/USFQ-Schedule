@@ -64,7 +64,7 @@ Escribe una sección por línea para que los diffs sean legibles. **No subas `ex
 | `paralelo`, `creditos` | Paralelo y créditos de la sección (los ejercicios y laboratorios traen 0). |
 | `cupos`, `inscritos` | Capacidad máxima de registro e inscritos al momento de la consulta. |
 | `lugar`, `horarios` | Aula de la primera reunión y bloques `{dias, inicio, fin}` (`L M X J V S D`). |
-| `docentes`, `docente` | Lista de nombres publicada (vacía si no hay docente asignado) y la misma lista unida con ` / `. |
+| `docentes`, `docente` | En el repositorio, seudónimos «Docente Sintético NNN» (vacía si no hay docente asignado) y la misma lista unida con ` / `. Los nombres reales solo existen en importaciones privadas: ver `docs/privacidad_docentes.md`. |
 | `liga`, `vinculos` | Texto «Agrupado con» original y sus códigos (ver `docs/vinculos_componentes.md`). |
 | `restricciones` | `campus_incluidos`, `carreras_incluidos`, `clases_incluidos`/`clases_excluidos`, `colegios_incluidos`… con los valores originales. |
 

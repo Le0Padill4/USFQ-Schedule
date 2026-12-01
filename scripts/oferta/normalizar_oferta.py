@@ -5,14 +5,19 @@ La exportación se obtiene en el navegador con la sesión del propio estudiante
 campos académicos y el **nombre** visible de los docentes; el procedimiento
 descarta correo e ID Banner antes de guardar nada.
 
-Uso:
+Uso (repositorio y demo de PAA: docentes sintéticos, por defecto):
     python scripts/oferta/normalizar_oferta.py exportacion.json \
         --mallas public/data/mallas.json --salida public/data/oferta.json
+
+Importación privada con nombres reales (fuera de git, p. ej. data/privado/):
+    python scripts/oferta/normalizar_oferta.py exportacion.json --docentes reales \
+        --salida data/privado/oferta_202620.json
 """
 from __future__ import annotations
 
 import argparse
 import json
+import random
 import re
 import sys
 from pathlib import Path
@@ -80,7 +85,23 @@ def codigo_malla(codigo_catalogo: str, malla: set[str]) -> str:
     return base if base in malla else codigo_catalogo
 
 
-def normalizar(exportacion: dict, mallas: dict) -> dict:
+def seudonimizar(ofertas: list[dict], semilla: int | None = None) -> None:
+    """Reemplaza cada docente real por «Docente Sintético NNN» (en el lugar).
+
+    Conserva la estructura: el mismo docente en varios NRC recibe el mismo seudónimo, los NRC con
+    varios docentes siguen teniendo varios y los NRC sin docente siguen vacíos. El orden de
+    asignación es aleatorio y la semilla no se guarda, así que el seudónimo no revela el nombre
+    ni su orden alfabético.
+    """
+    reales = sorted({d for o in ofertas for d in o["docentes"]})
+    random.Random(semilla).shuffle(reales)
+    mapa = {nombre: f"Docente Sintético {i:03d}" for i, nombre in enumerate(reales, start=1)}
+    for o in ofertas:
+        o["docentes"] = [mapa[d] for d in o["docentes"]]
+        o["docente"] = " / ".join(o["docentes"])
+
+
+def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos", semilla: int | None = None) -> dict:
     malla = {c["code"] for d in mallas["careers"].values() for c in d["courses"]}
     permitidos = malla | set(EXTRAS)
     periodo = str(exportacion["periodo"])
@@ -109,9 +130,17 @@ def normalizar(exportacion: dict, mallas: dict) -> dict:
         if catalogo != codigo:
             item["codigo_catalogo"] = catalogo
         ofertas.append(item)
+    if modo_docentes == "sinteticos":
+        seudonimizar(ofertas, semilla)
+    elif modo_docentes != "reales":
+        raise ValueError("docentes debe ser 'sinteticos' o 'reales'")
     return {
         "periodo": periodo,
         "periodo_nombre": exportacion.get("periodo_nombre", periodo),
+        "docentes": ("sinteticos: seudónimos «Docente Sintético NNN» que conservan la estructura (varios por NRC, "
+                     "sin asignar); los nombres reales solo existen en importaciones privadas fuera del repositorio"
+                     if modo_docentes == "sinteticos" else
+                     "REALES: importación privada; no subir al repositorio (ver docs/privacidad_docentes.md)"),
         "fuente": "https://catalogodecursos.usfq.edu.ec (Oferta de cursos), consultado con sesión de estudiante",
         "consultado": exportacion.get("fin") or exportacion.get("inicio", ""),
         "metodo": (f"{len(exportacion.get('areas', []))} consultas por área con 2 s de espera entre consultas; "
@@ -135,17 +164,31 @@ def escribir(datos: dict, ruta: Path) -> None:
     ruta.write_text(texto + ',"ofertas":[' + ",\n".join(lineas) + "]}\n", encoding="utf-8")
 
 
+RAIZ = Path(__file__).resolve().parents[2]
+
+
+def _dentro_del_repo(ruta: Path) -> bool:
+    ruta = ruta.resolve()
+    privado = RAIZ / "data" / "privado"
+    return (RAIZ in ruta.parents or ruta == RAIZ) and privado not in ruta.parents
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("exportacion", type=Path)
     p.add_argument("--mallas", type=Path, default=Path("public/data/mallas.json"))
     p.add_argument("--salida", type=Path, default=Path("public/data/oferta.json"))
     p.add_argument("--periodo-nombre", default=None)
+    p.add_argument("--docentes", choices=("sinteticos", "reales"), default="sinteticos",
+                   help="sinteticos (por defecto, para el repositorio) o reales (solo importación privada)")
     a = p.parse_args(argv)
+    if a.docentes == "reales" and _dentro_del_repo(a.salida):
+        p.error("los nombres reales solo se escriben fuera del repositorio o en data/privado/ (ignorado por git)")
     exportacion = json.loads(a.exportacion.read_text(encoding="utf-8"))
     if a.periodo_nombre:
         exportacion["periodo_nombre"] = a.periodo_nombre
-    datos = normalizar(exportacion, json.loads(a.mallas.read_text(encoding="utf-8")))
+    datos = normalizar(exportacion, json.loads(a.mallas.read_text(encoding="utf-8")), a.docentes)
+    a.salida.parent.mkdir(parents=True, exist_ok=True)
     escribir(datos, a.salida)
     print(f"{len(datos['ofertas'])} secciones -> {a.salida}", file=sys.stderr)
     return 0

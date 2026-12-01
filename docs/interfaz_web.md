@@ -74,4 +74,4 @@ Capturas en `docs/capturas/`.
 
 ## Oferta y docentes
 
-La oferta y sus campos están en `docs/importacion_oferta.md`; las vinculaciones, en `docs/vinculos_componentes.md`. Los docentes se muestran por la excepción registrada en `AGENTS.md`: solo el nombre.
+La oferta y sus campos están en `docs/importacion_oferta.md`; las vinculaciones, en `docs/vinculos_componentes.md`. En el repositorio y la demo los docentes son seudónimos sintéticos (`docs/privacidad_docentes.md`).

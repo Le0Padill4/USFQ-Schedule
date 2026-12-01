@@ -1,7 +1,11 @@
 """Normalizador de la exportación del catálogo (datos sintéticos)."""
 import unittest
 
-from scripts.oferta.normalizar_oferta import codigo_malla, codigos_liga, horarios, normalizar, restricciones
+import json
+from pathlib import Path
+
+from scripts.oferta.normalizar_oferta import (_dentro_del_repo, codigo_malla, codigos_liga, horarios, normalizar,
+                                             restricciones)
 
 MALLAS = {"careers": {"1CMP": {"courses": [
     {"code": "SYN 1001", "name": "Sintética", "credits": 3, "sem": 1, "req": ""},
@@ -43,7 +47,7 @@ class NormalizarTest(unittest.TestCase):
             "3": _rec("3", "OTR-9999", "Teoría"),
             "4": _rec("4", "SYN-2001E", "Teoría", periodo="202710"),
         }}
-        datos = normalizar(exp, MALLAS)
+        datos = normalizar(exp, MALLAS, "reales")
         por_nrc = {o["nrc"]: o for o in datos["ofertas"]}
         self.assertEqual(sorted(por_nrc), ["1", "2"])  # fuera de malla y otro período descartados
         self.assertEqual(por_nrc["1"]["docentes"], ["Docente Uno, Ana", "Docente Dos, Beto"])
@@ -62,6 +66,33 @@ class NormalizarTest(unittest.TestCase):
                                                "clases_excluidos": ["Primer Año, Semestre 1"]})
         self.assertEqual(restricciones("CAMPUS INCLUIDOS: ; Cumbayá;"), {"campus_incluidos": ["Cumbayá"]})
         self.assertEqual(restricciones(""), {})
+
+    def test_seudonimos_conservan_la_estructura(self):
+        exp = {"periodo": "202620", "registros": {
+            "1": _rec("1", "SYN-1001", "Teoría", profesores=["Persona Uno, A", "Persona Dos, B"]),
+            "2": _rec("2", "SYN-1001", "Teoría", profesores=["Persona Uno, A"]),
+            "3": _rec("3", "SYN-2001", "Teoría")}}
+        datos = normalizar(exp, MALLAS)  # por defecto: sintéticos
+        por = {o["nrc"]: o["docentes"] for o in datos["ofertas"]}
+        self.assertEqual(len(por["1"]), 2)
+        self.assertEqual(por["3"], [])
+        self.assertIn(por["2"][0], por["1"])  # el mismo docente recibe el mismo seudónimo
+        self.assertTrue(all(d.startswith("Docente Sintético ") for ds in por.values() for d in ds))
+        self.assertNotIn("Persona", json.dumps(datos, ensure_ascii=False))
+
+    def test_nombres_reales_solo_fuera_del_repo(self):
+        raiz = Path(__file__).resolve().parents[1]
+        self.assertTrue(_dentro_del_repo(raiz / "public" / "data" / "oferta.json"))
+        self.assertFalse(_dentro_del_repo(raiz / "data" / "privado" / "oferta.json"))
+        self.assertFalse(_dentro_del_repo(Path("/tmp/oferta.json")))
+
+    def test_oferta_del_repositorio_es_sintetica(self):
+        raiz = Path(__file__).resolve().parents[1]
+        datos = json.loads((raiz / "public" / "data" / "oferta.json").read_text(encoding="utf-8"))
+        self.assertTrue(datos["docentes"].startswith("sinteticos"))
+        for o in datos["ofertas"]:
+            for d in o["docentes"]:
+                self.assertRegex(d, r"^Docente Sintético \d{3}$", o["nrc"])
 
     def test_rechaza_correos(self):
         exp = {"periodo": "202620", "registros": {"1": _rec("1", "SYN-1001", "Teoría", profesores=["a@b.c"])}}
