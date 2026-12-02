@@ -71,3 +71,7 @@ caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
   contexto `runner` dentro del entorno del job. Se trasladó la ruta temporal al
   paso de preparación mediante `GITHUB_ENV`. El resultado debe verificarse en
   el nuevo head; no se considera un E2E de CI hasta que ejecute.
+- El CI posterior reveló otra carrera de enrutamiento: una respuesta de sesión
+  iniciada en la vista anterior podía sustituir el formulario de registro. La
+  prueba con respuesta retrasada falló en el head anterior y pasó después de
+  ignorar respuestas de rutas obsoletas. Se conservaron los dos E2E originales.
