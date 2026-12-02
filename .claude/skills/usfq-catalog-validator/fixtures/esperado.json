@@ -1,0 +1,103 @@
+{
+ "defectos": [
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "NRC_DUPLICADO",
+   "clave": "9101"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "HORARIO",
+   "clave": "9102"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "HORARIO",
+   "clave": "9103"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "PERIODO",
+   "clave": "202710"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "VINCULO",
+   "clave": "9106"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "COMPONENTE",
+   "clave": "9107"
+  },
+  {
+   "archivo": "oferta_errores.json",
+   "codigo": "HORARIO",
+   "clave": "9110"
+  },
+  {
+   "archivo": "oferta_personales.json",
+   "codigo": "DATO_PERSONAL",
+   "clave": "9201"
+  },
+  {
+   "archivo": "oferta_personales.json",
+   "codigo": "DATO_PERSONAL",
+   "clave": "9202"
+  },
+  {
+   "archivo": "oferta_personales.json",
+   "codigo": "DATO_PERSONAL",
+   "clave": "9203"
+  },
+  {
+   "archivo": "oferta_personales.json",
+   "codigo": "DATO_PERSONAL",
+   "clave": "9204"
+  },
+  {
+   "archivo": "oferta.csv",
+   "codigo": "NRC_DUPLICADO",
+   "clave": "9301"
+  },
+  {
+   "archivo": "oferta.csv",
+   "codigo": "HORARIO",
+   "clave": "9302"
+  },
+  {
+   "archivo": "oferta.csv",
+   "codigo": "FORMATO",
+   "clave": "línea 5"
+  },
+  {
+   "archivo": "malla_errores.json",
+   "codigo": "PRERREQUISITO",
+   "clave": "ciclo"
+  },
+  {
+   "archivo": "malla_errores.json",
+   "codigo": "PRERREQUISITO",
+   "clave": "SYN 2001"
+  },
+  {
+   "archivo": "malla_errores.json",
+   "codigo": "PRERREQUISITO",
+   "clave": "SYN 4001"
+  },
+  {
+   "archivo": "malla_errores.json",
+   "codigo": "PRERREQUISITO",
+   "clave": "EXT 9999"
+  },
+  {
+   "archivo": "roto.json",
+   "codigo": "FORMATO",
+   "clave": "JSON"
+  }
+ ],
+ "archivos_limpios": [
+  "oferta_valida.json",
+  "malla_valida.json"
+ ]
+}

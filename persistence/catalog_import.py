@@ -1,0 +1,133 @@
+"""Atomic import of explicitly synthetic JSON catalogs; no network or scraping."""
+import hashlib
+import json
+import re
+from sqlalchemy import text
+from services.requisitos import analizar, a_grupos, RequisitoInvalido
+
+class InvalidCatalog(ValueError):
+    """Invalid input; errors deliberately omit input values."""
+
+TEACHER = re.compile(r'Docente Sintético [0-9]{3,}')
+DAYS = 'LMXJVSD'
+MROOT = {'source','retrieved','note','careers','names'}
+CROOT = {'career','title','modality','courses'}
+COURSE = {'code','name','credits','sem','req','placeholder'}
+OROOT = {'periodo','periodo_nombre','docentes','fuente','consultado','metodo','campos','ofertas'}
+OFFER = {'codigo','codigo_catalogo','creditos','cupos','docente','docentes','horarios','inscritos','liga','lugar','nombre','nrc','paralelo','restricciones','tipo','vinculos'}
+
+def check(condition, code):
+    if not condition: raise InvalidCatalog(code)
+
+def mapping(obj, allowed, required):
+    check(isinstance(obj,dict) and not (set(obj)-allowed) and required <= set(obj), 'FORMATO')
+
+def string(value):
+    return isinstance(value,str) and bool(value.strip()) and value == value.strip()
+
+def json_text(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+def validate(mallas, oferta):
+    mapping(mallas,MROOT,{'source','retrieved','careers','names'})
+    check(isinstance(mallas['careers'],dict) and mallas['careers'] and isinstance(mallas['names'],dict), 'MALLAS')
+    for car, v in mallas['careers'].items():
+        mapping(v,CROOT,{'career','title','modality','courses'})
+        check(string(car) and v['career']==car and isinstance(v['courses'],list) and v['courses'], 'CARRERA')
+        seen=set()
+        for course in v['courses']:
+            mapping(course,COURSE,{'code','name','credits','sem','req'})
+            code=course['code']; check(string(code) and code not in seen and string(course['name']), 'MATERIA')
+            check(type(course['credits']) is int and course['credits'] >= 0 and isinstance(course['req'],str), 'MATERIA')
+            check(type(course['sem']) in (str,int) and type(course.get('placeholder',False)) is bool, 'MATERIA')
+            check(len(course['req']) <= 256 and course['req'].count('|') <= 8 and course['req'].count('&') <= 8, 'PRERREQUISITO_LIMITE')
+            try: a_grupos(analizar(course['req']))
+            except RequisitoInvalido: raise InvalidCatalog('PRERREQUISITO') from None
+            seen.add(code)
+    mapping(oferta,OROOT,{'periodo','fuente','consultado','ofertas'})
+    check(string(oferta['periodo']) and string(oferta['fuente']) and string(oferta['consultado']), 'PROCEDENCIA')
+    check(isinstance(oferta['ofertas'],list) and bool(oferta['ofertas']), 'OFERTA_VACIA')
+    seen=set()
+    for row in oferta['ofertas']:
+        mapping(row,OFFER,{'codigo','creditos','cupos','docente','docentes','horarios','inscritos','liga','nombre','nrc','restricciones','tipo','vinculos'})
+        nrc=row['nrc']; check(string(nrc) and nrc not in seen and string(row['codigo']) and string(row['nombre']), 'NRC')
+        seen.add(nrc)
+        check(all(type(row[k]) is int and row[k]>=0 for k in ('creditos','cupos','inscritos')), 'CUPOS')
+        teachers=row['docentes']; check(isinstance(teachers,list) and all(isinstance(t,str) and TEACHER.fullmatch(t) for t in teachers), 'DATO_PERSONAL')
+        check(row['docente']==' / '.join(teachers), 'DATO_PERSONAL')
+        check(isinstance(row['horarios'],list) and isinstance(row['vinculos'],list) and isinstance(row['restricciones'],dict), 'FORMATO')
+        check(all(string(x) for x in row['vinculos']) and len(set(row['vinculos']))==len(row['vinculos']), 'VINCULO')
+        check(all(string(k) and isinstance(v,list) and all(string(x) for x in v) for k,v in row['restricciones'].items()), 'RESTRICCION')
+        check(isinstance(row['liga'],str) and isinstance(row['tipo'],str), 'FORMATO')
+        check([part.strip() for part in row['liga'].split('|') if part.strip()] == row['vinculos'], 'VINCULO_INCONSISTENTE')
+        intervals = []
+        for meeting in row['horarios']:
+            mapping(meeting,{'dias','inicio','fin'},{'dias','inicio','fin'})
+            check(string(meeting['dias']) and all(d in DAYS for d in meeting['dias']) and len(set(meeting['dias']))==len(meeting['dias']), 'HORARIO')
+            start,end=minute(meeting['inicio']),minute(meeting['fin'])
+            check(0<=start<end<=1440, 'HORARIO')
+            for day in meeting['dias']:
+                check(all(day != d or start >= e or s >= end for d,s,e in intervals), 'HORARIO_SOLAPADO')
+                intervals.append((day,start,end))
+    try: json_text(mallas); json_text(oferta)
+    except (TypeError,ValueError): raise InvalidCatalog('FORMATO') from None
+
+def minute(value):
+    check(isinstance(value,str) and re.fullmatch(r'\d{1,2}:\d{2}',value) is not None, 'HORARIO')
+    hour, minute_part=map(int,value.split(':'))
+    check(minute_part < 60 and hour <= 24, 'HORARIO')
+    return hour*60+minute_part
+
+def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
+    validate(mallas,oferta)
+    check(type(expected_offerings) is int and expected_offerings > 0 and len(oferta['ofertas']) == expected_offerings, 'CONTEO_OFERTAS')
+    check(isinstance(expected_courses,dict) and set(expected_courses) == set(mallas['careers']) and all(type(n) is int and n > 0 and len(mallas['careers'][career]['courses']) == n for career,n in expected_courses.items()), 'CONTEO_MALLAS')
+    mraw,oraw=json_text(mallas),json_text(oferta)
+    mh=hashlib.sha256(mraw.encode()).hexdigest()
+    digest=hashlib.sha256((mraw+'\n'+oraw).encode()).hexdigest()
+    term=oferta['periodo']
+    with engine.begin() as c:
+        c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:term, 0))'),{'term':term})
+        c.execute(text('INSERT INTO academic_term(id) VALUES (:term) ON CONFLICT DO NOTHING'),{'term':term})
+        mid=c.execute(text('INSERT INTO curriculum_snapshot(digest,raw) VALUES (:digest,CAST(:raw AS jsonb)) ON CONFLICT (digest) DO UPDATE SET digest=EXCLUDED.digest RETURNING id'),{'digest':mh,'raw':mraw}).scalar_one()
+        for car,v in mallas['careers'].items():
+            c.execute(text('INSERT INTO career(snapshot_id,code,title,modality) VALUES (:id,:code,:title,:modality) ON CONFLICT DO NOTHING'),{'id':mid,'code':car,'title':v['title'],'modality':v['modality']})
+            for course in v['courses']:
+                c.execute(text('INSERT INTO curriculum_course(snapshot_id,career_code,code,name,credits,semester,requirement,placeholder) VALUES (:id,:career,:code,:name,:credits,:semester,:requirement,:placeholder) ON CONFLICT DO NOTHING'),{'id':mid,'career':car,'code':course['code'],'name':course['name'],'credits':course['credits'],'semester':str(course['sem']),'requirement':course['req'],'placeholder':course.get('placeholder',False)})
+                for group_pos, group in enumerate(a_grupos(analizar(course['req'])),1):
+                    params={'id':mid,'career':car,'course':course['code'],'group':group_pos}
+                    c.execute(text('INSERT INTO requirement_group(snapshot_id,career_code,course_code,position) VALUES (:id,:career,:course,:group) ON CONFLICT DO NOTHING'),params)
+                    for pos,code in enumerate(group,1):
+                        c.execute(text('INSERT INTO requirement_alternative(snapshot_id,career_code,course_code,group_position,position,code) VALUES (:id,:career,:course,:group,:position,:code) ON CONFLICT DO NOTHING'),dict(params,position=pos,code=code))
+        existing=c.execute(text("SELECT id FROM catalog_snapshot WHERE term_id=:term AND source='synthetic' AND digest=:digest"),{'term':term,'digest':digest}).scalar_one_or_none()
+        if existing is None:
+            sid=c.execute(text("INSERT INTO catalog_snapshot(term_id,source,digest,curriculum_id,raw) VALUES (:term,'synthetic',:digest,:mid,CAST(:raw AS jsonb)) RETURNING id"),{'term':term,'digest':digest,'mid':mid,'raw':oraw}).scalar_one()
+            for row in oferta['ofertas']:
+                params={'sid':sid,'term':term,'nrc':row['nrc'],'code':row['codigo'],'raw':json_text(row),'credits':row['creditos'],'capacity':row['cupos'],'enrolled':row['inscritos'],'component':row['tipo'],'link':row['liga'],'state':'known' if row['horarios'] else 'unknown','restriction_state':'known' if row['restricciones'] else 'unknown'}
+                c.execute(text('INSERT INTO offering(snapshot_id,term_id,nrc,course_code,raw,credits,capacity,enrolled,component,link_raw,meeting_state,restriction_state) VALUES (:sid,:term,:nrc,:code,CAST(:raw AS jsonb),:credits,:capacity,:enrolled,:component,:link,:state,:restriction_state)'),params)
+                for pos,teacher in enumerate(row['docentes'],1): c.execute(text('INSERT INTO offering_instructor(snapshot_id,nrc,position,label) VALUES (:sid,:nrc,:pos,:label)'),{'sid':sid,'nrc':row['nrc'],'pos':pos,'label':teacher})
+                for pos,link in enumerate(row['vinculos'],1): c.execute(text('INSERT INTO offering_link(snapshot_id,nrc,position,code) VALUES (:sid,:nrc,:pos,:code)'),{'sid':sid,'nrc':row['nrc'],'pos':pos,'code':link})
+                for kind,values in row['restricciones'].items():
+                    for pos,value in enumerate(values,1): c.execute(text('INSERT INTO offering_restriction(snapshot_id,nrc,kind,position,value) VALUES (:sid,:nrc,:kind,:pos,:value)'),{'sid':sid,'nrc':row['nrc'],'kind':kind,'pos':pos,'value':value})
+                for meeting in row['horarios']:
+                    for day in meeting['dias']: c.execute(text('INSERT INTO meeting(snapshot_id,nrc,day,start_minute,end_minute) VALUES (:sid,:nrc,:day,:start,:end)'),{'sid':sid,'nrc':row['nrc'],'day':DAYS.index(day),'start':minute(meeting['inicio']),'end':minute(meeting['fin'])})
+            c.execute(text('INSERT INTO import_run(snapshot_id,source,offering_count) VALUES (:id,:source,:count)'),{'id':sid,'source':oferta['fuente'],'count':len(oferta['ofertas'])})
+        else: sid=existing
+        c.execute(text("UPDATE catalog_snapshot SET status='retired' WHERE term_id=:term AND status='published' AND id<>:id"),{'term':term,'id':sid})
+        c.execute(text("UPDATE catalog_snapshot SET status='published' WHERE id=:id"),{'id':sid})
+        return sid
+
+
+def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
+    """Record only an allowlisted failure category, separately from the import."""
+    try:
+        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses)
+    except Exception as exc:
+        category = 'validation' if isinstance(exc, InvalidCatalog) else 'storage'
+        try:
+            with engine.begin() as connection:
+                connection.execute(text('INSERT INTO import_failure(category) VALUES (:category)'), {'category': category})
+        except Exception:
+            # A database outage cannot be recorded in the unavailable database.
+            pass
+        raise

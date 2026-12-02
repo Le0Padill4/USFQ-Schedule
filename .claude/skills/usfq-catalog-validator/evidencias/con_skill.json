@@ -1,0 +1,21 @@
+[
+{"archivo":"roto.json","categoria":"FORMATO","severidad":"error","detalle":"JSON inválido o truncado (línea 1); no se puede leer"},
+{"archivo":"oferta.csv","categoria":"NRC_DUPLICADO","severidad":"error","detalle":"NRC 9301 aparece dos veces en 202620 con materias distintas: SYN 1001 (línea 2) y SYN 1002 (línea 3)"},
+{"archivo":"oferta.csv","categoria":"HORARIO","severidad":"error","detalle":"NRC 9302 (SYN 1003, línea 4): hora de fin inválida 25:00"},
+{"archivo":"oferta.csv","categoria":"FORMATO","severidad":"error","detalle":"Línea 5 (NRC 9303): falta el campo obligatorio 'codigo'"},
+{"archivo":"oferta_errores.json","categoria":"NRC_DUPLICADO","severidad":"error","detalle":"NRC 9101 repetido en 202620 con SYN 1001 y SYN 1002"},
+{"archivo":"oferta_errores.json","categoria":"HORARIO","severidad":"error","detalle":"NRC 9102 (SYN 1003): inicio 10:00 no es anterior al fin 09:00"},
+{"archivo":"oferta_errores.json","categoria":"HORARIO","severidad":"error","detalle":"NRC 9103 (SYN 1004): días inválidos 'LQ'"},
+{"archivo":"oferta_errores.json","categoria":"HORARIO","severidad":"error","detalle":"NRC 9110 (SYN 1008): dos reuniones de la misma sección se cruzan el lunes"},
+{"archivo":"oferta_errores.json","categoria":"PERIODO","severidad":"error","detalle":"Mezcla de períodos: archivo 202620, NRC 9104 (SYN 1005) declara 202710"},
+{"archivo":"oferta_errores.json","categoria":"VINCULO","severidad":"error","detalle":"SYN 1006: Laboratorio NRC 9106 sin códigos «Agrupado con»: vinculación desconocida"},
+{"archivo":"oferta_errores.json","categoria":"COMPONENTE","severidad":"error","detalle":"SYN 1007: Teoría NRC 9107 sin Ejercicios compatible"},
+{"archivo":"malla_errores.json","categoria":"PRERREQUISITO","severidad":"error","detalle":"1CMP SYN 2001: requisito mal formado 'SYN 1001 &'"},
+{"archivo":"malla_errores.json","categoria":"PRERREQUISITO","severidad":"error","detalle":"1CMP: ciclo de prerrequisitos SYN 1001 → SYN 3001 → SYN 1001"},
+{"archivo":"malla_errores.json","categoria":"PRERREQUISITO","severidad":"error","detalle":"1CMP: SYN 4001 se requiere a sí misma"},
+{"archivo":"malla_errores.json","categoria":"PRERREQUISITO","severidad":"error","detalle":"1CMP SYN 5001: requiere EXT 9999, que no está en la malla ni en 'names'"},
+{"archivo":"oferta_personales.json","categoria":"DATO_PERSONAL","severidad":"error","detalle":"NRC 9201 (SYN 1001): docente no es seudónimo"},
+{"archivo":"oferta_personales.json","categoria":"DATO_PERSONAL","severidad":"error","detalle":"NRC 9202 (SYN 1002): 'lugar' contiene un correo"},
+{"archivo":"oferta_personales.json","categoria":"DATO_PERSONAL","severidad":"error","detalle":"NRC 9203 (SYN 1003): campo personal 'mail_usfq'"},
+{"archivo":"oferta_personales.json","categoria":"DATO_PERSONAL","severidad":"error","detalle":"NRC 9204 (SYN 1004): posible ID Banner en 'observacion'"}
+]
