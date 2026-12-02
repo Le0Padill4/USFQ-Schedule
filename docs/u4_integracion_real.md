@@ -58,7 +58,9 @@ externos. El estado parcial del generador no se forzó en el navegador.
 Solo el proxy publica un puerto ligado a `127.0.0.1`; PostgreSQL no publica
 puertos. En el homelab se probó como proyecto temporal con datos sintéticos:
 perfil y aprobadas persistieron tras reiniciar PostgreSQL y API, y se retiraron
-los recursos de ese proyecto. El proxy usa CA interna para pruebas; no instalar
+los recursos de ese proyecto. Una prueba adicional de navegador contra Compose
+comprobó que la sesión, el progreso y un horario con una materia de cero créditos
+seguían disponibles después del reinicio de ambos servicios. El proxy usa CA interna para pruebas; no instalar
 su CA en dispositivos reales ni usar certificados de prueba como producción.
 
 ## Proxy y Tailscale
@@ -82,7 +84,8 @@ cuentas de la aplicación. Referencia oficial: https://tailscale.com/docs/refere
 
 No hay revisión independiente de seguridad ni garantía de privacidad para nuevas
 fuentes. La política de retención no está automatizada; no se ha verificado la IP
-real a través del proxy. Falta comprobar en CI el workflow E2E real y la prueba
-de navegador posterior al reinicio. Las búsquedas parciales, el acceso desde
+real a través del proxy. El resultado remoto del nuevo workflow E2E real debe consultarse en el head
+correspondiente; la prueba de navegador tras reinicio también se ejecutó localmente
+contra Compose remoto aislado. Las búsquedas parciales, el acceso desde
 Tailscale y el despliegue permanente permanecen sin verificar. El MCP completo
 se implementará después de aceptar API y persistencia.
