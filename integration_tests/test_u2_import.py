@@ -50,6 +50,9 @@ class ImportTest(unittest.TestCase):
         broken = copy.deepcopy(self.oferta)
         broken['ofertas'].append(copy.deepcopy(broken['ofertas'][0]))
         with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,broken,expected_offerings=2,expected_courses={'1CMP':2})
+        mismatch = copy.deepcopy(self.oferta)
+        mismatch['ofertas'][0]['vinculos'] = ['DIFFERENT']
+        with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,mismatch,expected_offerings=2,expected_courses={'1CMP':2})
         unsafe = copy.deepcopy(self.oferta)
         unsafe['ofertas'][0]['docentes'] = ['unsafe']
         with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,unsafe,expected_offerings=2,expected_courses={'1CMP':2})

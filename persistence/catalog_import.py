@@ -59,6 +59,7 @@ def validate(mallas, oferta):
         check(all(string(x) for x in row['vinculos']) and len(set(row['vinculos']))==len(row['vinculos']), 'VINCULO')
         check(all(string(k) and isinstance(v,list) and all(string(x) for x in v) for k,v in row['restricciones'].items()), 'RESTRICCION')
         check(isinstance(row['liga'],str) and isinstance(row['tipo'],str), 'FORMATO')
+        check([part.strip() for part in row['liga'].split('|') if part.strip()] == row['vinculos'], 'VINCULO_INCONSISTENTE')
         intervals = []
         for meeting in row['horarios']:
             mapping(meeting,{'dias','inicio','fin'},{'dias','inicio','fin'})

@@ -34,3 +34,9 @@ del workflow de #45. No se encontró ninguna coincidencia literal con las 223
 etiquetas históricas; las imágenes PNG examinadas no reportaron metadatos de
 texto. OCR puede omitir o confundir texto y no identifica otros datos personales.
 No se incorporaron esas capturas. El artefacto remoto permanece sin cambios.
+
+La importación también rechaza discrepancias entre el texto original `liga` y
+la lista normalizada `vinculos`. Esta comprobación estructural no convierte la
+regla de compatibilidad en una norma verificada. Se comprobó con la versión de
+oferta de #43 y un caso sintético manipulado; una discrepancia no altera la
+versión publicada.

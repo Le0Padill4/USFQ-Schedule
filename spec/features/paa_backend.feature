@@ -64,3 +64,8 @@ Feature: Backend persistente de PAA
     Given una malla y una oferta completamente sintéticas con componentes y cero créditos
     When las consultas y la generación usan la misma versión desde JSON y PostgreSQL
     Then los resultados académicos, validación y Top-K coinciden
+
+  Scenario: Rechazar códigos de vinculación inconsistentes
+    Given una oferta con texto de agrupación y códigos normalizados
+    When los códigos no corresponden al texto original
+    Then se rechaza la importación sin cambiar la versión publicada
