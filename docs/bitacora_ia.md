@@ -67,3 +67,7 @@ caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
   lo detectó; se ajustaron los límites de palabra y se añadieron pruebas para
   el identificador y para un número aislado. No es una revisión de privacidad
   exhaustiva.
+- El workflow E2E real se rechazó antes de ejecutar jobs porque usaba el
+  contexto `runner` dentro del entorno del job. Se trasladó la ruta temporal al
+  paso de preparación mediante `GITHUB_ENV`. El resultado debe verificarse en
+  el nuevo head; no se considera un E2E de CI hasta que ejecute.
