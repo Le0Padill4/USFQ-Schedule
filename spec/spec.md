@@ -30,3 +30,12 @@ NRC como texto, reuniones y múltiples docentes. Una clave foránea compuesta
 impide mezclar períodos. Una publicación por período es única; la publicación
 transaccional, importación, usuarios y el resto del esquema requieren incrementos
 posteriores y no se consideran implementados por esta migración.
+
+### Contrato de importación sintética U2
+
+El importador acepta el formato explícito de #43, valida antes de escribir,
+retiene el texto de vinculación y los códigos sin convertir una deducción empírica
+en norma, y publica bajo bloqueo transaccional por período. Los resultados y
+metadatos no incluyen etiquetas de docentes que no sean sintéticas. Una fuente
+vacía o inválida no retira el catálogo anterior. La importación no confiere
+permisos sobre fuentes privadas ni demuestra completitud institucional.

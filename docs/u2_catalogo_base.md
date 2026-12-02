@@ -31,3 +31,7 @@ dos docentes, referencia cruzada inválida, intervalo inválido y unicidad de
 catálogo publicado. El ejecutor estricto del motor de esta rama ejecutó 136
 pruebas sin omisiones. Esto no demuestra importaciones, persistencia tras
 reinicio, concurrencia, backend, despliegue o ejecución en el homelab.
+
+La continuación de esta propuesta, su estado y sus límites se documentan en
+`docs/u2_importacion.md`. Las limitaciones que describe este archivo para 0001
+siguen aplicando a la primera migración, no al alcance completo de la rama.

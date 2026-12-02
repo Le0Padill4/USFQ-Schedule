@@ -31,3 +31,25 @@ Feature: Backend persistente de PAA
     When se intenta guardar una reunión con hora final anterior a la inicial
     Then PostgreSQL rechaza la operación
     And no puede asociarse la oferta a una instantánea de otro período
+
+  Scenario: Importación idempotente y publicación atómica
+    Given un catálogo sintético válido publicado para un período
+    When se importa otra vez el mismo contenido
+    Then no se duplican las instantáneas ni sus ofertas
+    When una nueva importación contiene un error
+    Then la versión publicada anteriormente permanece disponible
+
+  Scenario: Docentes no sintéticos rechazados
+    Given un archivo declarado como catálogo sintético
+    When cualquier etiqueta de docente no cumple el formato sintético autorizado
+    Then la importación falla antes de guardar el contenido
+
+  Scenario: Unicidad frente a importaciones simultáneas
+    Given dos importaciones concurrentes para el mismo período
+    When ambas terminan
+    Then solo una instantánea queda publicada
+
+  Scenario: Rechazar catálogos parciales
+    Given cantidades esperadas definidas antes de la importación
+    When las materias o las ofertas no coinciden con esos conteos
+    Then no se publica la versión recibida
