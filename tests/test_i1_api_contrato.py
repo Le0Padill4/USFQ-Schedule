@@ -1,7 +1,7 @@
 """Contrato de docs/contratos_paa.md comprobado contra el adaptador de prueba.
 
-Cuentas sintéticas. Cuando exista la API de I2, estas mismas comprobaciones deben
-pasar contra ella (ver tests/e2e/test_web_cuentas.py con USFQ_API_BASE).
+Cuentas sintéticas, en proceso (sin HTTP). Las mismas comprobaciones, por HTTP y contra la API real de I2,
+están en tests/aceptacion/test_api_http.py (USFQ_API_URL); ver docs/aceptacion_backend_real.md.
 """
 import unittest
 

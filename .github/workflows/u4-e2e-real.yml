@@ -1,0 +1,66 @@
+name: U4 real backend E2E
+on:
+  pull_request:
+  push:
+    branches: [post-entrega]
+jobs:
+  browser-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      USFQ_POSTGRES_PASSWORD: synthetic-ci-only
+      USFQ_DATABASE_URL: postgresql+psycopg://usfq:synthetic-ci-only@postgres/usfq
+      USFQ_ALLOWED_ORIGIN: https://127.0.0.1:18443
+      USFQ_HTTPS_PORT: 18443
+      USFQ_RATE_SECRET: synthetic-ci-only-rate-secret-123456789
+      USFQ_EXPECTED_OFFERINGS: '7'
+      USFQ_EXPECTED_COURSES: '{"1CMP":12,"1MAC":10}'
+      USFQ_WEB_URL: https://127.0.0.1:18443
+      USFQ_TEST_HTTPS: '1'
+      USFQ_E2E_SYNTHETIC_CATALOG: '1'
+      USFQ_E2E_COMPOSE_PROJECT: usfq-u4-ci
+      USFQ_API_URL: https://127.0.0.1:18443
+      USFQ_API_ORIGIN: https://127.0.0.1:18443
+      USFQ_API_INSECURE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Preparar catálogo exclusivamente sintético
+        run: |
+          TASK_CATALOG="$RUNNER_TEMP/usfq-synthetic-catalog"
+          echo "USFQ_CATALOG_DIR=$TASK_CATALOG" >> "$GITHUB_ENV"
+          python scripts/synthetic_e2e_catalog.py "$TASK_CATALOG"
+          chmod -R a+rX "$TASK_CATALOG"
+      - name: Arrancar servicios aislados
+        run: docker compose -p usfq-u4-ci -f compose.u4.yml up -d --build --wait --wait-timeout 180
+      - name: Esperar HTTPS del proxy
+        run: |
+          for i in $(seq 1 45); do curl -ksf "$USFQ_WEB_URL/api/v1/careers" >/dev/null && exit 0; sleep 1; done
+          exit 1
+      - name: Instalar navegador de pruebas
+        run: |
+          pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Aceptación HTTP contra API y PostgreSQL reales
+        run: python -m unittest tests.aceptacion.test_api_http -v
+      - name: Ejecutar navegador contra API y PostgreSQL reales
+        run: |
+          python tests/e2e/test_web_cuentas.py "$RUNNER_TEMP/usfq-u4-web"
+          python tests/e2e/test_asistente.py "$RUNNER_TEMP/usfq-u4-assistant"
+          python tests/e2e/test_navigation_race.py
+      - name: Verificar persistencia en navegador tras reiniciar
+        run: python tests/e2e/test_restart_real.py
+      - name: Subir capturas sintéticas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: u4-real-backend-synthetic-screenshots
+          path: |
+            ${{ runner.temp }}/usfq-u4-web
+            ${{ runner.temp }}/usfq-u4-assistant
+          if-no-files-found: ignore
+      - name: Eliminar solo recursos del proyecto de prueba
+        if: always()
+        run: docker compose -p usfq-u4-ci -f compose.u4.yml down --volumes --remove-orphans

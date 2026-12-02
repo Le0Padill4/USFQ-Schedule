@@ -25,5 +25,65 @@
 | 2026-12-01 | **Hallazgo del linter:** 6 `B023` en el validador (la función de ciclos capturaba variables del bucle), 4 `zip` sin `strict` y 37 líneas largas. | Corregidos a mano y sin subir el límite. Después siguen OK las 229 pruebas y los 2 e2e. |
 | 2026-12-01 | **Error del agente (CI):** el job `documentation` (`git diff --check`) fallaba en #42–#44 porque `benchmarks/generador_bnb.py` dejaba una línea en blanco al final de `docs/benchmarks_generador.md`. | Corregido en #42 y llevado a #43, #44 y al PR del skill con merges, sin `--force`. |
 | 2026-12-01 | **Error del agente (documentación):** el borrador del guion de demostración suponía comportamientos del asistente sin haberlos verificado: un caso de Inglés 5 bloqueado con ESL 0004 ya aprobado, y «borra mi progreso». | Se ejecutaron las preguntas contra el asistente real y se ajustó el guion a sus respuestas. |
+| 2026-12-01 | **Revisión cruzada de #47, #48 y #49:** Claude ejecutó las pruebas de I2 con PostgreSQL 16 local, comparó #48 contra #45 blob por blob y la equivalencia de servicios con el catálogo completo (63 consultas más 2 generaciones, 0 diferencias). También corrió una suite HTTP nueva contra FastAPI. | `docs/revision_i1_pr47_48_49.md` y `docs/aceptacion_backend_real.md`. |
+| 2026-12-01 | **Error del adaptador de I1, encontrado por la suite de aceptación:** `PUT /me/preferences` aceptaba créditos mínimos mayores que los máximos, sin validar los rangos del contrato. | Ahora responde 422 `INVALID_PREFERENCES`. Lo cubre `test_10` de `tests/aceptacion/test_api_http.py`. |
+| 2026-12-01 | **Error de la web de I1, encontrado al probar contra FastAPI:** pasaba el usuario a minúsculas al registrar, pero no al iniciar sesión. El adaptador lo normalizaba y ocultaba el problema; contra #49, «Demo.Ana» daba 401. | `public/js/app.js` ahora normaliza también en el login. |
+| 2026-12-01 | **Error del agente (privacidad, procedimiento):** al revisar falsos positivos, un comando imprimió en el registro privado de la sesión los fragmentos de nombres del historial. No se escribió en ningún archivo, commit ni PR. Además, la primera comprobación unía varios docentes en una sola cadena y por eso era débil. | Se repitió separando cada docente y sin imprimir nada: 223 docentes, 0 coincidencias. El procedimiento correcto está en `docs/privacidad_docentes.md`. |
+| 2026-12-01 | **Error del agente (revisión):** el borrador de la revisión afirmaba que las 8 generaciones del cotejo con PostgreSQL daban horarios no vacíos, sin haberlo comprobado. | Se ejecutaron dos generaciones de primer semestre contra PostgreSQL: 3 y 5 horarios idénticos. Se corrigió el texto. |
 
 Añadir solo usos, errores observados y correcciones reales; nunca inventar casos para satisfacer el mínimo de la guía.
+
+### U3 — cambio de carrera desde el onboarding
+
+El primer borrador de I2 rechazaba `carrera: null`, pero el frontend de Soaks lo
+usa para volver a escoger carrera. Se detectó al contrastar `public/js/app.js`
+con el adaptador y el contrato. Habría impedido regresar al selector de carrera.
+Se corrigió para limpiar la selección y marcar onboarding incompleto sin borrar
+silenciosamente el progreso; la prueba HTTP de perfil y progreso verifica el
+caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
+
+### U4 — integración real y correcciones detectadas
+
+- Un CSRF con byte no ASCII producía `TypeError`; se reprodujo enviando bytes
+  HTTP reales, se restringió el formato antes de comparar y ahora responde 403.
+  El primer intento de prueba no llegó al servidor porque el cliente rechazó la
+  cabecera; se corrigió la prueba antes de confirmar el defecto.
+- La navegación de registro podía renderizar dos veces y perder texto. En el
+  navegador conectado a la API se detectó un rechazo intermitente; se corrigió
+  la llamada duplicada al enrutador y se repitieron los flujos.
+- La función de restricciones omitía avisos de campus y claves desconocidas.
+  La prueba de regresión falló antes del cambio y ahora las marca sin verificar.
+- El primer Compose falló al interpretar archivos AppleDouble como migraciones;
+  se excluyeron del contexto. Después el proxy sin red de borde no publicó su
+  puerto y luego el certificado carecía de SNI predeterminado. Se corrigió la
+  red de loopback y el SNI, y la prueba aislada de reinicio pasó. Estas pruebas
+  no alteraron la base PostgreSQL de los demás servicios.
+- La primera prueba de navegador tras reiniciar recargaba repetidamente antes de
+  que la pantalla terminara su petición y no llegó a comprobar el resultado.
+  Se corrigió la espera para observar el detalle y la repetición verificó sesión,
+  progreso y horario tras reiniciar PostgreSQL y FastAPI en Compose descartable.
+- La primera regla de detección de cédulas también rechazó un identificador
+  sintético alfanumérico con diez dígitos consecutivos. La repetición PostgreSQL
+  lo detectó; se ajustaron los límites de palabra y se añadieron pruebas para
+  el identificador y para un número aislado. No es una revisión de privacidad
+  exhaustiva.
+- El workflow E2E real se rechazó antes de ejecutar jobs porque usaba el
+  contexto `runner` dentro del entorno del job. Se trasladó la ruta temporal al
+  paso de preparación mediante `GITHUB_ENV`. El resultado debe verificarse en
+  el nuevo head; no se considera un E2E de CI hasta que ejecute.
+- El CI posterior reveló otra carrera de enrutamiento: una respuesta de sesión
+  iniciada en la vista anterior podía sustituir el formulario de registro. La
+  prueba con respuesta retrasada falló en el head anterior y pasó después de
+  ignorar respuestas de rutas obsoletas. Se conservaron los dos E2E originales.
+
+### Integración de revisión #50 y aceptación HTTP real
+
+- Se integraron los cambios de Soaks2112 del PR #50 sobre la rama basada en #48, manteniendo su autoría en el commit de incorporación. Los cambios U3/U4 verificados se preservaron.
+- El catálogo de pruebas genera solo datos inventados; el identificador de período `202620` se usa por compatibilidad con las pruebas HTTP y no implica que el contenido sea una oferta real.
+- En PostgreSQL descartable: 23 pruebas de integración aprobadas, incluidas regresiones de respuestas HTTP, usuarios normalizados, IP compartida y limpieza del progreso al eliminar la carrera. La limpieza de sesiones e intentos es explícita, no está programada.
+- Con FastAPI, PostgreSQL y HTTPS locales: 13/13 escenarios HTTP de #50 y los recorridos de navegador de cuentas y asistente aprobados. La respuesta 404 observada en el E2E corresponde a la comprobación deliberada de aislamiento.
+- El límite separa registro, fallos por usuario y fallos por IP; los inicios de sesión correctos no consumen el cupo de fallos. El proxy no confía en cabeceras de IP reenviadas; detrás de un proxy, la IP común es una limitación operativa.
+- OCR de 13 capturas: ninguna coincidencia textual completa con 222 etiquetas comparadas. Esta comprobación no demuestra ausencia total de datos personales ni sustituye la revisión de historial, artefactos y texto libre.
+- Pendiente: verificar el puntaje de horarios guardados (actualmente se descarta el valor suministrado), MCP de producción y cliente real, pruebas de reinicio sobre esta rama, Compose con MCP, auditoría completa de privacidad, revisión de PR antiguos y release. No fusionar ni desplegar permanentemente sin las autorizaciones indicadas.
+- Verificación posterior: la prueba `reinicio.py` guardó un horario y recuperó perfil, progreso, preferencias y horario después de reiniciar tanto PostgreSQL como FastAPI. El estado temporal con credenciales sintéticas se eliminó.
+- El motor firma el puntaje generado vinculándolo al usuario, snapshot y NRC; al guardar se valida el horario y se verifica el comprobante. Puntajes sin comprobante se descartan; comprobantes alterados o de otra cuenta se rechazan. El puntaje refleja las preferencias usadas durante la generación, no necesariamente las preferencias actuales.

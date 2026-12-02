@@ -61,28 +61,43 @@ const PUBLICAS = new Set(["/entrar", "/registro"]);
 
 function ir(ruta) {
   if (location.hash !== "#" + ruta) location.hash = ruta;
-  else montarAsistente();
-enrutar();
+  else {
+    montarAsistente();
+    enrutar();
+  }
 }
 
+let revisionRuta = 0;
 async function enrutar() {
+  const revision = ++revisionRuta;
   const ruta = location.hash.replace(/^#/, "") || "/panel";
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
+  const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
+  if (!E.sesion && ((ruta === "/registro" && app.querySelector("#f-reg")) ||
+      (ruta === "/entrar" && app.querySelector("#f-entrar")))) return;
   if (!configurada()) return pintarSinBackend();
   try {
     await cargarBase();
-    if (!E.sesion) E.sesion = await api.sesion();
+    if (!vigente()) return;
+    if (!E.sesion) {
+      const sesion = await api.sesion();
+      if (!vigente()) return;
+      E.sesion = sesion;
+    }
     if (!E.sesion && !PUBLICAS.has(ruta)) return ir("/entrar");
     if (E.sesion && PUBLICAS.has(ruta)) return ir("/panel");
     if (E.sesion) {
       if (!E.perfil) await cargarPerfil();
+      if (!vigente()) return;
       if (!E.perfil.onboarding_completo && ruta !== "/onboarding") return ir("/onboarding");
     }
     pintarCabecera(ruta);
     app.innerHTML = cargando();
     await vista();
+    if (!vigente()) return;
     app.focus({ preventScroll: true });
   } catch (e) {
+    if (!vigente()) return;
     console.warn(e);
     if (e.estado === 401) { E.sesion = null; E.perfil = null; return ir("/entrar"); }
     app.innerHTML = errorHtml(e);
@@ -145,7 +160,7 @@ function vistaEntrar() {
     err.textContent = "";
     f.querySelector("button").disabled = true;
     try {
-      E.sesion = await api.entrar(String(d.get("usuario")).trim(), String(d.get("password")));
+      E.sesion = await api.entrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")));
       E.perfil = null;
       toast(`Hola, ${E.sesion.nickname}`);
       ir("/panel");
@@ -656,8 +671,8 @@ function pintarResultados(res) {
     ${sinOpc.length ? `<div class="notice small"><strong>Materias sin opciones válidas:</strong><ul>${sinOpc.map(([c, m]) =>
       `<li>${esc(c)}: ${m.vinculacion === "desconocida" ? "vinculación de componentes no publicada" :
         `${m.llenas?.length || 0} NRC llenos, ${m.sin_horario?.length || 0} sin horario, ${m.restringidas?.length || 0} restringidos, ${m.profesor_evitado?.length || 0} con profesor evitado`}</li>`).join("")}</ul></div>` : ""}
-    ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones de nivel sin verificar (${g.restricciones_sin_verificar.length})</summary>
-      <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Declara tu nivel en «Perfil» para aplicarlas.</p></details>` : ""}
+    ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones sin verificar (${g.restricciones_sin_verificar.length})</summary>
+      <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Revisa estas restricciones en la fuente académica antes de inscribirte.</p></details>` : ""}
     ${g.horarios.length ? "" : `<p>No hay horarios que cumplan todas las condiciones. Prueba con menos materias obligatorias, más días o sin fijar NRC.</p>`}
   </div>
   ${g.horarios.map((h) => `<article class="card resultado">
@@ -676,7 +691,7 @@ function pintarResultados(res) {
   res.querySelectorAll("[data-guardar]").forEach((b) => b.addEventListener("click", async () => {
     const h = g.horarios.find((x) => x.posicion === Number(b.dataset.guardar));
     try {
-      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje });
+      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
       b.disabled = true; b.textContent = "Guardado";
       toast("Horario guardado");
     } catch (e) { toast(e.message, "error"); }
@@ -704,8 +719,9 @@ async function vistaHorarios() {
     const d = h.detalle;
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
-      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? "sigue siendo válido" : "ya no es válido"}</p>
+      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
       ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul></div>`}
+      ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th></tr></thead><tbody>
       ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${esc(horarioTexto(s.reuniones))}</td><td>${esc(docentesTexto(s))}</td></tr>`).join("")}
       </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}</div>`;

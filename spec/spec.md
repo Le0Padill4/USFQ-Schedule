@@ -60,3 +60,17 @@ permisos sobre fuentes privadas ni demuestra completitud institucional.
 
 Las importaciones rechazadas registran una categoría fija, sin texto ni datos
 recibidos, mediante una transacción separada cuando PostgreSQL está disponible.
+
+### U3: sesiones y perfiles
+
+Las cuentas de demostración usan contraseñas con Argon2id y sesiones persistentes
+revocables; las solicitudes autenticadas se asocian al usuario de la sesión.
+La cookie es HttpOnly, Secure y SameSite=Lax. La escritura exige CSRF y origen
+permitido; sus garantías se acreditan con pruebas PostgreSQL e HTTP.
+
+### Integración real U4
+
+Las rutas académicas consumen snapshots PostgreSQL y el servicio académico;
+las operaciones personalizadas usan la sesión. Una malla incompatible se
+rechaza, una restricción desconocida se informa y un horario solo se guarda tras
+validación con su snapshot. El puntaje provisto por el cliente no se almacena.

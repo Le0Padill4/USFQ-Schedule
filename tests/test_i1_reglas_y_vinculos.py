@@ -260,3 +260,14 @@ class MallaPublicaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RestriccionesNoVerificadasTest(unittest.TestCase):
+    def test_campus_y_claves_desconocidas_se_informan(self):
+        from dataclasses import replace
+
+        from services.restricciones_seccion import revisar
+        section=next(s for s in catalogo().periodos['202620'].secciones if s.nrc=='4B')
+        section=replace(section, restricciones=section.restricciones + (('modalidad_incluidos',('Sintética',)),))
+        result=revisar(section,'1CMP')
+        self.assertTrue(any('campus' in x.lower() for x in result.sin_verificar))
+        self.assertTrue(any('modalidad_incluidos' in x for x in result.sin_verificar))

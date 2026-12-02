@@ -69,3 +69,45 @@ Feature: Backend persistente de PAA
     Given una oferta con texto de agrupación y códigos normalizados
     When los códigos no corresponden al texto original
     Then se rechaza la importación sin cambiar la versión publicada
+  Scenario: Revocar una sesión persistente
+    Given un usuario sintético registrado con contraseña segura
+    When inicia sesión y después cierra sesión con el token CSRF
+    Then la sesión deja de permitir el acceso al perfil
+
+  Scenario: Impedir escritura sin token CSRF
+    Given una sesión autenticada
+    When modifica su perfil sin el token CSRF de esa sesión
+    Then recibe 403 y el perfil no cambia
+
+  Scenario: CSRF malformado no provoca error interno
+    Given una sesión válida
+    When se envía un token CSRF con caracteres no ASCII
+    Then la solicitud recibe 403 y los datos no cambian
+
+  Scenario: Cambiar contraseña revoca sesiones anteriores
+    Given un usuario con dos sesiones activas
+    When cambia su contraseña con la contraseña anterior y CSRF válidos
+    Then las sesiones anteriores dejan de ser válidas
+
+  Scenario: Guardar únicamente un horario validado para la sesión
+    Given dos usuarios autenticados y una oferta publicada
+    When uno intenta guardar un horario inválido
+    Then la API lo rechaza y no crea un horario
+    When consulta el horario del otro usuario
+    Then recibe 404
+
+  Scenario: Limitar generación intensiva por sesión
+    Given un usuario autenticado con catálogo publicado
+    When excede el límite de solicitudes de generación
+    Then la API responde 429 sin iniciar otra búsqueda
+
+  Scenario: Rechazar datos personales en campos libres
+    Given una importación declarada sintética con un correo o identificador sensible en metadatos
+    When se intenta publicar
+    Then se rechaza sin guardar el contenido ni alterar la versión publicada
+
+  Scenario: El puntaje guardado procede de una generación del usuario
+    Given un usuario autenticado genera un horario válido
+    When guarda el resultado con su comprobante intacto
+    Then el puntaje guardado coincide con el calculado por el motor
+    And un comprobante alterado o de otro usuario no autoriza guardar ese puntaje

@@ -1,0 +1,81 @@
+# Proyecto aislado; los únicos puertos del host se vinculan a loopback.
+name: usfq-schedule-u4
+x-app: &app
+  build: .
+  image: usfq-schedule-u4:local
+  environment: &app-env
+    USFQ_DATABASE_URL: ${USFQ_DATABASE_URL:?Configurar URL privada del PostgreSQL aislado}
+    USFQ_ALLOWED_ORIGIN: ${USFQ_ALLOWED_ORIGIN:?Configurar origen HTTPS exacto}
+    USFQ_RATE_SECRET: ${USFQ_RATE_SECRET:?Configurar secreto aleatorio privado}
+  networks: [backend]
+services:
+  postgres:
+    image: postgres:16.11
+    environment:
+      POSTGRES_USER: usfq
+      POSTGRES_DB: usfq
+      POSTGRES_PASSWORD: ${USFQ_POSTGRES_PASSWORD:?Configurar contraseña privada}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U usfq -d usfq"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 512m
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+  importer:
+    <<: *app
+    command: ["python", "-m", "persistence.import_cli", "--mallas", "/catalog/mallas.json", "--oferta", "/catalog/oferta.json", "--expected-offerings", "${USFQ_EXPECTED_OFFERINGS:?}", "--expected-courses", "${USFQ_EXPECTED_COURSES:?}"]
+    volumes:
+      - ${USFQ_CATALOG_DIR:?Directorio revisado requerido}:/catalog:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+  api:
+    <<: *app
+    depends_on:
+      postgres: {condition: service_healthy}
+      importer: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/careers',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 768m
+  frontend:
+    image: nginx:1.27.5-alpine
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/config.js:/etc/usfq/config.js:ro
+    networks: [web]
+    restart: unless-stopped
+    mem_limit: 128m
+  proxy:
+    image: caddy:2.11.7-alpine
+    ports:
+      - "127.0.0.1:${USFQ_HTTPS_PORT:-18443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    networks: [edge, backend, web]
+    depends_on:
+      api: {condition: service_healthy}
+      frontend: {condition: service_started}
+    restart: unless-stopped
+    mem_limit: 128m
+networks:
+  backend: {internal: true}
+  web: {internal: true}
+  edge: {}
+volumes:
+  pgdata:
+  caddydata:

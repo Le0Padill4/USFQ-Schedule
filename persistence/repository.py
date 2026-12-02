@@ -54,6 +54,15 @@ class CatalogRepository:
         """Build the existing service types after the sanitized U1 tree is integrated."""
         from services.catalogo import Catalogo, construir_malla, construir_periodo
         mallas,oferta=self.documents(term)
+        return self._build_service_catalog(mallas,oferta)
+
+    def service_catalog_snapshot(self,snapshot_id):
+        rows=self._rows("SELECT c.raw AS mallas, s.raw AS oferta FROM catalog_snapshot s JOIN curriculum_snapshot c ON c.id=s.curriculum_id WHERE s.id=:id AND s.status IN ('published','retired')",id=snapshot_id)
+        if not rows: raise LookupError('CATALOGO_NO_DISPONIBLE')
+        return self._build_service_catalog(rows[0]['mallas'],rows[0]['oferta'])
+
+    def _build_service_catalog(self,mallas,oferta):
+        from services.catalogo import Catalogo, construir_malla, construir_periodo
         version=f"malla-publica@{mallas.get('retrieved','sin-fecha')}"
         built={key:construir_malla(key,value,version) for key,value in mallas['careers'].items()}
         names=dict(mallas.get('names',{}))

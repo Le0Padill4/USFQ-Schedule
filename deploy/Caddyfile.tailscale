@@ -1,0 +1,19 @@
+{
+    default_sni 127.0.0.1
+    skip_install_trust
+}
+(rutas) {
+    handle /api/* {
+        reverse_proxy api:8000
+    }
+    handle {
+        reverse_proxy frontend:80
+    }
+}
+https://127.0.0.1 {
+    tls internal
+    import rutas
+}
+http://:80 {
+    import rutas
+}

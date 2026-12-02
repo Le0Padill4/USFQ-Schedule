@@ -19,6 +19,8 @@ include = [
     "tests/test_i1_auditoria.py",
     "tests/test_i1_asistente.py",
     "tests/test_skill_validador.py",
+    "tests/test_i1_mcp_herramientas.py",
+    "tests/aceptacion/*.py",
 ]
 
 [lint]
