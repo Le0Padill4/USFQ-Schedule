@@ -1,0 +1,492 @@
+{
+ "version": "2026-12-01",
+ "consultado": "2026-12-01",
+ "fuentes": {
+  "calendario_202620": {
+   "titulo": "Calendario Académico USFQ — Segundo Semestre 2026-2027 (202620)",
+   "url": "https://www.usfq.edu.ec/sites/default/files/2026-07/calendario_academico_usfq_segundo_semestre_2026-2027_202620.pdf",
+   "aplica": "Período 202620, carreras presenciales del Campus Cumbayá",
+   "tipo": "oficial"
+  },
+  "manual_grado": {
+   "titulo": "Manual del Estudiante de Grado USFQ 2023-2024",
+   "url": "https://www.usfq.edu.ec/sites/default/files/2023-08/usfq-manual-estudiante-grado-2023-2024.pdf",
+   "aplica": "Estudiantes de grado; versión 2023-2024 (puede existir una versión más reciente)",
+   "tipo": "oficial"
+  },
+  "retiro_materias": {
+   "titulo": "Formulario de retiro de materias (Oficina de Registro)",
+   "url": "https://www.usfq.edu.ec/sites/default/files/inline-files/retiro_de_materias.pdf",
+   "aplica": "Estudiantes de grado",
+   "tipo": "oficial"
+  },
+  "registro_materias": {
+   "titulo": "Formulario de registro de materias (Oficina de Registro)",
+   "url": "https://www.usfq.edu.ec/sites/default/files/inline-files/registro_de_materias.pdf",
+   "aplica": "Estudiantes de grado",
+   "tipo": "oficial"
+  },
+  "oasa": {
+   "titulo": "Academic Services and Registration Office (OASA)",
+   "url": "https://www.usfq.edu.ec/en/office-of-academic-affairs-and-services-oasa",
+   "aplica": "Trámites académicos y de registro",
+   "tipo": "oficial"
+  },
+  "homologacion": {
+   "titulo": "Parámetros para homologación de materias de otras universidades (noviembre 2025)",
+   "url": "https://www.usfq.edu.ec/sites/default/files/inline-files/parametros_para_homologacion_otras_universidades_noviembre_2025.pdf",
+   "aplica": "Estudiantes admitidos con transferencia",
+   "tipo": "oficial"
+  },
+  "malla_1cmp": {
+   "titulo": "Malla de Ingeniería en Ciencias de la Computación (página pública)",
+   "url": "https://www.usfq.edu.ec/es/oferta-academica/pregrado/ingenieria-en-ciencias-de-la-computacion",
+   "aplica": "Carrera 1CMP",
+   "tipo": "oficial"
+  },
+  "malla_1mac": {
+   "titulo": "Malla de Matemáticas Aplicadas y Computación (página pública)",
+   "url": "https://www.usfq.edu.ec/es/oferta-academica/pregrado/ingenieria-en-matematicas-aplicadas-y-computacion-mac",
+   "aplica": "Carrera 1MAC",
+   "tipo": "oficial"
+  },
+  "catalogo": {
+   "titulo": "Catálogo de cursos USFQ (Oferta de cursos)",
+   "url": "https://catalogodecursos.usfq.edu.ec/dashboard/home",
+   "aplica": "Oferta por período; requiere sesión institucional",
+   "tipo": "oficial"
+  },
+  "app_vinculos": {
+   "titulo": "USFQ Schedule — docs/vinculos_componentes.md",
+   "url": null,
+   "aplica": "Funcionalidad de USFQ Schedule (regla inferida de la oferta 202620)",
+   "tipo": "app"
+  },
+  "app_generador": {
+   "titulo": "USFQ Schedule — docs/interfaz_web.md y docs/generador_cero_creditos.md",
+   "url": null,
+   "aplica": "Funcionalidad de USFQ Schedule",
+   "tipo": "app"
+  },
+  "app_auditoria": {
+   "titulo": "USFQ Schedule — docs/auditoria_restricciones.md",
+   "url": null,
+   "aplica": "Funcionalidad de USFQ Schedule",
+   "tipo": "app"
+  }
+ },
+ "entradas": [
+  {
+   "id": "materias_disponibles",
+   "pregunta": "¿Qué materias puedo tomar?",
+   "dinamica": "materias_disponibles",
+   "variantes": [
+    "qué materias puedo tomar",
+    "qué materias tengo disponibles",
+    "materias habilitadas",
+    "qué puedo inscribir",
+    "qué materias me tocan",
+    "materias que puedo cursar el próximo semestre"
+   ],
+   "respuesta": "USFQ Schedule calcula tus materias disponibles a partir de la malla pública de tu carrera y de las materias que marcaste como aprobadas: una materia está disponible cuando cumples su requisito (Y/O). Inicia sesión y te las muestro.",
+   "tipo": "mixta",
+   "fuentes": [
+    "malla_1cmp",
+    "malla_1mac",
+    "manual_grado"
+   ],
+   "limitaciones": "Las mallas públicas no publican correquisitos ni notas mínimas; Registro y tu coordinación tienen la última palabra."
+  },
+  {
+   "id": "materia_bloqueada",
+   "pregunta": "¿Por qué está bloqueada esta materia?",
+   "dinamica": "por_que_bloqueada",
+   "variantes": [
+    "por qué está bloqueada",
+    "por qué no puedo tomar",
+    "por qué no me deja tomar",
+    "materia bloqueada",
+    "no puedo inscribir esta materia"
+   ],
+   "respuesta": "Una materia aparece bloqueada cuando todavía no cumples su prerrequisito según la malla. Dime el código o el nombre (por ejemplo «MAT 1202» o «Inglés 5») y te digo exactamente qué te falta.",
+   "tipo": "mixta",
+   "fuentes": [
+    "manual_grado",
+    "app_auditoria"
+   ],
+   "limitaciones": "Solo el decano o el coordinador pueden autorizar tomar una materia sin su prerrequisito; esa excepción no la gestiona esta aplicación.",
+   "remitir": "coordinacion"
+  },
+  {
+   "id": "prerrequisitos_faltan",
+   "pregunta": "¿Qué prerrequisitos me faltan?",
+   "dinamica": "prerrequisitos",
+   "variantes": [
+    "qué prerrequisitos me faltan",
+    "qué me falta para",
+    "prerrequisitos de",
+    "requisitos de la materia",
+    "qué necesito para tomar"
+   ],
+   "respuesta": "Los prerrequisitos salen de la malla pública de tu carrera. Indícame la materia y te muestro los grupos que te faltan (un «o» significa que basta con una de las alternativas).",
+   "tipo": "mixta",
+   "fuentes": [
+    "malla_1cmp",
+    "malla_1mac",
+    "manual_grado"
+   ],
+   "limitaciones": "Las mallas son secuenciales; tomar una materia sin su prerrequisito puede llevar a su anulación (Manual, p. 35)."
+  },
+  {
+   "id": "ingles_nivel",
+   "pregunta": "¿Qué nivel de inglés me corresponde?",
+   "dinamica": "ingles",
+   "variantes": [
+    "qué inglés puedo tomar",
+    "qué nivel de inglés me toca",
+    "nivel de inglés",
+    "inglés siguiente",
+    "qué ESL tomo"
+   ],
+   "respuesta": "Los niveles de inglés (ESL 0001 a 0006) son secuenciales: cada nivel pide el anterior o una exoneración equivalente. La suficiencia que exige la USFQ es B2, equivalente al nivel 6 del Departamento de Lenguas Extranjeras. Los niveles intensivos no dan créditos y se pueden tomar hasta dos por período ordinario (uno por módulo) y uno en verano.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "manual_grado",
+    "malla_1cmp"
+   ],
+   "limitaciones": "Datos del Manual 2023-2024 (pp. 35-37 y 60); confirma con el Departamento de Lenguas Extranjeras.",
+   "remitir": "registro"
+  },
+  {
+   "id": "creditos",
+   "pregunta": "¿Cuántos créditos puedo tomar?",
+   "dinamica": "creditos",
+   "variantes": [
+    "cuántos créditos puedo tomar",
+    "máximo de créditos",
+    "mínimo de créditos",
+    "carga académica",
+    "cuántas materias puedo tomar"
+   ],
+   "respuesta": "En USFQ Schedule los horarios se arman entre 12 y 16 créditos: es una configuración del generador, no una norma verificada de la universidad. La USFQ fija una carga mínima según tu malla y una carga máxima que no se puede superar; el Manual del Estudiante indica que tomar menos del mínimo requiere autorización del Comité de Asuntos Académicos. No pude verificar las cifras exactas vigentes.",
+   "tipo": "mixta",
+   "fuentes": [
+    "manual_grado",
+    "registro_materias",
+    "app_generador"
+   ],
+   "limitaciones": "No se verificó la tabla de créditos vigente; consulta a Registro o a tu coordinación.",
+   "remitir": "registro"
+  },
+  {
+   "id": "nrc",
+   "pregunta": "¿Cómo funciona un NRC?",
+   "variantes": [
+    "qué es un NRC",
+    "cómo funciona un NRC",
+    "para qué sirve el NRC",
+    "número de registro de curso",
+    "paralelo y NRC"
+   ],
+   "respuesta": "El NRC identifica una sección concreta de una materia en un período: un paralelo con su horario, aula, docente y cupos. Una misma materia tiene varios NRC y, si tiene teoría y ejercicios o laboratorio, cada componente tiene su propio NRC. Un NRC solo vale para su período.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "catalogo",
+    "registro_materias"
+   ],
+   "limitaciones": "Descripción basada en la oferta publicada y en los formularios de Registro."
+  },
+  {
+   "id": "agrupado_con",
+   "pregunta": "¿Qué significa «Agrupado con»?",
+   "variantes": [
+    "qué significa agrupado con",
+    "agrupado con",
+    "ligados a",
+    "códigos de vinculación",
+    "qué ejercicio va con mi teoría"
+   ],
+   "respuesta": "En el catálogo, cada NRC de una materia con varios componentes muestra «Agrupado con» y dos códigos. USFQ Schedule solo combina teoría, ejercicios y laboratorio que comparten al menos un código entre cada par. Esta regla la dedujimos de la oferta 202620 (sin contraejemplos en 1164 NRC), no es una especificación oficial.",
+   "tipo": "mixta",
+   "fuentes": [
+    "catalogo",
+    "app_vinculos"
+   ],
+   "limitaciones": "Interpretación inferida de los datos; confírmala con Registro antes de inscribirte.",
+   "remitir": "registro"
+  },
+  {
+   "id": "componentes",
+   "pregunta": "¿Cómo funcionan los ejercicios y laboratorios?",
+   "dinamica": "componentes",
+   "variantes": [
+    "cómo funcionan los ejercicios y laboratorios",
+    "qué ejercicios puedo tomar con esta teoría",
+    "laboratorio de la materia",
+    "ejercicios de la teoría",
+    "componentes vinculados"
+   ],
+   "respuesta": "Algunas materias tienen teoría más ejercicios o laboratorio, cada uno con su NRC. Al elegir una teoría en «Clases y NRC», la aplicación agrega automáticamente un ejercicio o laboratorio agrupado con ella, con cupo y sin cruces, y puedes cambiarlo por otra alternativa compatible. Los créditos se cuentan una sola vez por materia. Si me das el NRC de la teoría, te muestro sus componentes compatibles.",
+   "tipo": "app",
+   "fuentes": [
+    "app_vinculos",
+    "catalogo"
+   ],
+   "limitaciones": "La compatibilidad usa la regla inferida de «Agrupado con»."
+  },
+  {
+   "id": "generar_horario",
+   "pregunta": "¿Cómo genero mi horario?",
+   "dinamica": "generar",
+   "variantes": [
+    "cómo genero mi horario",
+    "generar horario",
+    "hazme un horario",
+    "quiero un horario sin clases",
+    "armar horario automático"
+   ],
+   "respuesta": "En «Generar» marcas materias obligatorias u opcionales, días sin clases, franjas preferidas, profesores y el rango de créditos, y el motor (branch and bound o backtracking con heap Top-K) devuelve los mejores horarios ordenados por puntaje. También puedes pedírmelo aquí, por ejemplo «quiero un horario sin clases los viernes».",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": "Los horarios son una propuesta; la inscripción se hace en el sistema de la universidad."
+  },
+  {
+   "id": "cruces",
+   "pregunta": "¿Cómo evito cruces entre materias?",
+   "variantes": [
+    "cómo evito cruces",
+    "cruce de horarios",
+    "se cruzan mis materias",
+    "choque de horario",
+    "dos materias a la misma hora"
+   ],
+   "respuesta": "El generador nunca devuelve horarios con NRC que se cruzan, y el constructor manual valida cada selección y te muestra qué NRC chocan. Revisa también los componentes (ejercicios o laboratorio), que tienen su propio horario.",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": null
+  },
+  {
+   "id": "guardar_horario",
+   "pregunta": "¿Cómo guardo mi horario?",
+   "variantes": [
+    "cómo guardo mi horario",
+    "guardar horario",
+    "dónde quedan mis horarios",
+    "mis horarios guardados"
+   ],
+   "respuesta": "En el constructor manual usa «Guardar» con un nombre, o en los resultados del generador el botón «Guardar». Se validan antes de guardarse y quedan en «Mis horarios». Yo no guardo nada sin que pulses el botón.",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": "Mientras el backend definitivo no exista, el entorno de desarrollo guarda en memoria."
+  },
+  {
+   "id": "actualizar_aprobadas",
+   "pregunta": "¿Cómo actualizo mis materias aprobadas?",
+   "variantes": [
+    "cómo actualizo mis materias aprobadas",
+    "marcar materia aprobada",
+    "editar mi progreso",
+    "cambiar materias aprobadas"
+   ],
+   "respuesta": "En «Malla» toca la materia y usa «Marcar como aprobada» o «Quitar de aprobadas»; también puedes repasar todo desde «Perfil → Revisar materias aprobadas». La elegibilidad se recalcula al instante.",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": "Tu historial oficial es el de Banner; USFQ Schedule usa lo que tú declaras."
+  },
+  {
+   "id": "exoneraciones",
+   "pregunta": "¿Cómo funcionan las exoneraciones?",
+   "variantes": [
+    "cómo funcionan las exoneraciones",
+    "exoneración de inglés",
+    "estoy exonerado",
+    "examen de ubicación",
+    "validar inglés"
+   ],
+   "respuesta": "La malla acepta la exoneración de inglés hasta un nivel en lugar de haber tomado ese nivel. La USFQ reconoce la suficiencia por el examen de ubicación del Departamento de Lenguas Extranjeras, diplomas IB/AP reconocidos o exámenes internacionales recientes (de los últimos dos años). En USFQ Schedule declaras tu nivel exonerado en «Perfil»; los niveles cubiertos aparecen como «exonerada».",
+   "tipo": "mixta",
+   "fuentes": [
+    "manual_grado",
+    "malla_1cmp"
+   ],
+   "limitaciones": "La exoneración la otorga la universidad; la aplicación solo usa lo que declaras.",
+   "remitir": "registro"
+  },
+  {
+   "id": "profesores",
+   "pregunta": "¿Cómo puedo seleccionar profesores?",
+   "dinamica": "profesores",
+   "variantes": [
+    "cómo selecciono profesores",
+    "elegir profesor",
+    "evitar un profesor",
+    "profesor preferido",
+    "quién da la materia"
+   ],
+   "respuesta": "En «Clases y NRC» puedes filtrar por profesor, y en «Generar» indicar profesores preferidos o a evitar. En la demo los nombres son seudónimos («Docente Sintético NNN»).",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": "Algunos NRC no tienen docente asignado al momento de la consulta."
+  },
+  {
+   "id": "no_encuentro",
+   "pregunta": "¿Por qué no encuentro una materia?",
+   "variantes": [
+    "no encuentro una materia",
+    "no aparece la materia",
+    "dónde está la materia",
+    "la materia no sale"
+   ],
+   "respuesta": "Puede que esté bloqueada (activa «Mostrar bloqueadas»), que ya esté aprobada o exonerada, que no tenga NRC en este período, que sea una casilla genérica de la malla (electiva u optativa) o que pertenezca a otra carrera. Dime el código y lo reviso.",
+   "tipo": "app",
+   "fuentes": [
+    "app_auditoria"
+   ],
+   "limitaciones": null
+  },
+  {
+   "id": "optimo_parcial",
+   "pregunta": "¿Qué significa que un horario sea óptimo o parcial?",
+   "variantes": [
+    "qué significa óptimo",
+    "qué significa parcial",
+    "resultado parcial",
+    "óptimo verificado"
+   ],
+   "respuesta": "«Óptimo verificado» significa que la búsqueda exploró todas las combinaciones y no hay un horario con mejor puntaje. «Parcial» significa que la búsqueda superó su límite y se repitió con menos opciones por materia: los horarios son válidos, pero podría haber mejores. Marca algunas materias como obligatorias o fija un NRC para acotar la búsqueda.",
+   "tipo": "app",
+   "fuentes": [
+    "app_generador"
+   ],
+   "limitaciones": null
+  },
+  {
+   "id": "calendario",
+   "pregunta": "¿Cuándo es el registro de materias?",
+   "variantes": [
+    "cuándo es el registro",
+    "fechas de registro",
+    "calendario académico",
+    "cuándo se publica la oferta",
+    "cuándo empiezan las inscripciones",
+    "cuándo es el registro de materias",
+    "fechas para inscribir materias",
+    "cuándo me inscribo",
+    "período de registro"
+   ],
+   "respuesta": "Para el Segundo Semestre 2026-2027, el calendario académico indica que la oferta de cursos se publicó el lunes 9 de noviembre de 2026 y que el registro ordinario de materias va del lunes 23 de noviembre al lunes 7 de diciembre de 2026.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "calendario_202620"
+   ],
+   "limitaciones": "Aplica a carreras presenciales del Campus Cumbayá en 202620; las carreras en línea y Galápagos tienen calendarios propios."
+  },
+  {
+   "id": "retiro",
+   "pregunta": "¿Cómo me retiro de una materia?",
+   "variantes": [
+    "cómo me retiro de una materia",
+    "retirar materia",
+    "nota W",
+    "dar de baja una materia",
+    "salirme de una materia"
+   ],
+   "respuesta": "En 202620 el retiro de materias vía Banner, con nota «W», va del miércoles 20 de enero al jueves 15 de abril de 2027. Según Registro, el retiro no cuenta como matrícula ni afecta el promedio, no se procesa fuera de plazo y no tiene reembolso. El Manual indica que solo se admiten dos retiros de la misma materia.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "calendario_202620",
+    "retiro_materias",
+    "manual_grado"
+   ],
+   "limitaciones": "Fechas del calendario 202620; consulta a Registro para tu caso.",
+   "remitir": "registro"
+  },
+  {
+   "id": "cupos",
+   "pregunta": "¿Qué hago si una materia no tiene cupo?",
+   "variantes": [
+    "no hay cupo",
+    "materia llena",
+    "sin cupo",
+    "cupo adicional",
+    "cupos de la materia"
+   ],
+   "respuesta": "Cada materia tiene un cupo máximo que fija su coordinación o área. Un cupo adicional solo lo puede autorizar el decano o coordinador. USFQ Schedule no usa NRC llenos al generar horarios salvo que fijes ese NRC; los cupos que ves son los del momento de la consulta al catálogo.",
+   "tipo": "mixta",
+   "fuentes": [
+    "manual_grado",
+    "catalogo"
+   ],
+   "limitaciones": "Los cupos cambian durante el registro.",
+   "remitir": "coordinacion"
+  },
+  {
+   "id": "equivalencias",
+   "pregunta": "¿Cómo funcionan las equivalencias u homologaciones?",
+   "variantes": [
+    "equivalencias",
+    "homologación",
+    "convalidar materias",
+    "materias de otra universidad",
+    "validar una materia"
+   ],
+   "respuesta": "La homologación la resuelve la universidad comparando contenidos y horas (el Manual menciona al menos un 80 % de coincidencia) o por validación de conocimientos, con plazos y aranceles propios. En USFQ Schedule puedes declarar una equivalencia para una materia de tu malla y la aplicación la tratará como aprobada, pero no la valida.",
+   "tipo": "mixta",
+   "fuentes": [
+    "manual_grado",
+    "homologacion"
+   ],
+   "limitaciones": "La aplicación no tiene una tabla oficial de equivalencias.",
+   "remitir": "registro"
+  },
+  {
+   "id": "materias_ingles_e",
+   "pregunta": "¿Qué son las materias con «E» al final del código?",
+   "variantes": [
+    "materias con E",
+    "código termina en E",
+    "materia en inglés",
+    "requisito de materia en inglés"
+   ],
+   "respuesta": "Las materias dictadas en inglés llevan una «E» al final del código. Según el Manual, la versión en español de la misma materia no cumple el requisito de materia en inglés, y ENG 1001E (Writing and Rhetoric) no cumple ese requisito aunque sí el de Writing Intensive.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "manual_grado"
+   ],
+   "limitaciones": "Manual 2023-2024, p. 37."
+  },
+  {
+   "id": "atencion",
+   "pregunta": "¿A dónde acudo para trámites académicos?",
+   "variantes": [
+    "a quién pregunto",
+    "contacto de registro",
+    "atención estudiantil",
+    "oficina de registro",
+    "correo de registro",
+    "asesor académico"
+   ],
+   "respuesta": "Para trámites de registro, retiros, certificados y homologaciones, la Oficina de Registro (registro@usfq.edu.ec, según el Manual del Estudiante) y la página de Servicios Académicos y Registro (OASA). Para excepciones de prerrequisitos, cupos o carga académica, tu coordinación de carrera o decanato.",
+   "tipo": "politica_usfq",
+   "fuentes": [
+    "manual_grado",
+    "oasa"
+   ],
+   "limitaciones": null
+  }
+ ],
+ "remisiones": {
+  "registro": "Para tu caso concreto, confirma con la Oficina de Registro (registro@usfq.edu.ec).",
+  "coordinacion": "Esta decisión depende de tu coordinación de carrera o decanato."
+ }
+}
