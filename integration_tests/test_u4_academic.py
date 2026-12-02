@@ -53,6 +53,12 @@ class AcademicHttpTest(unittest.TestCase):
         self.assertEqual(generation.status_code,200,generation.text)
         schedules=generation.json()['horarios']; self.assertTrue(schedules)
         nrcs=schedules[0]['nrcs']; self.assertIn('005',nrcs)
+        proof=schedules[0]['comprobante_puntaje']
+        verified=self.client.post('/api/v1/me/schedules',json={'nombre':'Verificado','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':schedules[0]['puntaje'],'comprobante_puntaje':proof},headers=self.h)
+        self.assertEqual(verified.status_code,201,verified.text)
+        self.assertEqual(verified.json()['puntaje'],schedules[0]['puntaje'])
+        altered=self.client.post('/api/v1/me/schedules',json={'nombre':'Alterado','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':999999,'comprobante_puntaje':proof},headers=self.h)
+        self.assertEqual(altered.status_code,422,altered.text)
         saved=self.client.post('/api/v1/me/schedules',json={'nombre':'Sintético','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':999999},headers=self.h)
         self.assertEqual(saved.status_code,201,saved.text); item=saved.json(); self.assertIsNone(item['puntaje'])
         other=TestClient(create_app(self.engine,'https://schedule.test',b'synthetic-test-secret-at-least-32bytes'),base_url='https://schedule.test',headers={'origin':'https://schedule.test'},client=('192.0.2.241',1234))
@@ -60,6 +66,10 @@ class AcademicHttpTest(unittest.TestCase):
             name='oth'+uuid.uuid4().hex[:10]
             self.assertEqual(other.post('/api/v1/auth/register',json={'usuario':name,'password':'synthetic-password','nickname':'Otro'}).status_code,201)
             token=other.get('/api/v1/auth/session').json()['csrf']
+            other_headers={'X-CSRF-Token':token}
+            self.assertEqual(other.patch('/api/v1/me/profile',json={'carrera':'1CMP'},headers=other_headers).status_code,200)
+            stolen=other.post('/api/v1/me/schedules',json={'nombre':'Otro','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':schedules[0]['puntaje'],'comprobante_puntaje':proof},headers=other_headers)
+            self.assertEqual(stolen.status_code,422,stolen.text)
             self.assertEqual(other.get('/api/v1/me/schedules/'+item['id']).status_code,404)
             self.assertEqual(other.delete('/api/v1/me/schedules/'+item['id'],headers={'X-CSRF-Token':token}).status_code,404)
         finally: other.close()

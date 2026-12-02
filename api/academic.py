@@ -1,6 +1,7 @@
 """HTTP adaptation of the academic services; PostgreSQL owns all catalog state."""
 import hashlib
 import hmac
+import json
 import uuid
 import threading
 from typing import Annotated, Literal
@@ -22,6 +23,7 @@ class SaveSelection(Selection):
     nombre: str = Field(min_length=1,max_length=60)
     origen: Literal['manual','generado']
     puntaje: int | None = None
+    comprobante_puntaje: str | None = Field(default=None,pattern=r'^[0-9a-f]{64}$')
 class Generation(Input):
     periodo: str = Field(min_length=1,max_length=40)
     requeridas: list[str] = Field(default_factory=list,max_length=8)
@@ -103,6 +105,10 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
         if p['curriculum_id'] != snap['curriculum_id']: raise ApiFailure('CURRICULUM_MISMATCH',409)
         return p,passed,eq,prefs
 
+    def score_proof(uid,snap,nrcs,score):
+        data=json.dumps([str(uid),snap['id'],sorted(nrcs),score],separators=(',',':')).encode()
+        return hmac.new(rate_secret,b'schedule-score-v1:'+data,hashlib.sha256).hexdigest()
+
     def valid(svc,snap,state,nrcs):
         p,passed,eq,_=state
         return svc.validar_horario(snap['term_id'],p['career_code'],nrcs,passed,p['english_exempt_level'],p['postgrad_exemption'],eq,p['class_standing'])
@@ -142,7 +148,10 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
         rate_limit('generate:'+str(uid),5)
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         try:
-            return service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'])
+            result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'])
+            for result_schedule in result['horarios']:
+                result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
+            return result
         finally:
             generation_slots.release()
 
@@ -165,8 +174,13 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
             snap=snapshot(body.periodo,connection=c); state=state_for(uid,snap,c,True)
             outcome=valid(service(snap),snap,state,body.nrcs)
             if not outcome['valido']: raise ApiFailure('INVALID_SCHEDULE',422,outcome['problemas'])
+            score=None
+            if body.comprobante_puntaje is not None:
+                expected=score_proof(uid,snap,body.nrcs,body.puntaje)
+                if body.origen!='generado' or body.puntaje is None or not hmac.compare_digest(body.comprobante_puntaje,expected): raise ApiFailure('INVALID_INPUT',422)
+                score=body.puntaje
             schedule_id=uuid.uuid4()
-            c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,NULL)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen})
+            c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,:score)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen,'score':score})
             for nrc in body.nrcs: c.execute(text('INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:sid,:nrc)'),{'id':schedule_id,'sid':snap['id'],'nrc':nrc})
         return next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
     @router.get('/me/schedules/{schedule_id}')

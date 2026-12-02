@@ -689,7 +689,7 @@ function pintarResultados(res) {
   res.querySelectorAll("[data-guardar]").forEach((b) => b.addEventListener("click", async () => {
     const h = g.horarios.find((x) => x.posicion === Number(b.dataset.guardar));
     try {
-      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje });
+      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
       b.disabled = true; b.textContent = "Guardado";
       toast("Horario guardado");
     } catch (e) { toast(e.message, "error"); }

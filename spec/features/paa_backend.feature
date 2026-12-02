@@ -105,3 +105,9 @@ Feature: Backend persistente de PAA
     Given una importación declarada sintética con un correo o identificador sensible en metadatos
     When se intenta publicar
     Then se rechaza sin guardar el contenido ni alterar la versión publicada
+
+  Scenario: El puntaje guardado procede de una generación del usuario
+    Given un usuario autenticado genera un horario válido
+    When guarda el resultado con su comprobante intacto
+    Then el puntaje guardado coincide con el calculado por el motor
+    And un comprobante alterado o de otro usuario no autoriza guardar ese puntaje
