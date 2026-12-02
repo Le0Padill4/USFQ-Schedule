@@ -50,7 +50,7 @@ class AuthTest(unittest.TestCase):
         csrf=self.client.get('/api/v1/auth/session').json()['csrf']; hdr={'X-CSRF-Token':csrf}
         r=self.client.patch('/api/v1/me/profile',headers=hdr,json={'carrera':'1CMP','onboarding_completo':True}); self.assertEqual(r.status_code,200,r.text)
         r=self.client.put('/api/v1/me/passed-courses',headers=hdr,json={'aprobadas':['SYN 1001'],'equivalencias':{'SYN 1002':'Declaración sintética'}}); self.assertEqual(r.status_code,200,r.text)
-        self.assertEqual(self.client.put('/api/v1/me/passed-courses',headers=hdr,json={'aprobadas':['BAD 9999'],'equivalencias':{}}).status_code,422)
+        self.assertEqual(self.client.put('/api/v1/me/passed-courses',headers=hdr,json={'aprobadas':['BAD 9999'],'equivalencias':{}}).status_code,400)
         r=self.client.put('/api/v1/me/preferences',headers=hdr,json={'free_day':4,'k':4}); self.assertEqual(r.status_code,200,r.text)
         other=TestClient(create_app(self.engine,'https://schedule.test',b'synthetic-test-secret-at-least-32bytes'),base_url='https://schedule.test',headers={'origin':'https://schedule.test'})
         try:
@@ -63,6 +63,11 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.client.post('/api/v1/auth/login',json={'usuario':self.username,'password':p['password']}).status_code,200)
         self.assertEqual(self.client.get('/api/v1/me/passed-courses').json()['aprobadas'],['SYN 1001'])
         self.assertEqual(self.client.get('/api/v1/me/preferences').json()['free_day'],4)
+        csrf2=self.client.get('/api/v1/auth/session').json()['csrf']
+        r=self.client.patch('/api/v1/me/profile',json={'carrera':None},headers={'X-CSRF-Token':csrf2})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertIsNone(r.json()['carrera'])
+        self.assertFalse(r.json()['onboarding_completo'])
     def test_expired_session(self):
         self.assertEqual(self.client.post('/api/v1/auth/register',json={'usuario':self.username,'password':'synthetic-password','nickname':'Demo'}).status_code,201)
         with self.engine.begin() as c:

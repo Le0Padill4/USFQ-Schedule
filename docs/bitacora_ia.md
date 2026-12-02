@@ -27,3 +27,12 @@
 | 2026-12-01 | **Error del agente (documentación):** el borrador del guion de demostración suponía comportamientos del asistente sin haberlos verificado: un caso de Inglés 5 bloqueado con ESL 0004 ya aprobado, y «borra mi progreso». | Se ejecutaron las preguntas contra el asistente real y se ajustó el guion a sus respuestas. |
 
 Añadir solo usos, errores observados y correcciones reales; nunca inventar casos para satisfacer el mínimo de la guía.
+
+### U3 — cambio de carrera desde el onboarding
+
+El primer borrador de I2 rechazaba `carrera: null`, pero el frontend de Soaks lo
+usa para volver a escoger carrera. Se detectó al contrastar `public/js/app.js`
+con el adaptador y el contrato. Habría impedido regresar al selector de carrera.
+Se corrigió para limpiar la selección y marcar onboarding incompleto sin borrar
+silenciosamente el progreso; la prueba HTTP de perfil y progreso verifica el
+caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.

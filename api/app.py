@@ -174,23 +174,28 @@ def create_app(engine, allowed_origin, rate_secret):
         _,data=found
         if not check_csrf(request,data): return error('CSRF',403)
         values=body.model_dump(exclude_unset=True)
-        if not values or any(v is None for k,v in values.items() if k not in ('nivel',)): return error('INVALID_INPUT',400)
+        if not values or any(v is None for k,v in values.items() if k not in ('nivel','carrera','version_malla')): return error('INVALID_INPUT',400)
         if 'nickname' in values and values['nickname'] != values['nickname'].strip(): return error('INVALID_INPUT',400)
         ignored=[]
         with engine.begin() as c:
             uid=data['user_id']
             current_career=c.execute(text('SELECT career_code FROM user_profile WHERE user_id=:uid FOR UPDATE'),{'uid':uid}).scalar_one()
-            if values.get('onboarding_completo') and not (values.get('carrera') or current_career): return error('UNKNOWN_CAREER',422)
+            selected_career=values.get('carrera',current_career)
+            if values.get('onboarding_completo') and not selected_career: return error('UNKNOWN_CAREER',422)
             if 'carrera' in values:
                 career=values['carrera']
-                record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career}).mappings().first()
-                if not record: return error('UNKNOWN_CAREER',422)
-                actual='malla-publica@'+record['raw'].get('retrieved','sin-fecha')
-                if values.get('version_malla',actual)!=actual: return error('UNKNOWN_CURRICULUM',422)
-                c.execute(text('UPDATE user_profile SET career_code=:career,curriculum_id=:curriculum WHERE user_id=:uid'),{'career':career,'curriculum':record['curriculum_id'],'uid':uid})
-                ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
-                removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
-                ignored=sorted(set(ignored).union(removed_equiv))
+                if career is None:
+                    if values.get('version_malla') is not None: return error('UNKNOWN_CURRICULUM',422)
+                    c.execute(text('UPDATE user_profile SET career_code=NULL,curriculum_id=NULL,onboarding_completed=false WHERE user_id=:uid'),{'uid':uid})
+                else:
+                    record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career}).mappings().first()
+                    if not record: return error('UNKNOWN_CAREER',422)
+                    actual='malla-publica@'+record['raw'].get('retrieved','sin-fecha')
+                    if values.get('version_malla',actual)!=actual: return error('UNKNOWN_CURRICULUM',422)
+                    c.execute(text('UPDATE user_profile SET career_code=:career,curriculum_id=:curriculum WHERE user_id=:uid'),{'career':career,'curriculum':record['curriculum_id'],'uid':uid})
+                    ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                    removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                    ignored=sorted(set(ignored).union(removed_equiv))
             elif 'version_malla' in values: return error('INVALID_INPUT',400)
             mapping={'nickname':'nickname','ingles_exonerado':'english_exempt_level','exoneracion_posgrado':'postgrad_exemption','nivel':'class_standing','onboarding_completo':'onboarding_completed'}
             for key,column in mapping.items():
@@ -218,8 +223,9 @@ def create_app(engine, allowed_origin, rate_secret):
         if len(set(body.aprobadas))!=len(body.aprobadas) or any(not isinstance(x,str) or not x or len(x)>64 for x in codes) or any(not v or len(v)>500 for v in body.equivalencias.values()): return error('INVALID_INPUT',422)
         with engine.begin() as c:
             profile=c.execute(text('SELECT curriculum_id,career_code FROM user_profile WHERE user_id=:uid FOR UPDATE'),{'uid':uid}).mappings().one()
+            if not profile['career_code']: return error('NO_CAREER',409)
             allowed=set(c.execute(text('SELECT code FROM curriculum_course WHERE snapshot_id=:id AND career_code=:career'),{'id':profile['curriculum_id'],'career':profile['career_code']}).scalars())
-            if not set(codes)<=allowed: return error('UNKNOWN_COURSE',422)
+            if not set(codes)<=allowed: return error('UNKNOWN_COURSE',400)
             c.execute(text('DELETE FROM user_passed_course WHERE user_id=:uid'),{'uid':uid})
             c.execute(text('DELETE FROM user_equivalence WHERE user_id=:uid'),{'uid':uid})
             for code in body.aprobadas: c.execute(text('INSERT INTO user_passed_course(user_id,course_code) VALUES (:uid,:code)'),{'uid':uid,'code':code})
