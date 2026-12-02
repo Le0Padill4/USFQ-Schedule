@@ -14,6 +14,7 @@ que el backend aún no implementa. Ver docs/aceptacion_backend_real.md.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import secrets
@@ -21,6 +22,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -46,7 +48,7 @@ def vigilar_api(page, fallos: list[str]) -> None:
     """Anota las respuestas de la API con 404 o 5xx (rutas pendientes o errores del backend)."""
     def anotar(r):
         if "/api/" in r.url and (r.status == 404 or r.status >= 500):
-            fallos.append(f"{r.request.method} {r.url.split('/api/', 1)[1]} -> {r.status}")
+            fallos.append(str(r.status))
     page.on("response", anotar)
 
 
@@ -67,11 +69,13 @@ def arrancar() -> tuple[str, subprocess.Popen | None]:
 
 def registrar(page, base, usuario, nickname, password):
     page.goto(base + "/#/registro")
-    page.fill("input[name=usuario]", usuario)
-    page.fill("input[name=nickname]", nickname)
-    page.fill("input[name=password]", password)
-    page.fill("input[name=password2]", password)
-    page.click("button[type=submit]")
+    formulario = page.locator("form#f-reg")
+    expect(formulario).to_be_visible()
+    formulario.locator("input[name=usuario]").fill(usuario)
+    formulario.locator("input[name=nickname]").fill(nickname)
+    formulario.locator("input[name=password]").fill(password)
+    formulario.locator("input[name=password2]").fill(password)
+    formulario.locator("button[type=submit]").click()
     expect(page.get_by_role("heading", name="¿Cuál es tu carrera?")).to_be_visible()
 
 
@@ -83,12 +87,21 @@ def main() -> int:
     clave = "clave-sintetica-" + sufijo
     errores: list[str] = []
     fallos_api: list[str] = []
+    diagnostico: list[dict] = []
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
             ctx = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, locale="es-EC"))
             page = ctx.new_page()
             vigilar_api(page, fallos_api)
+            rutas_seguras = {"/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/logout",
+                             "/api/v1/auth/session", "/api/v1/me/profile"}
+            def registrar_respuesta(r):
+                from urllib.parse import urlsplit
+                ruta = urlsplit(r.url).path
+                if ruta in rutas_seguras:
+                    diagnostico.append({"ruta": ruta, "metodo": r.request.method, "estado": r.status})
+            page.on("response", registrar_respuesta)
             page.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errores.append(str(e)))
 
@@ -192,14 +205,23 @@ def main() -> int:
             expect(pm.get_by_role("heading", name="Hola, Ana")).to_be_visible()
             pm.screenshot(path=str(CAPTURAS / "10-movil-panel.png"))
             nav.close()
+    except Exception as exc:
+        frames = traceback.extract_tb(exc.__traceback__)
+        informe = {"tipo": type(exc).__name__, "ubicaciones": [
+            {"archivo": Path(f.filename).name, "linea": f.lineno, "funcion": f.name}
+            for f in frames if Path(f.filename).resolve() == Path(__file__).resolve()
+        ], "respuestas": diagnostico}
+        (CAPTURAS / "diagnostico-seguro.json").write_text(json.dumps(informe, indent=2), encoding="utf-8")
+        print("Falló el E2E; ver diagnostico-seguro.json (sin valores de formularios).", file=sys.stderr)
+        return 1
     finally:
         if proc:
             proc.terminate()
         if fallos_api:
-            print("respuestas 404/5xx de la API:", sorted(set(fallos_api)))
+            print("Estados 404/5xx de la API:", sorted(set(fallos_api)))
     reales = [e for e in errores if "401" not in e and "Failed to load resource" not in e]
-    print("errores de consola:", reales)
-    assert not reales, reales
+    print("Cantidad de errores de consola:", len(reales))
+    assert not reales, "Se detectaron errores de consola"
     print("OK: registro, onboarding, malla, constructor con vínculos, generador, guardado, recarga, "
           "aislamiento y móvil")
     return 0
