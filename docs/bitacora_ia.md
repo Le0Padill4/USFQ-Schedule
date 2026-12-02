@@ -27,3 +27,46 @@
 | 2026-12-01 | **Error del agente (documentación):** el borrador del guion de demostración suponía comportamientos del asistente sin haberlos verificado: un caso de Inglés 5 bloqueado con ESL 0004 ya aprobado, y «borra mi progreso». | Se ejecutaron las preguntas contra el asistente real y se ajustó el guion a sus respuestas. |
 
 Añadir solo usos, errores observados y correcciones reales; nunca inventar casos para satisfacer el mínimo de la guía.
+
+### U3 — cambio de carrera desde el onboarding
+
+El primer borrador de I2 rechazaba `carrera: null`, pero el frontend de Soaks lo
+usa para volver a escoger carrera. Se detectó al contrastar `public/js/app.js`
+con el adaptador y el contrato. Habría impedido regresar al selector de carrera.
+Se corrigió para limpiar la selección y marcar onboarding incompleto sin borrar
+silenciosamente el progreso; la prueba HTTP de perfil y progreso verifica el
+caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
+
+### U4 — integración real y correcciones detectadas
+
+- Un CSRF con byte no ASCII producía `TypeError`; se reprodujo enviando bytes
+  HTTP reales, se restringió el formato antes de comparar y ahora responde 403.
+  El primer intento de prueba no llegó al servidor porque el cliente rechazó la
+  cabecera; se corrigió la prueba antes de confirmar el defecto.
+- La navegación de registro podía renderizar dos veces y perder texto. En el
+  navegador conectado a la API se detectó un rechazo intermitente; se corrigió
+  la llamada duplicada al enrutador y se repitieron los flujos.
+- La función de restricciones omitía avisos de campus y claves desconocidas.
+  La prueba de regresión falló antes del cambio y ahora las marca sin verificar.
+- El primer Compose falló al interpretar archivos AppleDouble como migraciones;
+  se excluyeron del contexto. Después el proxy sin red de borde no publicó su
+  puerto y luego el certificado carecía de SNI predeterminado. Se corrigió la
+  red de loopback y el SNI, y la prueba aislada de reinicio pasó. Estas pruebas
+  no alteraron la base PostgreSQL de los demás servicios.
+- La primera prueba de navegador tras reiniciar recargaba repetidamente antes de
+  que la pantalla terminara su petición y no llegó a comprobar el resultado.
+  Se corrigió la espera para observar el detalle y la repetición verificó sesión,
+  progreso y horario tras reiniciar PostgreSQL y FastAPI en Compose descartable.
+- La primera regla de detección de cédulas también rechazó un identificador
+  sintético alfanumérico con diez dígitos consecutivos. La repetición PostgreSQL
+  lo detectó; se ajustaron los límites de palabra y se añadieron pruebas para
+  el identificador y para un número aislado. No es una revisión de privacidad
+  exhaustiva.
+- El workflow E2E real se rechazó antes de ejecutar jobs porque usaba el
+  contexto `runner` dentro del entorno del job. Se trasladó la ruta temporal al
+  paso de preparación mediante `GITHUB_ENV`. El resultado debe verificarse en
+  el nuevo head; no se considera un E2E de CI hasta que ejecute.
+- El CI posterior reveló otra carrera de enrutamiento: una respuesta de sesión
+  iniciada en la vista anterior podía sustituir el formulario de registro. La
+  prueba con respuesta retrasada falló en el head anterior y pasó después de
+  ignorar respuestas de rutas obsoletas. Se conservaron los dos E2E originales.

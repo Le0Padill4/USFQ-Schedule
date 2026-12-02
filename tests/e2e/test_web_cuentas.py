@@ -64,7 +64,8 @@ def main() -> int:
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC")
+            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC",
+                                  ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
             page = ctx.new_page()
             page.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errores.append(str(e)))
@@ -113,9 +114,13 @@ def main() -> int:
             page.click("nav >> text=Generar")
             for c in ("ESP 1001", "CMP 1001", "MAT 1201", "ECN 1001", "MAT 1401"):
                 page.select_option(f"select[name='m:{c}']", "req")
+            if os.environ.get("USFQ_E2E_SYNTHETIC_CATALOG") == "1":
+                page.select_option("select[name='m:ESL 0004']", "req")
             page.check("input[name=bloq][value='4']")
             page.click("#btn-generar")
             expect(page.locator(".resultado").first).to_be_visible(timeout=60000)
+            if os.environ.get("USFQ_E2E_SYNTHETIC_CATALOG") == "1":
+                expect(page.locator(".resultado").first).to_contain_text("ESL 0004")
             estado = page.locator("#resultados .tag").first.text_content().strip()
             assert estado in ("Óptimos verificados", "Resultados parciales"), estado
             assert "Viernes" not in page.locator(".resultado .week").first.inner_text()
@@ -154,7 +159,8 @@ def main() -> int:
 
             # 9. Vista móvil.
             movil = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
-                                    has_touch=True, storage_state=ctx.storage_state())
+                                    has_touch=True, storage_state=ctx.storage_state(),
+                                    ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
             pm = movil.new_page()
             pm.on("pageerror", lambda e: errores.append(str(e)))
             pm.goto(base + "/#/malla")

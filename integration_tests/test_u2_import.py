@@ -53,6 +53,16 @@ class ImportTest(unittest.TestCase):
         mismatch = copy.deepcopy(self.oferta)
         mismatch['ofertas'][0]['vinculos'] = ['DIFFERENT']
         with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,mismatch,expected_offerings=2,expected_courses={'1CMP':2})
+        safe_identifier = copy.deepcopy(self.oferta)
+        safe_identifier['periodo'] = 'SYN-A1234567890B'
+        import_catalog(self.engine,self.mallas,safe_identifier,expected_offerings=2,expected_courses={'1CMP':2})
+        id_metadata = copy.deepcopy(self.mallas)
+        id_metadata['note'] = 'Identificador sintético 1234567890'
+        with self.assertRaises(InvalidCatalog): import_catalog(self.engine,id_metadata,self.oferta,expected_offerings=2,expected_courses={'1CMP':2})
+        unsafe_metadata = copy.deepcopy(self.mallas)
+        unsafe_metadata['note'] = 'Contacto privado: fake@example.test'
+        with self.assertRaises(InvalidCatalog): import_catalog(self.engine,unsafe_metadata,self.oferta,expected_offerings=2,expected_courses={'1CMP':2})
+        self.assertEqual(repository.documents(self.term), (self.mallas,self.oferta))
         unsafe = copy.deepcopy(self.oferta)
         unsafe['ofertas'][0]['docentes'] = ['unsafe']
         with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,unsafe,expected_offerings=2,expected_courses={'1CMP':2})
