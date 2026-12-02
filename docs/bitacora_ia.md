@@ -58,3 +58,7 @@ caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
   puerto y luego el certificado carecía de SNI predeterminado. Se corrigió la
   red de loopback y el SNI, y la prueba aislada de reinicio pasó. Estas pruebas
   no alteraron la base PostgreSQL de los demás servicios.
+- La primera prueba de navegador tras reiniciar recargaba repetidamente antes de
+  que la pantalla terminara su petición y no llegó a comprobar el resultado.
+  Se corrigió la espera para observar el detalle y la repetición verificó sesión,
+  progreso y horario tras reiniciar PostgreSQL y FastAPI en Compose descartable.
