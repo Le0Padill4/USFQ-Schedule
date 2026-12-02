@@ -12,6 +12,7 @@ from argon2.exceptions import VerifyMismatchError, InvalidHashError
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -70,7 +71,22 @@ class Preferences(BaseModel):
     creditos_max: int = Field(default=16,ge=12,le=16)
     k: int = Field(default=10,ge=1,le=50)
 
-def error(code,status): return JSONResponse({'error':{'codigo':code,'mensaje':code}},status_code=status)
+MESSAGES={
+    'INVALID_INPUT':'Revisa los datos ingresados.', 'MESSAGE_TOO_LONG':'El mensaje es demasiado largo.',
+    'ORIGIN':'El origen de la solicitud no está autorizado.', 'CSRF':'La solicitud no pudo verificarse; actualiza la página.',
+    'TOO_MANY_ATTEMPTS':'Demasiados intentos. Espera un momento y vuelve a intentar.',
+    'INVALID_CREDENTIALS':'Usuario o contraseña incorrectos.', 'USER_EXISTS':'El usuario ya existe.',
+    'NO_SESSION':'Inicia sesión para continuar.', 'NO_CAREER':'Selecciona una carrera primero.',
+    'UNKNOWN_CAREER':'La carrera no existe.', 'UNKNOWN_CURRICULUM':'La malla no existe.',
+    'AMBIGUOUS_CURRICULUM':'La versión de malla es ambigua.', 'UNKNOWN_COURSE':'La materia no pertenece a la malla.',
+    'UNKNOWN_TERM':'El período no existe.', 'CURRICULUM_MISMATCH':'La malla no coincide con el catálogo del período.',
+    'NOT_FOUND':'El recurso no existe.', 'METHOD_NOT_ALLOWED':'El método no está permitido.',
+    'INVALID_SCHEDULE':'El horario tiene problemas.', 'SERVER_BUSY':'El servicio está ocupado. Intenta más tarde.',
+    'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.'}
+def error(code,status,headers=None,details=None):
+    data={'codigo':code,'mensaje':MESSAGES.get(code,'No se pudo completar la solicitud.')}
+    if details is not None: data['problemas']=details
+    return JSONResponse({'error':data},status_code=status,headers=headers)
 def token_hash(raw): return hashlib.sha256(raw.encode('ascii')).hexdigest()
 
 def create_app(engine, allowed_origin, rate_secret):
@@ -85,6 +101,11 @@ def create_app(engine, allowed_origin, rate_secret):
     async def invalid_input(request, exc):
         if request.url.path == '/api/v1/assistant/messages' and any(item.get('type')=='string_too_long' for item in exc.errors()): return error('MESSAGE_TOO_LONG',413)
         return error('INVALID_INPUT',422)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request, exc):
+        code={404:'NOT_FOUND',405:'METHOD_NOT_ALLOWED'}.get(exc.status_code,'HTTP_ERROR')
+        return error(code,exc.status_code,headers=exc.headers)
 
     @app.middleware('http')
     async def origin_check(request, call_next):
@@ -113,20 +134,31 @@ def create_app(engine, allowed_origin, rate_secret):
     def set_session(response,raw):
         response.set_cookie(COOKIE,raw,httponly=True,secure=True,samesite='lax',path='/',max_age=43200)
 
-    def limited(c,username,ip):
-        keys=sorted({hmac.new(rate_secret,('u:'+username).encode(),hashlib.sha256).hexdigest(),hmac.new(rate_secret,('ip:'+ip).encode(),hashlib.sha256).hexdigest()})
-        for key in keys: c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key,1))'),{'key':key})
-        counts=[c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:h AND attempted_at > now()-interval '1 minute'"),{'h':key}).scalar_one() for key in keys]
-        if any(n>=10 for n in counts): return True
-        for key in keys: c.execute(text('INSERT INTO login_attempt(scope_hash) VALUES (:h)'),{'h':key})
+    def rate_keys(username,ip):
+        scopes=[('failed-user:'+username,10),('failed-ip:'+ip,100)]
+        return sorted((hmac.new(rate_secret,key.encode(),hashlib.sha256).hexdigest(),limit) for key,limit in scopes)
+
+    def lock_and_check(c,keys):
+        for key,_ in keys: c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key,1))'),{'key':key})
+        return any(c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:h AND attempted_at > now()-interval '1 minute'"),{'h':key}).scalar_one()>=limit for key,limit in keys)
+
+    def record_attempt(c,keys):
+        for key,_ in keys: c.execute(text('INSERT INTO login_attempt(scope_hash) VALUES (:h)'),{'h':key})
+
+    def registration_limit(c,ip):
+        key=hmac.new(rate_secret,('registration-ip:'+ip).encode(),hashlib.sha256).hexdigest()
+        keys=[(key,30)]
+        if lock_and_check(c,keys): return True
+        record_attempt(c,keys)
         return False
 
     @app.post('/api/v1/auth/register')
     def register(body:Register,request:Request):
+        body.usuario=body.usuario.strip().lower()
         if not USERNAME.fullmatch(body.usuario) or body.nickname != body.nickname.strip(): return error('INVALID_INPUT',400)
         ip=request.client.host if request.client else 'unknown'
         with engine.begin() as c:
-            if limited(c,body.usuario,ip): return error('TOO_MANY_ATTEMPTS',429)
+            if registration_limit(c,ip): return error('TOO_MANY_ATTEMPTS',429)
         hashed=hasher.hash(body.password); uid=uuid.uuid4()
         try:
             with engine.begin() as c:
@@ -138,13 +170,17 @@ def create_app(engine, allowed_origin, rate_secret):
 
     @app.post('/api/v1/auth/login')
     def login(body:Login,request:Request):
+        body.usuario=body.usuario.strip().lower()
         ip=request.client.host if request.client else 'unknown'
         with engine.begin() as c:
-            if limited(c,body.usuario,ip): return error('TOO_MANY_ATTEMPTS',429)
+            keys=rate_keys(body.usuario,ip)
+            if lock_and_check(c,keys): return error('TOO_MANY_ATTEMPTS',429)
             row=c.execute(text('SELECT u.id,u.password_hash,p.nickname FROM app_user u JOIN user_profile p ON p.user_id=u.id WHERE u.username=:username'),{'username':body.usuario}).mappings().first()
             try: valid=hasher.verify(row['password_hash'] if row else dummy,body.password)
             except (VerifyMismatchError,InvalidHashError): valid=False
-            if not valid or not row: return error('INVALID_CREDENTIALS',401)
+            if not valid or not row:
+                record_attempt(c,keys)
+                return error('INVALID_CREDENTIALS',401)
             raw=new_session(c,row['id']); nickname=row['nickname']
         response=JSONResponse({'usuario':body.usuario,'nickname':nickname}); set_session(response,raw); return response
 
@@ -171,11 +207,14 @@ def create_app(engine, allowed_origin, rate_secret):
         if not check_csrf(request,data): return error('CSRF',403)
         ip=request.client.host if request.client else 'unknown'
         with engine.begin() as c:
-            if limited(c,data['username'],ip): return error('TOO_MANY_ATTEMPTS',429)
+            keys=rate_keys(data['username'],ip)
+            if lock_and_check(c,keys): return error('TOO_MANY_ATTEMPTS',429)
             old=c.execute(text('SELECT password_hash FROM app_user WHERE id=:uid FOR UPDATE'),{'uid':data['user_id']}).scalar_one()
             try: valid=hasher.verify(old,body.actual)
             except (VerifyMismatchError,InvalidHashError): valid=False
-            if not valid: return error('INVALID_CREDENTIALS',401)
+            if not valid:
+                record_attempt(c,keys)
+                return error('INVALID_CREDENTIALS',401)
             c.execute(text('UPDATE app_user SET password_hash=:hash WHERE id=:uid'),{'hash':hasher.hash(body.nueva),'uid':data['user_id']})
             c.execute(text('DELETE FROM user_session WHERE user_id=:uid'),{'uid':data['user_id']})
         response=Response(status_code=204)
@@ -213,6 +252,9 @@ def create_app(engine, allowed_origin, rate_secret):
                 if career is None:
                     if values.get('version_malla') is not None: return error('UNKNOWN_CURRICULUM',422)
                     c.execute(text('UPDATE user_profile SET career_code=NULL,curriculum_id=NULL,onboarding_completed=false WHERE user_id=:uid'),{'uid':uid})
+                    ignored=c.execute(text('DELETE FROM user_passed_course WHERE user_id=:uid RETURNING course_code'),{'uid':uid}).scalars().all()
+                    removed_equiv=c.execute(text('DELETE FROM user_equivalence WHERE user_id=:uid RETURNING course_code'),{'uid':uid}).scalars().all()
+                    ignored=sorted(set(ignored).union(removed_equiv))
                 else:
                     requested=values.get('version_malla')
                     if requested is None:

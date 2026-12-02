@@ -14,11 +14,14 @@ jobs:
       USFQ_HTTPS_PORT: 18443
       USFQ_RATE_SECRET: synthetic-ci-only-rate-secret-123456789
       USFQ_EXPECTED_OFFERINGS: '7'
-      USFQ_EXPECTED_COURSES: '{"1CMP":11,"1MAC":11}'
+      USFQ_EXPECTED_COURSES: '{"1CMP":12,"1MAC":10}'
       USFQ_WEB_URL: https://127.0.0.1:18443
       USFQ_TEST_HTTPS: '1'
       USFQ_E2E_SYNTHETIC_CATALOG: '1'
       USFQ_E2E_COMPOSE_PROJECT: usfq-u4-ci
+      USFQ_API_URL: https://127.0.0.1:18443
+      USFQ_API_ORIGIN: https://127.0.0.1:18443
+      USFQ_API_INSECURE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +43,8 @@ jobs:
         run: |
           pip install playwright==1.63.0
           python -m playwright install --with-deps chromium
+      - name: Aceptación HTTP contra API y PostgreSQL reales
+        run: python -m unittest tests.aceptacion.test_api_http -v
       - name: Ejecutar navegador contra API y PostgreSQL reales
         run: |
           python tests/e2e/test_web_cuentas.py "$RUNNER_TEMP/usfq-u4-web"

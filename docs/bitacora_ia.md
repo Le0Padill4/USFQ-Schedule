@@ -75,3 +75,13 @@ caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
   iniciada en la vista anterior podía sustituir el formulario de registro. La
   prueba con respuesta retrasada falló en el head anterior y pasó después de
   ignorar respuestas de rutas obsoletas. Se conservaron los dos E2E originales.
+
+### Integración de revisión #50 y aceptación HTTP real
+
+- Se integraron los cambios de Soaks2112 del PR #50 sobre la rama basada en #48, manteniendo su autoría en el commit de incorporación. Los cambios U3/U4 verificados se preservaron.
+- El catálogo de pruebas genera solo datos inventados; el identificador de período `202620` se usa por compatibilidad con las pruebas HTTP y no implica que el contenido sea una oferta real.
+- En PostgreSQL descartable: 23 pruebas de integración aprobadas, incluidas regresiones de respuestas HTTP, usuarios normalizados, IP compartida y limpieza del progreso al eliminar la carrera. La limpieza de sesiones e intentos es explícita, no está programada.
+- Con FastAPI, PostgreSQL y HTTPS locales: 13/13 escenarios HTTP de #50 y los recorridos de navegador de cuentas y asistente aprobados. La respuesta 404 observada en el E2E corresponde a la comprobación deliberada de aislamiento.
+- El límite separa registro, fallos por usuario y fallos por IP; los inicios de sesión correctos no consumen el cupo de fallos. El proxy no confía en cabeceras de IP reenviadas; detrás de un proxy, la IP común es una limitación operativa.
+- OCR de 13 capturas: ninguna coincidencia textual completa con 222 etiquetas comparadas. Esta comprobación no demuestra ausencia total de datos personales ni sustituye la revisión de historial, artefactos y texto libre.
+- Pendiente: verificar el puntaje de horarios guardados (actualmente se descarta el valor suministrado), MCP de producción y cliente real, pruebas de reinicio sobre esta rama, Compose con MCP, auditoría completa de privacidad, revisión de PR antiguos y release. No fusionar ni desplegar permanentemente sin las autorizaciones indicadas.

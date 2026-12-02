@@ -51,10 +51,8 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
     generation_slots=threading.BoundedSemaphore(2)
     @app.exception_handler(ApiFailure)
     async def api_failure(request,exc):
-        messages={'NOT_FOUND':'no existe ese horario','NO_CAREER':'elige tu carrera primero','INVALID_SCHEDULE':'el horario tiene problemas'}
-        result={'codigo':exc.code,'mensaje':messages.get(exc.code,exc.code)}
-        if exc.details is not None: result['problemas']=exc.details
-        return JSONResponse({'error':result},status_code=exc.status)
+        from api.app import error
+        return error(exc.code,exc.status,details=exc.details)
     @app.exception_handler(ErrorServicio)
     async def service_failure(request,exc):
         return JSONResponse({'error':exc.como_dict()},status_code=exc.estado_http)

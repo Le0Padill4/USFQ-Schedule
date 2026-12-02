@@ -68,11 +68,30 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(r.status_code,200,r.text)
         self.assertIsNone(r.json()['carrera'])
         self.assertFalse(r.json()['onboarding_completo'])
+        self.assertEqual(r.json()['ignoradas'],['SYN 1001','SYN 1002'])
+        self.assertEqual(self.client.get('/api/v1/me/passed-courses').json(),{'aprobadas':[],'equivalencias':{}})
     def test_expired_session(self):
         self.assertEqual(self.client.post('/api/v1/auth/register',json={'usuario':self.username,'password':'synthetic-password','nickname':'Demo'}).status_code,201)
         with self.engine.begin() as c:
             c.execute(text("UPDATE user_session SET expires_at=now()-interval '1 second' WHERE user_id=(SELECT id FROM app_user WHERE username=:u)"),{'u':self.username})
         self.assertEqual(self.client.get('/api/v1/auth/session').status_code,401)
+    def test_contract_errors_and_allow_header(self):
+        for method, path, expected in [('get','/api/v1/no-existe',404),('get','/api/v1/auth/login',405),('post','/api/v1/auth/login',422)]:
+            response=getattr(self.client,method)(path)
+            self.assertEqual(response.status_code,expected)
+            err=response.json()['error']
+            self.assertTrue(err['codigo'] and err['mensaje'])
+            self.assertNotEqual(err['codigo'],err['mensaje'])
+            if expected==405: self.assertIn('POST',response.headers['allow'])
+    def test_shared_ip_and_normalized_login(self):
+        password='synthetic-password-123'
+        for i in range(12):
+            username=f'{self.username}.{i}'
+            response=self.client.post('/api/v1/auth/register',json={'usuario':username.upper(),'password':password,'nickname':'Demo'})
+            self.assertEqual(response.status_code,201,response.text)
+            response=self.client.post('/api/v1/auth/login',json={'usuario':username.upper(),'password':password})
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(response.json()['usuario'],username)
     def test_login_rate_limit(self):
         other=TestClient(create_app(self.engine,'https://schedule.test',b'synthetic-test-secret-at-least-32bytes'),base_url='https://schedule.test',headers={'origin':'https://schedule.test'},client=('192.0.2.222', 1234))
         try:
