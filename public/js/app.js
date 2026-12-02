@@ -706,7 +706,7 @@ async function vistaHorarios() {
     const d = h.detalle;
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
-      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sin conflictos detectados; restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
+      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
       ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul></div>`}
       ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th></tr></thead><tbody>
