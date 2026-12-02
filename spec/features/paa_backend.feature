@@ -69,3 +69,12 @@ Feature: Backend persistente de PAA
     Given una oferta con texto de agrupación y códigos normalizados
     When los códigos no corresponden al texto original
     Then se rechaza la importación sin cambiar la versión publicada
+  Scenario: Revocar una sesión persistente
+    Given un usuario sintético registrado con contraseña segura
+    When inicia sesión y después cierra sesión con el token CSRF
+    Then la sesión deja de permitir el acceso al perfil
+
+  Scenario: Impedir escritura sin token CSRF
+    Given una sesión autenticada
+    When modifica su perfil sin el token CSRF de esa sesión
+    Then recibe 403 y el perfil no cambia
