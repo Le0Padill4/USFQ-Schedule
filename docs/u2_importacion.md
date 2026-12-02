@@ -37,8 +37,8 @@ python -m persistence.import_cli \
 
 Requiere `USFQ_DATABASE_URL=postgresql+psycopg://...` y `alembic upgrade head`.
 No pegar credenciales en comandos compartidos, Git, capturas ni logs. El Compose
-`compose.u2.yml` define un PostgreSQL propio sin puertos publicados; solo se
-comprobó su configuración, no se inició. Para importar dentro de esa red falta
+`compose.u2.yml` define un PostgreSQL propio sin puertos publicados; se probó en el homelab en un proyecto descartable y aislado; el dato de
+prueba sobrevivió al reinicio y se retiraron sus propios recursos. Para importar dentro de esa red falta
 preparar y probar un contenedor de aplicación/importador.
 
 `CatalogRepository.service_catalog` reconstruye los tipos existentes con los
@@ -76,7 +76,9 @@ se añadió el tipo SQL explícito y se repitió la prueba PostgreSQL.
   muestra de horario vinculada con Registro. Reuniones/restricciones vacías se
   conservan como desconocidas.
 - La comprobación de privacidad no garantiza detectar datos personales en texto
-  libre. El historial registra importaciones exitosas, no todos los fallos.
+  libre. La migración 0003 registra categorías de validación o almacenamiento sin datos
+  recibidos. Fallos anteriores a la invocación del importador y una caída de
+  PostgreSQL que impida registrar el evento aún no quedan en ese historial.
 - Las pruebas de equivalencia del servicio no forman parte de CI porque #43 no
   está integrado a la base. Las pruebas CI con PostgreSQL se han configurado,
   pero su resultado remoto debe comprobarse sobre el nuevo head.
@@ -99,3 +101,8 @@ específica al progreso; no se ha implementado ninguno de esos endpoints aquí.
 Soaks en #43 (blob `90aebfc4fa1467513168219b522db646cb186717`); no se
 incorporaron los commits de esa pila. La autoría y la integración definitiva
 deben revisarse con su autor.
+
+La primera prueba Compose no verificó reinicio: `docker compose exec` consumió
+la entrada estándar del script SSH. Se corrigió cerrando stdin con `/dev/null`;
+la repetición comprobó el valor sintético 42 tras reiniciar, y eliminó únicamente
+los recursos del proyecto temporal. No se usó la base PostgreSQL existente.

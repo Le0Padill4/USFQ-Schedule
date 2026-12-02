@@ -39,3 +39,6 @@ en norma, y publica bajo bloqueo transaccional por período. Los resultados y
 metadatos no incluyen etiquetas de docentes que no sean sintéticas. Una fuente
 vacía o inválida no retira el catálogo anterior. La importación no confiere
 permisos sobre fuentes privadas ni demuestra completitud institucional.
+
+Las importaciones rechazadas registran una categoría fija, sin texto ni datos
+recibidos, mediante una transacción separada cuando PostgreSQL está disponible.
