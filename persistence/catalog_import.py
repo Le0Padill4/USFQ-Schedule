@@ -32,7 +32,7 @@ def reject_obvious_personal_data(value):
     """Conservative checks for obvious identifiers; not a privacy certification."""
     if isinstance(value,str):
         check(not re.search(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b',value), 'DATO_PERSONAL')
-        check(not re.search(r'(?<!\d)\d{10}(?!\d)',value), 'DATO_PERSONAL')
+        check(not re.search(r'(?<![A-Za-z0-9])\d{10}(?![A-Za-z0-9])',value), 'DATO_PERSONAL')
         check(not re.search(r'(?i)(?:password|passwd|token|api[_-]?key)\s*[=:]',value), 'DATO_PERSONAL')
     elif isinstance(value,dict):
         for key,item in value.items():

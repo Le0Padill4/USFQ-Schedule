@@ -57,3 +57,8 @@ caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
   que la pantalla terminara su petición y no llegó a comprobar el resultado.
   Se corrigió la espera para observar el detalle y la repetición verificó sesión,
   progreso y horario tras reiniciar PostgreSQL y FastAPI en Compose descartable.
+- La primera regla de detección de cédulas también rechazó un identificador
+  sintético alfanumérico con diez dígitos consecutivos. La repetición PostgreSQL
+  lo detectó; se ajustaron los límites de palabra y se añadieron pruebas para
+  el identificador y para un número aislado. No es una revisión de privacidad
+  exhaustiva.
