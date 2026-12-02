@@ -57,3 +57,21 @@ Además:
 3. **Referencias de los PR.** GitHub conserva `refs/pull/N/head` de los PR cerrados. Para eliminarlas hay que pedirlo a GitHub Support («remove sensitive data»), indicando el repositorio, los PR #39–#42 y los commits de la tabla.
 4. **Copias en cachés.** Las copias en forks o cachés de terceros no se pueden retirar desde el repositorio.
 5. **Historial.** No se reescribió: hacerlo exigiría `push --force`, que está prohibido sin autorización.
+
+## Revisión de la rama sanitizada (#48 y el PR de cierre de I1), 2026-12-01
+
+Esta sección no reproduce datos. Las comprobaciones cargan las etiquetas históricas en memoria desde el commit `cdc8365` y solo informan conteos y rutas.
+
+| Comprobación | Resultado |
+|---|---|
+| 258 archivos de texto versionados contra los 223 docentes del historial (nombre completo y par de apellidos, sin tildes ni mayúsculas) | 0 coincidencias |
+| Correos | Solo direcciones institucionales (`usfq.edu.ec`) y de ejemplo (`ejemplo.edu`, `b.c`) en pruebas y fixtures |
+| Cédulas de 10 dígitos, IDs Banner `00…` y teléfonos `09…` | 0 coincidencias |
+| `public/data/oferta.json` con el validador del skill en modo estricto (**sin** `--privado`, que exige seudónimos) | 0 errores y 0 advertencias: solo seudónimos «Docente Sintético NNN», sin correos, IDs ni cédulas |
+| Metadatos PNG | Las 13 capturas nuevas solo tienen `IHDR`, `IDAT` e `IEND`. Los 3 gráficos de `benchmarks/results` (Estructuras de Datos) solo tienen `Software: Matplotlib`. |
+| Capturas `docs/capturas/01–13` | Regeneradas con el adaptador y cuentas sintéticas. Al tomar cada una, se comparó el texto visible de la página (`document.body.innerText`) con los 223 docentes: 0 coincidencias. Los seudónimos aparecen en las capturas 06, 07 y 08. |
+
+**Límites:**
+- La comparación es de texto, así que no detecta variantes de escritura ni otros datos personales que no sean docentes.
+- Las capturas se verificaron por el texto de la página que se fotografió, no por OCR.
+- Las referencias y artefactos remotos anteriores (`refs/pull/39–42`, artefactos de CI) **no se tocaron**. Su remediación sigue pendiente de autorización.

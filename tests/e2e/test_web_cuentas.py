@@ -1,10 +1,16 @@
 """Prueba de extremo a extremo de la web con cuentas (Playwright, Chromium).
 
-Por defecto arranca el adaptador de prueba (scripts/dev/servidor_dev.py) con cuentas
-sintéticas. Para comprobar la integración real con I2, define ``USFQ_WEB_URL`` con la
-URL de la web que apunta a la API real; entonces no se arranca el adaptador.
+Por defecto arranca el adaptador en memoria (scripts/dev/servidor_dev.py), que es solo
+un entorno de desarrollo. Para la aceptación contra el backend real de I2 (FastAPI +
+PostgreSQL), sirve la web y la API en el mismo origen HTTPS y define:
+
+    USFQ_WEB_URL=https://host:puerto   # la web, con public/config.js apuntando a la API real
+    USFQ_WEB_INSECURE=1                # solo si el certificado es autofirmado de prueba
 
     python tests/e2e/test_web_cuentas.py [carpeta_capturas]
+
+Al terminar imprime las respuestas de la API con estado 404 o 5xx, para ubicar rutas
+que el backend aún no implementa. Ver docs/aceptacion_backend_real.md.
 """
 from __future__ import annotations
 
@@ -27,6 +33,21 @@ def puerto_libre() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def opciones_contexto(**extra) -> dict:
+    """Opciones de Playwright; con USFQ_WEB_INSECURE=1 acepta un certificado HTTPS de prueba."""
+    if os.environ.get("USFQ_WEB_INSECURE") == "1" or os.environ.get("USFQ_TEST_HTTPS") == "1":
+        extra["ignore_https_errors"] = True
+    return extra
+
+
+def vigilar_api(page, fallos: list[str]) -> None:
+    """Anota las respuestas de la API con 404 o 5xx (rutas pendientes o errores del backend)."""
+    def anotar(r):
+        if "/api/" in r.url and (r.status == 404 or r.status >= 500):
+            fallos.append(f"{r.request.method} {r.url.split('/api/', 1)[1]} -> {r.status}")
+    page.on("response", anotar)
 
 
 def arrancar() -> tuple[str, subprocess.Popen | None]:
@@ -61,12 +82,13 @@ def main() -> int:
     ana, beto = f"demo.ana.{sufijo}", f"demo.beto.{sufijo}"
     clave = "clave-sintetica-" + sufijo
     errores: list[str] = []
+    fallos_api: list[str] = []
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC",
-                                  ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
+            ctx = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, locale="es-EC"))
             page = ctx.new_page()
+            vigilar_api(page, fallos_api)
             page.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errores.append(str(e)))
 
@@ -158,9 +180,9 @@ def main() -> int:
             expect(page.locator(".stat").first).to_contain_text("3")
 
             # 9. Vista móvil.
-            movil = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True,
-                                    has_touch=True, storage_state=ctx.storage_state(),
-                                    ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
+            movil = nav.new_context(**opciones_contexto(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                                        is_mobile=True, has_touch=True,
+                                                        storage_state=ctx.storage_state()))
             pm = movil.new_page()
             pm.on("pageerror", lambda e: errores.append(str(e)))
             pm.goto(base + "/#/malla")
@@ -173,6 +195,8 @@ def main() -> int:
     finally:
         if proc:
             proc.terminate()
+        if fallos_api:
+            print("respuestas 404/5xx de la API:", sorted(set(fallos_api)))
     reales = [e for e in errores if "401" not in e and "Failed to load resource" not in e]
     print("errores de consola:", reales)
     assert not reales, reales
