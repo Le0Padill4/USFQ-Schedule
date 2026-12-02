@@ -30,6 +30,7 @@ with sync_playwright() as pw:
     page.evaluate("location.hash = '#/registro'")
     expect(page.get_by_role('heading', name='Crea tu cuenta')).to_be_visible(timeout=10000)
     page.fill('input[name=usuario]', 'synthetic.race')
+    page.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")
     time.sleep(2)
     expect(page.get_by_role('heading', name='Crea tu cuenta')).to_be_visible()
     expect(page.locator('input[name=usuario]')).to_have_value('synthetic.race')

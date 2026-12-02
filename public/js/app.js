@@ -73,6 +73,8 @@ async function enrutar() {
   const ruta = location.hash.replace(/^#/, "") || "/panel";
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
   const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
+  if (!E.sesion && ((ruta === "/registro" && app.querySelector("#f-reg")) ||
+      (ruta === "/entrar" && app.querySelector("#f-entrar")))) return;
   if (!configurada()) return pintarSinBackend();
   try {
     await cargarBase();
