@@ -67,24 +67,35 @@ function ir(ruta) {
   }
 }
 
+let revisionRuta = 0;
 async function enrutar() {
+  const revision = ++revisionRuta;
   const ruta = location.hash.replace(/^#/, "") || "/panel";
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
+  const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
   if (!configurada()) return pintarSinBackend();
   try {
     await cargarBase();
-    if (!E.sesion) E.sesion = await api.sesion();
+    if (!vigente()) return;
+    if (!E.sesion) {
+      const sesion = await api.sesion();
+      if (!vigente()) return;
+      E.sesion = sesion;
+    }
     if (!E.sesion && !PUBLICAS.has(ruta)) return ir("/entrar");
     if (E.sesion && PUBLICAS.has(ruta)) return ir("/panel");
     if (E.sesion) {
       if (!E.perfil) await cargarPerfil();
+      if (!vigente()) return;
       if (!E.perfil.onboarding_completo && ruta !== "/onboarding") return ir("/onboarding");
     }
     pintarCabecera(ruta);
     app.innerHTML = cargando();
     await vista();
+    if (!vigente()) return;
     app.focus({ preventScroll: true });
   } catch (e) {
+    if (!vigente()) return;
     console.warn(e);
     if (e.estado === 401) { E.sesion = null; E.perfil = null; return ir("/entrar"); }
     app.innerHTML = errorHtml(e);
