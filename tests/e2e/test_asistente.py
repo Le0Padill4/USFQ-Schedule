@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 import secrets
 import sys
@@ -34,7 +35,8 @@ def main() -> int:
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC")
+            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC",
+                                  ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
             page = ctx.new_page()
             page.on("pageerror", lambda e: errores.append(str(e)))
             page.on("dialog", lambda d: (errores.append("diálogo nativo: " + d.message), d.dismiss()))
@@ -128,7 +130,8 @@ def main() -> int:
             expect(page.locator(".asis-asistente")).to_have_count(1, timeout=10000)
 
             # Movimiento reducido: nunca se usa el GIF.
-            red = nav.new_context(viewport={"width": 1366, "height": 900}, reduced_motion="reduce")
+            red = nav.new_context(viewport={"width": 1366, "height": 900}, reduced_motion="reduce",
+                                  ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
             pr = red.new_page()
             pr.goto(base + "/")
             pr.click("#asis-boton")
@@ -139,7 +142,8 @@ def main() -> int:
             assert gifs == 0, gifs
 
             # Vista móvil: panel a pantalla completa, botón oculto mientras está abierto.
-            mov = nav.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+            mov = nav.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                                  ignore_https_errors=os.environ.get("USFQ_TEST_HTTPS") == "1")
             pm = mov.new_page()
             pm.goto(base + "/")
             pm.click("#asis-boton")

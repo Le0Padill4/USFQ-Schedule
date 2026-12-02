@@ -36,3 +36,20 @@ con el adaptador y el contrato. Habría impedido regresar al selector de carrera
 Se corrigió para limpiar la selección y marcar onboarding incompleto sin borrar
 silenciosamente el progreso; la prueba HTTP de perfil y progreso verifica el
 caso. La prueba E2E de la interfaz contra la API real todavía está pendiente.
+
+### U4 — integración real y correcciones detectadas
+
+- Un CSRF con byte no ASCII producía `TypeError`; se reprodujo enviando bytes
+  HTTP reales, se restringió el formato antes de comparar y ahora responde 403.
+  El primer intento de prueba no llegó al servidor porque el cliente rechazó la
+  cabecera; se corrigió la prueba antes de confirmar el defecto.
+- La navegación de registro podía renderizar dos veces y perder texto. En el
+  navegador conectado a la API se detectó un rechazo intermitente; se corrigió
+  la llamada duplicada al enrutador y se repitieron los flujos.
+- La función de restricciones omitía avisos de campus y claves desconocidas.
+  La prueba de regresión falló antes del cambio y ahora las marca sin verificar.
+- El primer Compose falló al interpretar archivos AppleDouble como migraciones;
+  se excluyeron del contexto. Después el proxy sin red de borde no publicó su
+  puerto y luego el certificado carecía de SNI predeterminado. Se corrigió la
+  red de loopback y el SNI, y la prueba aislada de reinicio pasó. Estas pruebas
+  no alteraron la base PostgreSQL de los demás servicios.

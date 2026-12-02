@@ -53,4 +53,8 @@ def revisar(seccion: Seccion, carrera: str, nivel: str | None = None) -> Revisio
         elif (incluidas and nivel not in incluidas) or nivel in excluidas:
             r.permitida = False
             r.motivos.append(f"NRC {seccion.nrc} no admite el nivel «{nivel}»")
+    verificadas = {'carreras_incluidos', 'carreras_excluidos', 'clases_incluidos', 'clases_excluidos'}
+    for clave, valores in seccion.restricciones:
+        if clave not in verificadas and valores:
+            r.sin_verificar.append(f"NRC {seccion.nrc}: restricción {clave} sin verificar")
     return r

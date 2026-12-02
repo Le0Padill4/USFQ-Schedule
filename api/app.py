@@ -30,6 +30,11 @@ class Login(BaseModel):
     usuario: str = Field(min_length=3,max_length=40)
     password: str = Field(min_length=1,max_length=128)
 
+class PasswordChange(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    actual: str = Field(min_length=1,max_length=128)
+    nueva: str = Field(min_length=10,max_length=128)
+
 class ProfilePatch(BaseModel):
     model_config=ConfigDict(extra='forbid')
     nickname: str | None = Field(default=None,min_length=3,max_length=20)
@@ -77,7 +82,9 @@ def create_app(engine, allowed_origin, rate_secret):
     dummy=hasher.hash(secrets.token_urlsafe(32))
 
     @app.exception_handler(RequestValidationError)
-    async def invalid_input(request, exc): return error('INVALID_INPUT',422)
+    async def invalid_input(request, exc):
+        if request.url.path == '/api/v1/assistant/messages' and any(item.get('type')=='string_too_long' for item in exc.errors()): return error('MESSAGE_TOO_LONG',413)
+        return error('INVALID_INPUT',422)
 
     @app.middleware('http')
     async def origin_check(request, call_next):
@@ -96,7 +103,7 @@ def create_app(engine, allowed_origin, rate_secret):
 
     def check_csrf(request, data):
         supplied=request.headers.get('X-CSRF-Token','')
-        return bool(supplied) and hmac.compare_digest(supplied,data['csrf'])
+        return bool(re.fullmatch(r'[A-Za-z0-9_-]{40,64}',supplied)) and hmac.compare_digest(supplied,data['csrf'])
 
     def new_session(c,user_id):
         raw=secrets.token_urlsafe(32); csrf=secrets.token_urlsafe(32)
@@ -156,6 +163,25 @@ def create_app(engine, allowed_origin, rate_secret):
         with engine.begin() as c: c.execute(text('DELETE FROM user_session WHERE token_hash=:h'),{'h':token_hash(raw)})
         response=Response(status_code=204); response.delete_cookie(COOKIE,path='/',secure=True,httponly=True,samesite='lax'); return response
 
+    @app.post('/api/v1/auth/change-password')
+    def change_password(body:PasswordChange,request:Request):
+        found=session(request)
+        if not found: return error('NO_SESSION',401)
+        _,data=found
+        if not check_csrf(request,data): return error('CSRF',403)
+        ip=request.client.host if request.client else 'unknown'
+        with engine.begin() as c:
+            if limited(c,data['username'],ip): return error('TOO_MANY_ATTEMPTS',429)
+            old=c.execute(text('SELECT password_hash FROM app_user WHERE id=:uid FOR UPDATE'),{'uid':data['user_id']}).scalar_one()
+            try: valid=hasher.verify(old,body.actual)
+            except (VerifyMismatchError,InvalidHashError): valid=False
+            if not valid: return error('INVALID_CREDENTIALS',401)
+            c.execute(text('UPDATE app_user SET password_hash=:hash WHERE id=:uid'),{'hash':hasher.hash(body.nueva),'uid':data['user_id']})
+            c.execute(text('DELETE FROM user_session WHERE user_id=:uid'),{'uid':data['user_id']})
+        response=Response(status_code=204)
+        response.delete_cookie(COOKIE,path='/',secure=True,httponly=True,samesite='lax')
+        return response
+
     def profile_data(uid):
         with engine.connect() as c:
             row=c.execute(text('SELECT p.nickname,p.career_code AS carrera,p.english_exempt_level AS ingles_exonerado,p.postgrad_exemption AS exoneracion_posgrado,p.class_standing AS nivel,p.onboarding_completed AS onboarding_completo,c.raw AS curriculum FROM user_profile p LEFT JOIN curriculum_snapshot c ON c.id=p.curriculum_id WHERE p.user_id=:uid'),{'uid':uid}).mappings().one()
@@ -188,13 +214,17 @@ def create_app(engine, allowed_origin, rate_secret):
                     if values.get('version_malla') is not None: return error('UNKNOWN_CURRICULUM',422)
                     c.execute(text('UPDATE user_profile SET career_code=NULL,curriculum_id=NULL,onboarding_completed=false WHERE user_id=:uid'),{'uid':uid})
                 else:
-                    record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career}).mappings().first()
-                    if not record: return error('UNKNOWN_CAREER',422)
-                    actual='malla-publica@'+record['raw'].get('retrieved','sin-fecha')
-                    if values.get('version_malla',actual)!=actual: return error('UNKNOWN_CURRICULUM',422)
+                    requested=values.get('version_malla')
+                    if requested is None:
+                        record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career}).mappings().first()
+                    else:
+                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id,cv.raw FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested}).mappings().all()
+                        if len(versions)>1: return error('AMBIGUOUS_CURRICULUM',409)
+                        record=versions[0] if versions else None
+                    if not record: return error('UNKNOWN_CURRICULUM' if requested is not None else 'UNKNOWN_CAREER',422)
                     c.execute(text('UPDATE user_profile SET career_code=:career,curriculum_id=:curriculum WHERE user_id=:uid'),{'career':career,'curriculum':record['curriculum_id'],'uid':uid})
-                    ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
-                    removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                    ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                    removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
                     ignored=sorted(set(ignored).union(removed_equiv))
             elif 'version_malla' in values: return error('INVALID_INPUT',400)
             mapping={'nickname':'nickname','ingles_exonerado':'english_exempt_level','exoneracion_posgrado':'postgrad_exemption','nivel':'class_standing','onboarding_completo':'onboarding_completed'}
@@ -225,6 +255,7 @@ def create_app(engine, allowed_origin, rate_secret):
             profile=c.execute(text('SELECT curriculum_id,career_code FROM user_profile WHERE user_id=:uid FOR UPDATE'),{'uid':uid}).mappings().one()
             if not profile['career_code']: return error('NO_CAREER',409)
             allowed=set(c.execute(text('SELECT code FROM curriculum_course WHERE snapshot_id=:id AND career_code=:career'),{'id':profile['curriculum_id'],'career':profile['career_code']}).scalars())
+            allowed.update(c.execute(text("SELECT code FROM requirement_alternative WHERE snapshot_id=:id AND career_code=:career AND code !~ '^[A-Z]+>=[0-9]+$'"),{'id':profile['curriculum_id'],'career':profile['career_code']}).scalars())
             if not set(codes)<=allowed: return error('UNKNOWN_COURSE',400)
             c.execute(text('DELETE FROM user_passed_course WHERE user_id=:uid'),{'uid':uid})
             c.execute(text('DELETE FROM user_equivalence WHERE user_id=:uid'),{'uid':uid})
@@ -251,4 +282,18 @@ def create_app(engine, allowed_origin, rate_secret):
             c.execute(text('INSERT INTO user_preference(user_id,data) VALUES (:uid,CAST(:data AS jsonb)) ON CONFLICT (user_id) DO UPDATE SET data=EXCLUDED.data'),{'uid':found[1]['user_id'],'data':json.dumps(data)})
         return data
 
+    @app.get('/health')
+    def health(): return {'status':'ok'}
+
+    @app.get('/ready')
+    def ready():
+        try:
+            with engine.connect() as c:
+                active=c.execute(text("SELECT EXISTS(SELECT 1 FROM catalog_snapshot WHERE status='published')")).scalar_one()
+            return {'status':'ready'} if active else error('CATALOG_NOT_READY',503)
+        except Exception:
+            return error('DATABASE_NOT_READY',503)
+
+    from api.academic import install_academic
+    install_academic(app,engine,session,check_csrf,rate_secret)
     return app

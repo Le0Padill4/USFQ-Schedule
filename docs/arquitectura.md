@@ -19,3 +19,9 @@ FastAPI/Python comparte el lenguaje del motor; PostgreSQL almacena oferta y prog
 No usar calificaciones ni identidades reales. Datos sintéticos. Contraseñas con hash robusto, consultas parametrizadas, autorización por usuario, secretos fuera del repositorio y rol de solo lectura para MCP.
 
 > Se usa el nombre en minúsculas exigido por la guía oficial de Programación Asistida para evitar un conflicto de mayúsculas/minúsculas en Windows y macOS.
+
+## Integración U4 en revisión
+
+La topología, los límites de snapshot y la evidencia de PostgreSQL, API,
+frontend y proxy están descritos en `docs/u4_integracion_real.md`. La rama no
+constituye despliegue ni aceptación de producción.

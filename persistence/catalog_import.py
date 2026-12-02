@@ -28,7 +28,23 @@ def string(value):
 def json_text(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
 
+def reject_obvious_personal_data(value):
+    """Conservative checks for obvious identifiers; not a privacy certification."""
+    if isinstance(value,str):
+        check(not re.search(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b',value), 'DATO_PERSONAL')
+        check(not re.search(r'(?<!\d)\d{10}(?!\d)',value), 'DATO_PERSONAL')
+        check(not re.search(r'(?i)(?:password|passwd|token|api[_-]?key)\s*[=:]',value), 'DATO_PERSONAL')
+    elif isinstance(value,dict):
+        for key,item in value.items():
+            reject_obvious_personal_data(key)
+            reject_obvious_personal_data(item)
+    elif isinstance(value,list):
+        for item in value: reject_obvious_personal_data(item)
+
+
 def validate(mallas, oferta):
+    reject_obvious_personal_data(mallas)
+    reject_obvious_personal_data(oferta)
     mapping(mallas,MROOT,{'source','retrieved','careers','names'})
     check(isinstance(mallas['careers'],dict) and mallas['careers'] and isinstance(mallas['names'],dict), 'MALLAS')
     for car, v in mallas['careers'].items():

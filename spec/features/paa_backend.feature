@@ -78,3 +78,30 @@ Feature: Backend persistente de PAA
     Given una sesión autenticada
     When modifica su perfil sin el token CSRF de esa sesión
     Then recibe 403 y el perfil no cambia
+
+  Scenario: CSRF malformado no provoca error interno
+    Given una sesión válida
+    When se envía un token CSRF con caracteres no ASCII
+    Then la solicitud recibe 403 y los datos no cambian
+
+  Scenario: Cambiar contraseña revoca sesiones anteriores
+    Given un usuario con dos sesiones activas
+    When cambia su contraseña con la contraseña anterior y CSRF válidos
+    Then las sesiones anteriores dejan de ser válidas
+
+  Scenario: Guardar únicamente un horario validado para la sesión
+    Given dos usuarios autenticados y una oferta publicada
+    When uno intenta guardar un horario inválido
+    Then la API lo rechaza y no crea un horario
+    When consulta el horario del otro usuario
+    Then recibe 404
+
+  Scenario: Limitar generación intensiva por sesión
+    Given un usuario autenticado con catálogo publicado
+    When excede el límite de solicitudes de generación
+    Then la API responde 429 sin iniciar otra búsqueda
+
+  Scenario: Rechazar datos personales en campos libres
+    Given una importación declarada sintética con un correo o identificador sensible en metadatos
+    When se intenta publicar
+    Then se rechaza sin guardar el contenido ni alterar la versión publicada

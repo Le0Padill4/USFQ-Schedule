@@ -61,8 +61,10 @@ const PUBLICAS = new Set(["/entrar", "/registro"]);
 
 function ir(ruta) {
   if (location.hash !== "#" + ruta) location.hash = ruta;
-  else montarAsistente();
-enrutar();
+  else {
+    montarAsistente();
+    enrutar();
+  }
 }
 
 async function enrutar() {
@@ -656,8 +658,8 @@ function pintarResultados(res) {
     ${sinOpc.length ? `<div class="notice small"><strong>Materias sin opciones válidas:</strong><ul>${sinOpc.map(([c, m]) =>
       `<li>${esc(c)}: ${m.vinculacion === "desconocida" ? "vinculación de componentes no publicada" :
         `${m.llenas?.length || 0} NRC llenos, ${m.sin_horario?.length || 0} sin horario, ${m.restringidas?.length || 0} restringidos, ${m.profesor_evitado?.length || 0} con profesor evitado`}</li>`).join("")}</ul></div>` : ""}
-    ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones de nivel sin verificar (${g.restricciones_sin_verificar.length})</summary>
-      <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Declara tu nivel en «Perfil» para aplicarlas.</p></details>` : ""}
+    ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones sin verificar (${g.restricciones_sin_verificar.length})</summary>
+      <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Revisa estas restricciones en la fuente académica antes de inscribirte.</p></details>` : ""}
     ${g.horarios.length ? "" : `<p>No hay horarios que cumplan todas las condiciones. Prueba con menos materias obligatorias, más días o sin fijar NRC.</p>`}
   </div>
   ${g.horarios.map((h) => `<article class="card resultado">
@@ -704,8 +706,9 @@ async function vistaHorarios() {
     const d = h.detalle;
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
-      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? "sigue siendo válido" : "ya no es válido"}</p>
+      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sin conflictos detectados; restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
       ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul></div>`}
+      ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th></tr></thead><tbody>
       ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${esc(horarioTexto(s.reuniones))}</td><td>${esc(docentesTexto(s))}</td></tr>`).join("")}
       </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}</div>`;

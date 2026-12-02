@@ -14,3 +14,13 @@ Pendientes: horarios guardados y endpoints académicos y del asistente; carga de
 catálogo, despliegue HTTPS, cambio de contraseña, políticas de retención, y
 validación del flujo web real. `PATCH /profile` solo selecciona la versión de
 malla de un catálogo publicado; no permite seleccionar una versión histórica.
+
+## API académica U4 en revisión
+
+La rama conjunta implementa las rutas académicas y del asistente propuestas en
+`docs/contratos_paa.md` y `docs/contratos_asistente.md`. Las rutas personalizadas
+usan la sesión y el catálogo de PostgreSQL; un desajuste de malla responde 409.
+`POST /api/v1/auth/change-password` comprueba la contraseña anterior y CSRF y
+revoca las sesiones. Los horarios guardados usan su snapshot y no aceptan el
+puntaje del cliente como dato confiable. El límite y los controles pendientes
+constan en `docs/u4_integracion_real.md`.

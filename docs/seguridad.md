@@ -20,3 +20,12 @@ contra ataques distribuidos. No guardar el secreto HMAC ni contraseñas en Git.
 
 Las pruebas HTTP se realizaron con PostgreSQL temporal, no con navegador ni el
 frontend. No constituye aceptación de seguridad de producción.
+
+## U4 en revisión
+
+El CSRF no ASCII se rechaza de forma controlada. El servidor no confía en
+cabeceras de IP reenviadas; tras el proxy la cuota se comparte por IP del proxy.
+La purga de sesiones e intentos vencidos está disponible, pero no programada.
+La revisión de privacidad de fuentes nuevas sigue siendo necesaria: los filtros
+de correo, números y credenciales obvias no identifican todos los datos reales.
+Las pruebas y los riesgos restantes se documentan en `docs/u4_integracion_real.md`.
