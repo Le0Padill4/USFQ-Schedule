@@ -97,10 +97,10 @@ El asistente de #44 propone `GET /api/v1/assistant/faq` y
 su contexto de la sesión y requieren CSRF. El MCP futuro debe aplicar autorización
 específica al progreso; no se ha implementado ninguno de esos endpoints aquí.
 
-`services/requisitos.py` se tomó sin modificaciones del árbol sintético de
-Soaks en #43 (blob `90aebfc4fa1467513168219b522db646cb186717`); no se
-incorporaron los commits de esa pila. La autoría y la integración definitiva
-deben revisarse con su autor.
+`services/requisitos.py` procede del árbol sintético de Soaks. En esta rama
+se conserva la versión posterior de #45: difiere del blob de #43 únicamente
+en una anotación de tipo. No se incorporaron los commits de esa pila. La
+autoría y la integración definitiva deben revisarse con su autor.
 
 La primera prueba Compose no verificó reinicio: `docker compose exec` consumió
 la entrada estándar del script SSH. Se corrigió cerrando stdin con `/dev/null`;
