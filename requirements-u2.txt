@@ -1,0 +1,4 @@
+# PostgreSQL persistence and versioned migrations (MIT licenses; psycopg LGPL)
+SQLAlchemy==2.0.44
+alembic==1.17.2
+psycopg[binary]==3.2.12
