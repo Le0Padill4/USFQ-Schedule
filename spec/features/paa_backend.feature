@@ -53,3 +53,9 @@ Feature: Backend persistente de PAA
     Given cantidades esperadas definidas antes de la importación
     When las materias o las ofertas no coinciden con esos conteos
     Then no se publica la versión recibida
+
+  Scenario: Registrar una importación rechazada sin datos sensibles
+    Given un catálogo publicado y una importación inválida
+    When la importación se rechaza
+    Then se registra únicamente una categoría segura de fallo
+    And el catálogo publicado permanece sin cambios

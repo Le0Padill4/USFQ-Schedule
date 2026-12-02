@@ -53,6 +53,8 @@ class ImportTest(unittest.TestCase):
         unsafe = copy.deepcopy(self.oferta)
         unsafe['ofertas'][0]['docentes'] = ['unsafe']
         with self.assertRaises(InvalidCatalog): import_catalog(self.engine,self.mallas,unsafe,expected_offerings=2,expected_courses={'1CMP':2})
+        with self.engine.connect() as c:
+            self.assertGreaterEqual(c.execute(text("SELECT count(*) FROM import_failure WHERE category='validation'")).scalar_one(), 2)
         self.assertEqual(repository.documents(self.term), (self.mallas, self.oferta))
         changed = copy.deepcopy(self.oferta)
         changed['ofertas'][0]['cupos'] = 21
@@ -67,6 +69,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(repository.documents(self.term), (self.mallas, self.oferta))
         with self.engine.connect() as c:
             self.assertEqual(c.execute(text('SELECT count(*) FROM catalog_snapshot WHERE term_id=:term'), {'term':self.term}).scalar_one(), 1)
+            self.assertGreaterEqual(c.execute(text("SELECT count(*) FROM import_failure WHERE category='storage'")).scalar_one(), 1)
 
     def test_concurrent_imports(self):
         barrier = threading.Barrier(2)

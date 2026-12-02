@@ -77,7 +77,7 @@ def minute(value):
     check(minute_part < 60 and hour <= 24, 'HORARIO')
     return hour*60+minute_part
 
-def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
+def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
     validate(mallas,oferta)
     check(type(expected_offerings) is int and expected_offerings > 0 and len(oferta['ofertas']) == expected_offerings, 'CONTEO_OFERTAS')
     check(isinstance(expected_courses,dict) and set(expected_courses) == set(mallas['careers']) and all(type(n) is int and n > 0 and len(mallas['careers'][career]['courses']) == n for career,n in expected_courses.items()), 'CONTEO_MALLAS')
@@ -115,3 +115,18 @@ def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
         c.execute(text("UPDATE catalog_snapshot SET status='retired' WHERE term_id=:term AND status='published' AND id<>:id"),{'term':term,'id':sid})
         c.execute(text("UPDATE catalog_snapshot SET status='published' WHERE id=:id"),{'id':sid})
         return sid
+
+
+def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
+    """Record only an allowlisted failure category, separately from the import."""
+    try:
+        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses)
+    except Exception as exc:
+        category = 'validation' if isinstance(exc, InvalidCatalog) else 'storage'
+        try:
+            with engine.begin() as connection:
+                connection.execute(text('INSERT INTO import_failure(category) VALUES (:category)'), {'category': category})
+        except Exception:
+            # A database outage cannot be recorded in the unavailable database.
+            pass
+        raise
