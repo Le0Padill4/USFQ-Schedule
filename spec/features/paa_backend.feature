@@ -1,4 +1,9 @@
 Feature: Backend persistente de PAA
+  Scenario: Registrar otra cuenta después de cerrar sesión
+    Given un usuario cierra sesión y aparece el formulario de inicio de sesión
+    When abre el registro y completa el formulario de la nueva cuenta
+    Then la nueva cuenta llega al onboarding con su usuario completo
+
   Scenario: Recuperar los datos después de reiniciar PostgreSQL
     Given un usuario registrado con carrera, aprobadas y un horario válido guardados
     When se reinician la API y PostgreSQL conservando su volumen
