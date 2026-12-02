@@ -59,3 +59,8 @@ Feature: Backend persistente de PAA
     When la importación se rechaza
     Then se registra únicamente una categoría segura de fallo
     And el catálogo publicado permanece sin cambios
+
+  Scenario: Servicios académicos equivalentes sobre JSON y PostgreSQL
+    Given una malla y una oferta completamente sintéticas con componentes y cero créditos
+    When las consultas y la generación usan la misma versión desde JSON y PostgreSQL
+    Then los resultados académicos, validación y Top-K coinciden

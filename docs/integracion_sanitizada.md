@@ -15,3 +15,22 @@ metadatos binarios, artefactos de CI o copias externas. Se comprobó que las
 etiquetas del catálogo coinciden con el patrón de docentes sintéticos. Esto no
 constituye aprobación de privacidad ni sanea ramas, referencias ni despliegues
 existentes. No se borraron ni reescribieron referencias remotas.
+
+## Comprobación de la integración
+
+Se incorporaron los cambios de #46 y #47 mediante commits nuevos sobre el árbol
+sanitizado, sin añadir como ancestros los commits de Soaks con datos reales.
+La copia de `services/requisitos.py` de #45 difiere del archivo previo de #47
+solo en la anotación de tipo `Nodo`; se conserva la versión más reciente de #45.
+El ejecutor estricto del árbol de Soaks pasó 229 pruebas antes de la integración.
+La prueba `integration_tests/test_u2_service_equivalence.py` usa un catálogo
+inventado y compara carreras, mallas, prerrequisitos, oferta, docentes,
+elegibilidad, componentes, restricciones, validación y generación con B&B y
+backtracking, incluido un curso de cero créditos y Top-K. Forma parte del job
+PostgreSQL en esta rama. No sustituye pruebas de navegador ni la API real.
+
+Se inspeccionaron con OCR 13 capturas del árbol y las 13 del artefacto `capturas-web`
+del workflow de #45. No se encontró ninguna coincidencia literal con las 223
+etiquetas históricas; las imágenes PNG examinadas no reportaron metadatos de
+texto. OCR puede omitir o confundir texto y no identifica otros datos personales.
+No se incorporaron esas capturas. El artefacto remoto permanece sin cambios.
