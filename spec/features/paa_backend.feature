@@ -59,3 +59,13 @@ Feature: Backend persistente de PAA
     When la importación se rechaza
     Then se registra únicamente una categoría segura de fallo
     And el catálogo publicado permanece sin cambios
+
+  Scenario: Revocar una sesión persistente
+    Given un usuario sintético registrado con contraseña segura
+    When inicia sesión y después cierra sesión con el token CSRF
+    Then la sesión deja de permitir el acceso al perfil
+
+  Scenario: Impedir escritura sin token CSRF
+    Given una sesión autenticada
+    When modifica su perfil sin el token CSRF de esa sesión
+    Then recibe 403 y el perfil no cambia
