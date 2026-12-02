@@ -145,7 +145,7 @@ function vistaEntrar() {
     err.textContent = "";
     f.querySelector("button").disabled = true;
     try {
-      E.sesion = await api.entrar(String(d.get("usuario")).trim(), String(d.get("password")));
+      E.sesion = await api.entrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")));
       E.perfil = null;
       toast(`Hola, ${E.sesion.nickname}`);
       ir("/panel");

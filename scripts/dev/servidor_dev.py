@@ -41,6 +41,35 @@ PREFERENCIAS_BASE = {"free_day": None, "minimize_days": False, "minimize_gaps": 
                      "profesores_evitar": [], "creditos_min": 12, "creditos_max": 16, "k": 5}
 
 
+def _hora_valida(x) -> bool:
+    return isinstance(x, str) and len(x) == 5 and x[2] == ":" and x[:2].isdigit() and x[3:].isdigit() \
+        and int(x[:2]) < 24 and int(x[3:]) < 60
+
+
+def validar_preferencias(p: dict) -> None:
+    """Tipos y rangos de `Preferencias` (docs/contratos_paa.md); 422 INVALID_PREFERENCES si no cumplen."""
+    def entero(v, a, b):
+        return isinstance(v, int) and not isinstance(v, bool) and a <= v <= b
+
+    def rangos(v):
+        return isinstance(v, list) and len(v) <= 50 and all(
+            isinstance(r, dict) and set(r) == {"dia", "inicio", "fin"} and entero(r["dia"], 0, 6)
+            and _hora_valida(r["inicio"]) and _hora_valida(r["fin"]) and r["inicio"] < r["fin"] for r in v)
+
+    def nombres(v):
+        return isinstance(v, list) and len(v) <= 50 and all(isinstance(x, str) and 0 < len(x) <= 120 for x in v)
+
+    ok = ((p["free_day"] is None or entero(p["free_day"], 0, 6))
+          and all(isinstance(p[k], bool) for k in ("minimize_days", "minimize_gaps"))
+          and rangos(p["preferred_ranges"]) and rangos(p["avoided_ranges"])
+          and isinstance(p["dias_bloqueados"], list) and all(entero(d, 0, 6) for d in p["dias_bloqueados"])
+          and nombres(p["profesores_preferidos"]) and nombres(p["profesores_evitar"])
+          and entero(p["creditos_min"], 12, 16) and entero(p["creditos_max"], 12, 16)
+          and p["creditos_min"] <= p["creditos_max"] and entero(p["k"], 1, 50))
+    if not ok:
+        raise ErrorApi(422, "INVALID_PREFERENCES", "preferencias fuera de los rangos del contrato")
+
+
 class ErrorApi(Exception):
     def __init__(self, estado: int, codigo: str, mensaje: str, extra: dict | None = None):
         super().__init__(mensaje)
@@ -234,6 +263,7 @@ class Api:
             if metodo == "PUT":
                 nuevas = dict(PREFERENCIAS_BASE)
                 nuevas.update({k: v for k, v in (cuerpo or {}).items() if k in PREFERENCIAS_BASE})
+                validar_preferencias(nuevas)
                 u["preferencias"] = nuevas
                 return 200, nuevas, None
         if ruta == "/api/v1/me/schedules":
