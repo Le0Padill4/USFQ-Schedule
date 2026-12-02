@@ -5,3 +5,18 @@ Acceso a datos de otro usuario, inyección SQL, secretos en Git, oferta alterada
 
 ## Controles
 Datos sintéticos; hash seguro de contraseñas; autorización por recurso; queries parametrizadas; rol MCP read-only; validación y límites; allowlist de herramientas; `.env` ignorado; revisión de dependencias y permisos mínimos. No se afirman controles hasta implementarlos y verificarlos.
+
+## Sesiones de U3 (propuesta, pendiente de revisión)
+
+La contraseña se almacena como Argon2id. La cookie contiene un token aleatorio;
+PostgreSQL guarda solo su SHA-256, un CSRF por sesión, expiración y propiedad.
+El límite de 10 intentos por minuto registra huellas HMAC de IP y usuario, con
+bloqueo transaccional; también limita registros. No se confía en cabeceras de IP
+reenviada. Detrás de un proxy debe definirse una configuración de cliente fiable;
+de lo contrario se limitarán conjuntamente las solicitudes de ese proxy. Falta
+política de limpieza para intentos antiguos y sesiones expiradas, auditoría de
+seguridad independiente y pruebas de carga. El límite no acredita protección
+contra ataques distribuidos. No guardar el secreto HMAC ni contraseñas en Git.
+
+Las pruebas HTTP se realizaron con PostgreSQL temporal, no con navegador ni el
+frontend. No constituye aceptación de seguridad de producción.
