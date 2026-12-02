@@ -52,7 +52,7 @@ python -m coverage run --branch \
 python -m coverage report --omit='*/__init__.py'
 ```
 
-Resultado real: 229 pruebas OK.
+Resultado real: 229 pruebas OK en la primera medición. Actualización del 2026-12-01 en `feat/i1-cierre-paa`: 234 pruebas OK y **82 %** en total (ver la nota al final de la tabla).
 
 | Módulo | Sentencias | Sin cubrir | Ramas | Ramas parciales | Cobertura |
 |---|---:|---:|---:|---:|---:|
@@ -64,16 +64,17 @@ Resultado real: 229 pruebas OK.
 | `.claude/skills/.../validar_catalogo.py` | 269 | 29 | 160 | 21 | 88 % |
 | `services/asistente/asistente.py` | 302 | 46 | 122 | 20 | 80 % |
 | `scripts/oferta/normalizar_oferta.py` | 111 | 26 | 32 | 4 | 76 % |
-| `services/asistente/herramientas.py` | 62 | 15 | 42 | 6 | 70 % |
-| `scripts/dev/servidor_dev.py` | 312 | 106 | 130 | 23 | 65 % |
+| `services/asistente/herramientas.py` | 62 | 15 → 2 | 42 | 6 → 2 | 70 % → **96 %** |
+| `scripts/dev/servidor_dev.py` | 312 → 325 | 106 → 108 | 130 → 132 | 23 → 24 | 65 % |
 | `.claude/skills/.../evaluar.py` | 31 | 11 | 12 | 3 | 58 % |
 | `scripts/auditoria/auditar_restricciones.py` | 124 | 57 | 40 | 5 | 52 % |
-| **Total** | **2045** | **343** | **870** | **115** | **81 %** |
+| **Total** | **2045 → 2058** | **343 → 332** | **870 → 872** | **115 → 112** | **81 % → 82 %** |
 
 El umbral de CI es 80 %: `--fail-under=80`.
 
 **Cómo leer las cifras bajas:**
 - **`servidor_dev.py`:** el 65 % solo cuenta la API en proceso de `test_i1_api_contrato.py`. Las rutas HTTP reales, cookies y archivos estáticos se ejercitan en las pruebas e2e, que lanzan el servidor como subproceso y no se miden. Además, este archivo es un adaptador temporal y no código de producción.
 - **`auditar_restricciones.py` y `evaluar.py`:** son scripts de informe. Las pruebas cubren su lógica, pero no la escritura del Markdown ni la línea de comandos.
-- **`herramientas.py`:** no se prueban todos los caminos de error de validación de argumentos de las 8 herramientas. Es la primera mejora pendiente.
+- **`herramientas.py`:** subió de 70 % a 96 % con `tests/test_i1_mcp_herramientas.py`, los 17 casos de conformidad documentados para el MCP de I2.
+- **`servidor_dev.py`:** la suite HTTP `tests/aceptacion/test_api_http.py` lo ejercita como subproceso, igual que los e2e, así que tampoco se mide. Corre en el job `paa-calidad`.
 - **JavaScript (`public/js`):** no se mide. Está cubierto funcionalmente por las pruebas e2e.

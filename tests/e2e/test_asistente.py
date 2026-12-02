@@ -1,4 +1,8 @@
-"""E2E del asistente académico (Playwright + Chromium) contra el adaptador de prueba.
+"""E2E del asistente académico (Playwright + Chromium).
+
+Por defecto usa el adaptador en memoria. Con ``USFQ_WEB_URL`` (y ``USFQ_WEB_INSECURE=1`` si el
+certificado es de prueba) se ejecuta contra la web servida con el backend real de I2; ver
+docs/aceptacion_backend_real.md.
 
     python tests/e2e/test_asistente.py [carpeta_capturas]
 """
@@ -12,7 +16,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_web_cuentas import RAIZ, arrancar, registrar  # noqa: E402
+from test_web_cuentas import RAIZ, arrancar, opciones_contexto, registrar, vigilar_api  # noqa: E402
 
 CAPTURAS = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "docs" / "capturas"
 
@@ -30,12 +34,14 @@ def main() -> int:
     CAPTURAS.mkdir(parents=True, exist_ok=True)
     base, proc = arrancar()
     errores: list[str] = []
+    fallos_api: list[str] = []
     sufijo = secrets.token_hex(3)
     try:
         with sync_playwright() as pw:
             nav = pw.chromium.launch()
-            ctx = nav.new_context(viewport={"width": 1366, "height": 900}, locale="es-EC")
+            ctx = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, locale="es-EC"))
             page = ctx.new_page()
+            vigilar_api(page, fallos_api)
             page.on("pageerror", lambda e: errores.append(str(e)))
             page.on("dialog", lambda d: (errores.append("diálogo nativo: " + d.message), d.dismiss()))
 
@@ -128,7 +134,7 @@ def main() -> int:
             expect(page.locator(".asis-asistente")).to_have_count(1, timeout=10000)
 
             # Movimiento reducido: nunca se usa el GIF.
-            red = nav.new_context(viewport={"width": 1366, "height": 900}, reduced_motion="reduce")
+            red = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, reduced_motion="reduce"))
             pr = red.new_page()
             pr.goto(base + "/")
             pr.click("#asis-boton")
@@ -139,7 +145,8 @@ def main() -> int:
             assert gifs == 0, gifs
 
             # Vista móvil: panel a pantalla completa, botón oculto mientras está abierto.
-            mov = nav.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+            mov = nav.new_context(**opciones_contexto(viewport={"width": 390, "height": 844}, is_mobile=True,
+                                                      has_touch=True))
             pm = mov.new_page()
             pm.goto(base + "/")
             pm.click("#asis-boton")
@@ -154,6 +161,8 @@ def main() -> int:
     finally:
         if proc:
             proc.terminate()
+        if fallos_api:
+            print("respuestas 404/5xx de la API:", sorted(set(fallos_api)))
     reales = [e for e in errores if "Failed to load resource" not in e]
     print("errores:", reales)
     assert not reales, reales

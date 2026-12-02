@@ -36,6 +36,8 @@ jobs:
           python -m coverage run --branch
           --source=services,scripts/dev,scripts/oferta,scripts/auditoria,.claude/skills/usfq-catalog-validator/scripts
           scripts/run_unittest_ci.py
+      - name: Aceptación HTTP del contrato contra el adaptador en memoria (regresión; no es el backend real)
+        run: python -m unittest -v tests/aceptacion/test_api_http.py
       - name: Informe de cobertura (umbral 80 %)
         run: |
           python -m coverage report --omit='*/__init__.py' --fail-under=80 | tee cobertura.txt
