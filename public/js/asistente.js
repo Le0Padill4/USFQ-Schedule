@@ -1,26 +1,54 @@
-// Asistente académico con la mascota (cerdito). Las respuestas las calcula la API
-// (base de conocimiento verificada + motor Python); aquí solo se muestran como TEXTO
-// (nunca HTML) y las acciones requieren un clic del usuario.
+// Gastón, tu compañero académico: mascota flotante + ventana de conversación.
+// Las respuestas las calcula la API (base de conocimiento verificada + motor Python); aquí solo se
+// muestran como TEXTO (nunca HTML) y toda acción requiere un clic del usuario (guardar, además, confirmación).
+//
+// Máquina de estados de la mascota (atributo data-estado de #asis):
+//   reposo (IDLE) · hover (HOVER) · saludo (GREETING) · pensando (THINKING) · hablando (TALKING)
+//   · exito (SUCCESS) · error (ERROR)
+// Solo «hablando» y «saludo» reproducen la animación original (los 3 fotogramas del GIF, ahora con fondo
+// transparente); el resto son el fotograma de reposo con transformaciones CSS discretas. Con
+// prefers-reduced-motion nunca se carga la animación ni se mueve la mascota.
 import { api, configurada } from "./api.js";
 import { confirmar, toast } from "./ui.js";
 
 const MAX = 500;
 const IMG = {
-  reposo: "assets/asistente/cerdito-reposo.webp",
-  reposoPng: "assets/asistente/cerdito-reposo.png",
-  habla: "assets/asistente/cerdito-habla.gif",
+  reposo: "assets/asistente/gaston-reposo.webp",
+  reposoPng: "assets/asistente/gaston-reposo.png",
+  habla: "assets/asistente/gaston-habla.webp",
 };
 const DOMINIOS = ["https://www.usfq.edu.ec/", "https://catalogodecursos.usfq.edu.ec/"];
-const BIENVENIDA = "¡Hola! Soy tu asistente académico de USFQ Schedule. Puedo ayudarte a elegir materias, entender tus prerrequisitos y organizar tu próximo semestre.";
+const BIENVENIDA = {
+  anonimo: "¡Hola! Soy Gastón, tu compañero académico. Puedo explicarte NRC, requisitos y profesores; si inicias sesión, también reviso tus materias y armo tu horario contigo.",
+  sesion: "¡Hola! Soy Gastón, tu compañero académico. ¿En qué te ayudo hoy?",
+};
+const SUGERENCIAS = {
+  anonimo: ["¿Qué es un NRC?", "¿Qué significa «Agrupado con»?", "¿Cuáles son los prerrequisitos de MAT 1202?", "¿Quién eres?"],
+  sesion: ["¿Qué materias puedo tomar?", "¿Qué inglés me toca?", "Hazme un horario sin viernes", "¿Qué materias tengo bloqueadas?"],
+};
 const FAQ_RESPALDO = ["¿Qué materias puedo tomar?", "¿Por qué está bloqueada esta materia?", "¿Qué prerrequisitos me faltan?",
   "¿Qué nivel de inglés me corresponde?", "¿Cuántos créditos puedo tomar?", "¿Cómo funciona un NRC?",
   "¿Qué significa «Agrupado con»?", "¿Cómo funcionan los ejercicios y laboratorios?", "¿Cómo genero mi horario?",
   "¿Cómo evito cruces entre materias?", "¿Cómo guardo mi horario?", "¿Cómo actualizo mis materias aprobadas?",
   "¿Cómo funcionan las exoneraciones?", "¿Cómo puedo seleccionar profesores?", "¿Por qué no encuentro una materia?",
   "¿Qué significa que un horario sea óptimo o parcial?"];
+const GLOBOS = {
+  hola: "¡Hola!",
+  invitar: "¿Armamos tu horario?",
+  aqui: "Estoy por aquí si necesitas ayuda",
+  listo: "¡Listo!",
+  opciones: "Encontré algunas opciones",
+  revisando: "Un momento, estoy revisando",
+};
+const ESPONTANEO_MS = 25000;    // un único globo espontáneo por sesión del navegador, si nadie abrió a Gastón
+const GLOBO_MS = 4500;
 
 const movimientoReducido = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-let habla = null; // el GIF se descarga solo cuando hace falta
+const guardado = {          // preferencias ligeras por navegador; el almacenamiento puede fallar (modo privado)
+  leer(k) { try { return window.localStorage.getItem("gaston:" + k); } catch { return null; } },
+  escribir(k, v) { try { if (v === null) window.localStorage.removeItem("gaston:" + k); else window.localStorage.setItem("gaston:" + k, v); } catch { /* sin almacenamiento */ } },
+  sesion(k, v) { try { if (v === undefined) return window.sessionStorage.getItem("gaston:" + k); window.sessionStorage.setItem("gaston:" + k, v); } catch { return null; } return null; },
+};
 
 function crear(tag, attrs = {}, texto) {
   const el = document.createElement(tag);
@@ -32,153 +60,278 @@ function crear(tag, attrs = {}, texto) {
   return el;
 }
 
+function imagenGaston(clase, tam, alt = "") {
+  const pic = crear("picture", { class: clase });
+  pic.appendChild(crear("source", { srcset: IMG.reposo, type: "image/webp" }));
+  pic.appendChild(crear("img", { src: IMG.reposoPng, alt, width: tam, height: tam, decoding: "async", draggable: "false" }));
+  return pic;
+}
+
 export function montarAsistente() {
   if (document.getElementById("asis")) return;
-  const raiz = crear("div", { id: "asis", class: "asis", "data-estado": "cerrado" });
-  const boton = crear("button", { class: "asis-boton", id: "asis-boton", "aria-label": "Abrir el asistente académico",
-    "aria-expanded": "false", "aria-controls": "asis-panel", type: "button" });
-  boton.innerHTML = `<picture><source srcset="${IMG.reposo}" type="image/webp"><img src="${IMG.reposoPng}" alt="" width="64" height="64" decoding="async"></picture>`;
+  const raiz = crear("div", { id: "asis", class: "asis", "data-estado": "reposo", "data-panel": "cerrado" });
+  if (guardado.leer("oculto") === "1") raiz.classList.add("oculto");
+
+  // ---- mascota flotante (estado cerrado): sin círculo ni recuadro, solo el personaje con sombra suave
+  const mascota = crear("div", { class: "gaston" });
+  const boton = crear("button", { class: "gaston-boton", id: "asis-boton", type: "button", "aria-expanded": "false",
+    "aria-controls": "asis-panel", "aria-label": "Abrir a Gastón, tu compañero académico" });
+  const figura = imagenGaston("gaston-figura", 112);
+  boton.appendChild(figura);
+  boton.appendChild(crear("span", { class: "gaston-aviso", "aria-hidden": "true" }));
+  const globo = crear("div", { class: "gaston-globo", id: "gaston-globo", "aria-hidden": "true", hidden: true });
+  const ocultar = crear("button", { class: "gaston-ocultar", id: "gaston-ocultar", type: "button",
+    "aria-label": "Ocultar a Gastón", title: "Ocultar a Gastón" }, "×");
+  mascota.append(globo, boton, ocultar);
+  const mostrar = crear("button", { class: "gaston-mostrar", id: "gaston-mostrar", type: "button",
+    "aria-label": "Mostrar a Gastón, tu compañero académico" }, "Gastón");
+
+  // ---- ventana de conversación
   const panel = crear("section", { class: "asis-panel", id: "asis-panel", role: "dialog", "aria-modal": "false",
-    "aria-labelledby": "asis-titulo", hidden: true });
+    "aria-labelledby": "asis-titulo", "aria-describedby": "asis-estado", hidden: true });
   panel.innerHTML = `
     <header class="asis-cab">
-      <img class="asis-avatar" id="asis-avatar" src="${IMG.reposoPng}" alt="Cerdito, mascota del asistente" width="48" height="48">
-      <div class="asis-tit"><strong id="asis-titulo">Asistente académico</strong><span id="asis-estado" class="small">Listo para ayudarte</span></div>
-      <button class="asis-icono" id="asis-min" type="button" aria-label="Minimizar el asistente" title="Minimizar">–</button>
-      <button class="asis-icono" id="asis-cerrar" type="button" aria-label="Cerrar el asistente" title="Cerrar">✕</button>
+      <span class="asis-avatar-caja"></span>
+      <div class="asis-tit"><strong id="asis-titulo">Gastón</strong><span class="asis-sub">Tu compañero académico</span>
+        <span id="asis-estado" class="asis-conexion" data-conexion="ok">Listo para ayudarte</span></div>
+      <button class="asis-icono" id="asis-limpiar" type="button" aria-label="Empezar una conversación nueva" title="Conversación nueva">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="asis-icono" id="asis-min" type="button" aria-label="Minimizar la conversación" title="Minimizar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      <button class="asis-icono" id="asis-cerrar" type="button" aria-label="Cerrar a Gastón" title="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </header>
-    <div class="asis-msgs" id="asis-msgs" role="log" aria-live="polite" aria-relevant="additions"></div>
-    <details class="asis-faq" open><summary>Preguntas frecuentes</summary><div class="asis-chips" id="asis-chips"></div></details>
+    <div class="asis-msgs" id="asis-msgs" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación con Gastón"></div>
+    <div class="asis-sugerencias" id="asis-sugerencias" aria-label="Preguntas sugeridas"></div>
+    <details class="asis-faq" id="asis-faq"><summary>Preguntas frecuentes</summary><div class="asis-chips" id="asis-chips"></div></details>
     <form class="asis-form" id="asis-form" autocomplete="off">
-      <label class="sr-only" for="asis-input">Escribe tu pregunta</label>
-      <textarea id="asis-input" rows="1" maxlength="${MAX}" placeholder="Escribe tu pregunta…" required></textarea>
-      <button class="btn btn-red btn-sm" type="submit" id="asis-enviar">Enviar</button>
-      <span class="asis-cont small muted" id="asis-cont">0/${MAX}</span>
+      <label class="sr-only" for="asis-input">Escribe tu pregunta para Gastón</label>
+      <textarea id="asis-input" rows="1" maxlength="${MAX}" placeholder="Pregúntale a Gastón…" required aria-describedby="asis-cont"></textarea>
+      <button class="asis-enviar" type="submit" id="asis-enviar" aria-label="Enviar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg></button>
+      <span class="asis-cont" id="asis-cont">0/${MAX} · Enter envía, Mayús+Enter salta de línea</span>
     </form>`;
-  raiz.append(panel, boton);
+  panel.querySelector(".asis-avatar-caja").appendChild(imagenGaston("asis-avatar", 44));
+  raiz.append(panel, mascota, mostrar);
   document.body.appendChild(raiz);
 
-  const msgs = panel.querySelector("#asis-msgs");
-  const input = panel.querySelector("#asis-input");
-  const avatar = panel.querySelector("#asis-avatar");
-  const estadoTxt = panel.querySelector("#asis-estado");
-  let abierto = false, ocupado = false, saludado = false;
+  const $ = (sel) => panel.querySelector(sel);
+  const msgs = $("#asis-msgs");
+  const input = $("#asis-input");
+  const estadoTxt = $("#asis-estado");
+  const imgs = () => raiz.querySelectorAll(".gaston-figura img, .asis-avatar img");
+  let abierto = false, ocupado = false, saludado = false, conSesion = false;
+  let conversacion = null, sinContexto = false;   // sinContexto: el backend aún no acepta «conversacion»
+  let temporizadorEstado = null, temporizadorGlobo = null, temporizadorEspontaneo = null;
 
-  const fijarEstado = (estado, texto) => {
-    raiz.dataset.estado = estado;
-    estadoTxt.textContent = texto;
-    const animar = (estado === "respuesta" || estado === "apertura") && !movimientoReducido();
-    if (animar) {
-      habla ??= Object.assign(new Image(), { src: IMG.habla });
-      avatar.src = IMG.habla;
-    } else {
-      avatar.src = IMG.reposoPng;
+  // ---------------------------------------------------------------- máquina de estados
+  const ANIMADOS = new Set(["hablando", "saludo"]);
+  function estado(nuevo, { duracion = 0, luego = "reposo" } = {}) {
+    clearTimeout(temporizadorEstado);
+    raiz.dataset.estado = nuevo;
+    const animar = ANIMADOS.has(nuevo) && !movimientoReducido();
+    for (const img of imgs()) {
+      const fuente = img.parentElement.querySelector("source");
+      if (animar) { fuente.srcset = IMG.habla; img.src = IMG.habla; }
+      else if (img.src.indexOf(IMG.reposoPng) === -1) { fuente.srcset = IMG.reposo; img.src = IMG.reposoPng; }
     }
-  };
+    if (duracion) temporizadorEstado = setTimeout(() => estado(luego), duracion);
+  }
+  const conexion = (tipo, texto) => { estadoTxt.dataset.conexion = tipo; estadoTxt.textContent = texto; };
 
-  const abrir = () => {
+  // ---------------------------------------------------------------- globos de texto
+  function decir(texto, ms = GLOBO_MS) {
+    if (raiz.classList.contains("oculto") || abierto) return;
+    clearTimeout(temporizadorGlobo);
+    globo.textContent = texto;
+    globo.hidden = false;
+    temporizadorGlobo = setTimeout(() => { globo.hidden = true; }, ms);
+  }
+  globo.addEventListener("click", () => { globo.hidden = true; abrir(); });
+  function programarEspontaneo() {
+    clearTimeout(temporizadorEspontaneo);
+    if (guardado.sesion("espontaneo") === "1") return;
+    temporizadorEspontaneo = setTimeout(() => {
+      if (abierto || saludado || document.hidden) return;
+      guardado.sesion("espontaneo", "1");
+      decir(conSesion ? GLOBOS.invitar : GLOBOS.aqui);
+    }, ESPONTANEO_MS);
+  }
+
+  // ---------------------------------------------------------------- interacción con la mascota
+  boton.addEventListener("pointerenter", () => { if (raiz.dataset.estado === "reposo") estado("hover"); });
+  boton.addEventListener("pointerleave", () => { if (raiz.dataset.estado === "hover") estado("reposo"); });
+  boton.addEventListener("focus", () => { if (!abierto && raiz.dataset.estado === "reposo") estado("hover"); });
+  boton.addEventListener("blur", () => { if (raiz.dataset.estado === "hover") estado("reposo"); });
+  boton.addEventListener("click", () => (abierto ? cerrar() : abrir()));
+  ocultar.addEventListener("click", () => {
+    raiz.classList.add("oculto"); globo.hidden = true; guardado.escribir("oculto", "1"); mostrar.focus();
+  });
+  mostrar.addEventListener("click", () => {
+    raiz.classList.remove("oculto"); guardado.escribir("oculto", null); boton.focus();
+  });
+
+  function abrir() {
     abierto = true;
+    clearTimeout(temporizadorEspontaneo);
+    globo.hidden = true;
     panel.hidden = false;
-    raiz.classList.remove("minimizado");
+    raiz.classList.remove("minimizado", "oculto");
+    raiz.dataset.panel = "abierto";
     boton.setAttribute("aria-expanded", "true");
-    boton.setAttribute("aria-label", "Asistente académico abierto");
+    boton.setAttribute("aria-label", "Gastón está abierto");
     if (!saludado) {
       saludado = true;
-      fijarEstado("apertura", "¡Hola!");
-      agregar("asistente", { texto: BIENVENIDA, fuentes: [], acciones: [] }, () => fijarEstado("reposo", "Listo para ayudarte"));
+      estado("saludo");
+      agregar("asistente", { texto: conSesion ? BIENVENIDA.sesion : BIENVENIDA.anonimo, fuentes: [], acciones: [] },
+        () => estado("reposo"));
+      sugerir(conSesion ? SUGERENCIAS.sesion : SUGERENCIAS.anonimo);
       cargarFaq();
     }
     setTimeout(() => input.focus(), 0);
-  };
-  const cerrar = (minimizar = false) => {
+  }
+  function cerrar(minimizar = false) {
     abierto = false;
     panel.hidden = true;
     raiz.classList.toggle("minimizado", minimizar);
+    raiz.dataset.panel = minimizar ? "minimizado" : "cerrado";
     boton.setAttribute("aria-expanded", "false");
-    boton.setAttribute("aria-label", minimizar ? "Restaurar el asistente académico (minimizado)" : "Abrir el asistente académico");
-    fijarEstado("reposo", "Listo para ayudarte");
+    boton.setAttribute("aria-label", minimizar ? "Volver a la conversación con Gastón (minimizada)"
+      : "Abrir a Gastón, tu compañero académico");
+    if (!ocupado) estado("reposo");
     boton.focus();
-  };
-  boton.addEventListener("click", () => (abierto ? cerrar() : abrir()));
-  panel.querySelector("#asis-cerrar").addEventListener("click", () => cerrar(false));
-  panel.querySelector("#asis-min").addEventListener("click", () => cerrar(true));
+  }
+  $("#asis-cerrar").addEventListener("click", () => cerrar(false));
+  $("#asis-min").addEventListener("click", () => cerrar(true));
+  $("#asis-limpiar").addEventListener("click", () => { limpiar(); abrir(); });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && abierto && !document.querySelector(".modal-fondo")) cerrar(false);
   });
-  input.addEventListener("input", () => { panel.querySelector("#asis-cont").textContent = `${input.value.length}/${MAX}`; });
+
+  // ---------------------------------------------------------------- entrada
+  const contador = () => { $("#asis-cont").textContent = `${input.value.length}/${MAX} · Enter envía, Mayús+Enter salta de línea`; };
+  input.addEventListener("input", () => {
+    contador();
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 96) + "px";
+  });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); panel.querySelector("#asis-form").requestSubmit(); }
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#asis-form").requestSubmit(); }
   });
-  panel.querySelector("#asis-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    preguntar(input.value);
-  });
+  $("#asis-form").addEventListener("submit", (e) => { e.preventDefault(); preguntar(input.value); });
+
+  function sugerir(lista) {
+    const caja = $("#asis-sugerencias");
+    caja.replaceChildren(...lista.slice(0, 4).map((p) => {
+      const b = crear("button", { type: "button", class: "asis-sug" }, p);
+      b.addEventListener("click", () => preguntar(p));
+      return b;
+    }));
+    caja.hidden = !lista.length;
+  }
 
   async function cargarFaq() {
     let preguntas = FAQ_RESPALDO;
     try {
       if (configurada()) preguntas = (await api.preguntasAsistente()).preguntas.map((p) => p.pregunta);
-    } catch { /* sin backend: se muestran las preguntas de respaldo y el error aparece al preguntar */ }
-    const caja = panel.querySelector("#asis-chips");
-    caja.replaceChildren(...preguntas.map((p) => {
+    } catch { /* sin backend: preguntas de respaldo; el error aparece al preguntar */ }
+    $("#asis-chips").replaceChildren(...preguntas.map((p) => {
       const b = crear("button", { type: "button", class: "chip" }, p);
       b.addEventListener("click", () => preguntar(p));
       return b;
     }));
   }
 
+  async function enviar(texto) {
+    const conv = sinContexto ? null : conversacion;
+    try {
+      return (await api.preguntarAsistente(texto, conv)).respuesta;
+    } catch (e) {
+      // Un backend anterior al contrato con «conversacion» responde 422: se reintenta sin contexto.
+      if (conv && e.estado === 422 && e.codigo === "INVALID_INPUT") {
+        sinContexto = true;
+        return (await api.preguntarAsistente(texto)).respuesta;
+      }
+      throw e;
+    }
+  }
+
   async function preguntar(texto) {
     texto = String(texto || "").trim().slice(0, MAX);
     if (!texto || ocupado) return;
     ocupado = true;
-    panel.querySelector(".asis-faq").open = false; // más espacio para la conversación
+    $("#asis-faq").open = false;
     input.value = "";
-    panel.querySelector("#asis-cont").textContent = `0/${MAX}`;
+    input.style.height = "auto";
+    contador();
+    sugerir([]);
     agregar("usuario", { texto });
-    const pensando = crear("div", { class: "asis-msg asis-pensando", "aria-label": "El asistente está preparando la respuesta" });
-    pensando.innerHTML = "<span></span><span></span><span></span>";
+    const pensando = crear("div", { class: "asis-msg asis-pensando", role: "status" });
+    pensando.append(crear("span", { class: "sr-only" }, "Gastón está revisando tu pregunta"),
+      crear("i"), crear("i"), crear("i"));
     msgs.appendChild(pensando);
-    msgs.scrollTop = msgs.scrollHeight;
-    fijarEstado("procesando", "Preparando la respuesta…");
-    panel.querySelector("#asis-enviar").disabled = true;
+    desplazar();
+    estado("pensando");
+    conexion("ok", GLOBOS.revisando + "…");
+    if (!abierto) decir(GLOBOS.revisando);
+    $("#asis-enviar").disabled = true;
     let r;
     try {
-      r = (await api.preguntarAsistente(texto)).respuesta;
+      r = await enviar(texto);
+      conexion("ok", "Listo para ayudarte");
     } catch (e) {
-      r = { texto: e.codigo === "NO_BACKEND" || e.codigo === "NETWORK"
-        ? "No pude conectar con el asistente (backend no disponible). Inténtalo de nuevo en unos minutos."
-        : `No pude responder: ${e.message}`, tipo: "error", fuentes: [], acciones: [] };
+      const sinRed = e.codigo === "NO_BACKEND" || e.codigo === "NETWORK";
+      conexion("error", sinRed ? "Sin conexión con el servidor" : "No pude responder");
+      r = { texto: sinRed
+        ? "No pude conectar con el servidor (backend no disponible). Revisa tu conexión e inténtalo de nuevo en unos minutos."
+        : `No pude responder: ${e.message}`, tipo: "error", fuentes: [], acciones: [], animo: "error" };
     }
     pensando.remove();
-    fijarEstado(r.tipo === "error" ? "reposo" : "respuesta", "Respondiendo…");
+    if (r.conversacion && typeof r.conversacion === "object") conversacion = r.conversacion;
+    estado(r.tipo === "error" ? "error" : "hablando");
     agregar("asistente", r, () => {
-      fijarEstado("reposo", "Listo para ayudarte");
       ocupado = false;
-      panel.querySelector("#asis-enviar").disabled = false;
+      $("#asis-enviar").disabled = false;
+      const sugeridas = (r.acciones || []).filter((a) => a.tipo === "preguntar").map((a) => a.consulta);
+      if (r.tipo === "error") {
+        estado("error", { duracion: 1600 });
+      } else if (r.animo === "exito") {
+        estado("exito", { duracion: 1200 });
+        if (!abierto) decir(r.datos?.generacion ? GLOBOS.opciones : GLOBOS.listo);
+      } else {
+        estado("reposo");
+      }
+      if (!sugeridas.length && r.tipo === "desconocido") sugerir(conSesion ? SUGERENCIAS.sesion : SUGERENCIAS.anonimo);
+      if (abierto && document.activeElement === document.body) input.focus();
     });
   }
 
+  function desplazar() { msgs.scrollTop = msgs.scrollHeight; }
+
   function agregar(quien, r, alTerminar) {
+    const fila = crear("div", { class: `asis-fila asis-fila-${quien}` });
     const burbuja = crear("div", { class: `asis-msg asis-${quien} ${r.tipo ? "asis-" + r.tipo : ""}` });
+    if (quien === "asistente") burbuja.appendChild(crear("span", { class: "sr-only" }, "Gastón: "));
     const cuerpo = crear("p", { class: "asis-texto" });
     burbuja.appendChild(cuerpo);
-    msgs.appendChild(burbuja);
+    fila.appendChild(burbuja);
+    msgs.appendChild(fila);
     const terminar = () => {
       cuerpo.textContent = r.texto; // siempre texto plano: sin inyección de HTML
       if (r.fuentes?.length) burbuja.appendChild(fuentesHtml(r.fuentes));
       if (r.acciones?.length) burbuja.appendChild(accionesHtml(r));
-      msgs.scrollTop = msgs.scrollHeight;
+      desplazar();
       alTerminar?.();
     };
     if (quien === "usuario" || movimientoReducido()) return terminar();
-    // Presenta el mensaje en tramos mientras el cerdito "habla" (≤ 2,5 s).
+    // Presenta el texto en tramos mientras Gastón «habla» (≤ 2,5 s).
     const total = r.texto.length;
     const pasos = Math.min(25, Math.max(1, Math.ceil(total / 12)));
     let i = 0;
     const t = setInterval(() => {
       i++;
       cuerpo.textContent = r.texto.slice(0, Math.ceil((total * i) / pasos));
-      msgs.scrollTop = msgs.scrollHeight;
+      desplazar();
       if (i >= pasos) { clearInterval(t); terminar(); }
     }, 100);
   }
@@ -194,7 +347,7 @@ export function montarAsistente() {
       } else {
         li.appendChild(crear("span", {}, f.titulo));
       }
-      li.appendChild(crear("span", { class: "small muted" }, ` · ${f.tipo === "app" ? "función de USFQ Schedule" : "fuente oficial"} · ${f.aplica || ""} · consultado ${f.consultado || ""}`));
+      li.appendChild(crear("span", { class: "small muted" }, ` · ${f.tipo === "app" ? "función de USFQ Schedule" : "fuente oficial"}${f.aplica ? " · " + f.aplica : ""}${f.consultado ? " · consultado " + f.consultado : ""}`));
       ul.appendChild(li);
     }
     det.appendChild(ul);
@@ -206,7 +359,14 @@ export function montarAsistente() {
     for (const a of r.acciones) {
       if (a.tipo === "abrir" && /^#\/[a-z]+$/.test(a.ruta)) {
         const b = crear("button", { type: "button", class: "btn btn-sm btn-ghost" }, a.texto);
-        b.addEventListener("click", () => { location.hash = a.ruta; });
+        b.addEventListener("click", () => {
+          location.hash = a.ruta;
+          if (window.matchMedia?.("(max-width: 720px)").matches) cerrar(true); // en móvil, deja ver la pantalla
+        });
+        fila.appendChild(b);
+      } else if (a.tipo === "preguntar" && typeof a.consulta === "string" && a.consulta.length <= MAX) {
+        const b = crear("button", { type: "button", class: "asis-sug" }, a.texto);
+        b.addEventListener("click", () => preguntar(a.consulta));
         fila.appendChild(b);
       } else if (a.tipo === "guardar_horario" && r.datos?.generacion) {
         const h = r.datos.generacion.horarios.find((x) => x.posicion === a.posicion);
@@ -227,12 +387,29 @@ export function montarAsistente() {
     return fila;
   }
 
-  // Al cerrar sesión se borra la conversación: no queda nada del usuario anterior en pantalla.
-  window.addEventListener("usfq:salir", () => {
+  function limpiar() {
     msgs.replaceChildren();
+    conversacion = null;
     saludado = false;
+    sugerir([]);
+    conexion("ok", "Listo para ayudarte");
+  }
+
+  // Al cerrar sesión se borra la conversación y su contexto: no queda nada del usuario anterior.
+  window.addEventListener("usfq:salir", () => {
+    limpiar();
+    conSesion = false;
     if (abierto) cerrar(false);
   });
+  // app.js avisa cuando hay sesión para adaptar la bienvenida y las sugerencias.
+  window.addEventListener("usfq:sesion", (e) => { conSesion = Boolean(e.detail?.activa); });
 
-  return { abrir, cerrar, preguntar };
+  // Saludo breve al cargar (una vez por sesión del navegador) y un único globo espontáneo más tarde.
+  if (guardado.sesion("saludo") !== "1") {
+    guardado.sesion("saludo", "1");
+    setTimeout(() => { if (!abierto) { estado("saludo", { duracion: 1600 }); decir(GLOBOS.hola, 3000); } }, 1200);
+  }
+  programarEspontaneo();
+
+  return { abrir, cerrar, preguntar, limpiar };
 }

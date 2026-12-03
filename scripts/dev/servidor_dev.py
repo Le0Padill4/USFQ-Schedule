@@ -207,7 +207,12 @@ class Api:
             if u is not None and u["perfil"]["carrera"]:
                 ctx = contexto_desde_perfil(u["perfil"], u["aprobadas"], u["equivalencias"], u["preferencias"],
                                             list(u["horarios"].values()), self.periodo_actual)
-            return 200, {"respuesta": self.asistente.responder((cuerpo or {}).get("mensaje"), ctx)}, None
+            cuerpo = cuerpo if isinstance(cuerpo, dict) else {}
+            conversacion = cuerpo.get("conversacion")
+            if conversacion is not None and (not isinstance(conversacion, dict)
+                                             or len(json.dumps(conversacion)) > 4000):
+                raise ErrorApi(400, "INVALID_INPUT", "conversación inválida")
+            return 200, {"respuesta": self.asistente.responder(cuerpo.get("mensaje"), ctx, conversacion)}, None
 
         # Rutas con sesión
         u = self._usuario(token)

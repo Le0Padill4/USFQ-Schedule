@@ -7,7 +7,7 @@ import threading
 from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 from services import ErrorServicio, ServicioAcademico
 from api.app import TimeRange
@@ -45,6 +45,14 @@ class Generation(Input):
     k: int=Field(default=10,ge=1,le=50)
 class Message(Input):
     mensaje: str = Field(min_length=1,max_length=500)
+    # Referencias de la conversación en curso (última materia, profesor, horario); Asistente las valida y descarta lo inválido.
+    conversacion: dict | None = None
+
+    @field_validator('conversacion')
+    @classmethod
+    def conversacion_acotada(cls,v):
+        if v is not None and len(json.dumps(v,default=str))>4000: raise ValueError('conversacion demasiado grande')
+        return v
 
 class ApiFailure(Exception):
     def __init__(self,code,status=400,details=None): self.code,self.status,self.details=code,status,details
@@ -212,13 +220,13 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         if found:
             try:
                 p,passed,eq,prefs=state_for(found[1]['user_id'],snap)
-                profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing']}
+                profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing'],'nickname':p['nickname']}
                 ctx=contexto_desde_perfil(profile,passed,eq,prefs,list_schedules(found[1]['user_id']),snap['term_id'])
             except ApiFailure as exc:
                 if exc.code!='NO_CAREER': raise
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         try:
-            answer=Asistente(svc).responder(body.mensaje,ctx)
+            answer=Asistente(svc).responder(body.mensaje,ctx,body.conversacion)
             generation=(answer.get('datos') or {}).get('generacion')
             if found and generation and generation.get('periodo')==snap['term_id']:
                 for schedule in generation.get('horarios',[]):

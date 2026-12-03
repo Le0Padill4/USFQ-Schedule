@@ -16,11 +16,17 @@ No modifica el progreso, las preferencias ni los horarios guardados. Las accione
 propone son enlaces o botones que el usuario debe pulsar. El texto del usuario y los
 datos recuperados se tratan como datos: no hay instrucciones que «obedecer».
 Un tercer nivel con modelo de lenguaje queda preparado en ``herramientas.py``.
+
+**Gastón** (la mascota) usa además una capa conversacional (``conversacion.py``): reconoce saludos,
+agradecimientos, despedidas y charla breve, varía las respuestas y mantiene un contexto ligero de referencias
+(«¿y qué profesores la dan?»). Las preguntas académicas tienen prioridad sobre lo social. Sin sesión, responde
+lo público (FAQ, requisitos de la malla pública, oferta) y pide iniciar sesión para lo personal.
 """
 from __future__ import annotations
 
 import json
 import math
+import random
 import re
 import unicodedata
 from collections.abc import Iterable
@@ -28,6 +34,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from services import ErrorServicio, ServicioAcademico
+from services.asistente.conversacion import (
+    INTENCIONES_CONOCIDAS,
+    PREFIJOS,
+    Conversacion,
+    elegir,
+    resto_sin_social,
+    sociales,
+    textos_sociales,
+)
 
 RUTA_CONOCIMIENTO = Path(__file__).with_name("conocimiento.json")
 MAX_CARACTERES = 500
@@ -84,6 +99,7 @@ class Contexto:
     nivel: str | None = None
     preferencias: dict = field(default_factory=dict)
     horarios_guardados: list[dict] = field(default_factory=list)
+    nickname: str | None = None
 
 
 class BaseConocimiento:
@@ -130,19 +146,79 @@ class BaseConocimiento:
         return [dict(self.fuentes[f], id=f, consultado=self.consultado) for f in entrada.get("fuentes", [])]
 
 
-# Patrones de intención dinámica (sobre texto normalizado).
+# Patrones de intención académica (sobre texto normalizado). El orden importa: de lo más específico a lo general.
 INTENCIONES = [
-    ("generar", r"\b(genera|generame|hazme|arma|armame|quiero|dame)\b.*\bhorario|\bhorario\b.*\b(sin|libre)\b"),
+    ("generar", r"\b(genera|generame|hazme|haz|arma|armame|dame|crea|creame|proponme)\b.*\bhorario|"
+                r"\bhorario\b.*\b(sin|libre)\b|\bquiero\b.*\bhorario\b|\b(menos|sin|pocos) huecos\b|"
+                r"\bclases? (muy )?temprano\b|\bsalir temprano\b|\b(a|de) las (7|siete)\b|\bevitar clases\b|"
+                r"\bno quiero clases\b"),
+    ("tengo_cruces", r"\b(tengo|hay|existe[n]?)\b.*\b(cruces?|choques?)\b|\bse (me )?(cruzan|choca[n]?)\b"),
+    ("horarios_guardados", r"\bmis horarios\b|\bhorarios? guardados?\b|"
+                           r"\bdonde (estan|veo|encuentro) (mis )?horarios\b"),
     ("componentes", r"\b(ejercicio|ejercicios|laboratorio|laboratorios|lab|componentes?)\b.*\b(teoria|nrc|\d{4})\b|"
                     r"\b(teoria|nrc)\b.*\b(ejercicio|laboratorio)"),
-    ("por_que_bloqueada", r"\bpor ?que\b.*\b(no puedo|bloquead|no me deja)|\bbloquead"),
-    ("ingles", r"\b(que|cual)\b.*\bingles\b|\bingles\b.*\b(puedo|toca|tomar|corresponde|siguiente)\b"),
-    ("prerrequisitos", r"\b(prerrequisito|requisito|que me falta|que necesito)"),
-    ("materias_disponibles", r"\b(que|cuales)\b.*\bmaterias?\b.*\b(puedo|disponibles?|habilitadas?)\b|"
-                             r"\bmaterias? (disponibles|habilitadas)\b"),
-    ("horarios_guardados", r"\bmis horarios\b|\bhorarios? guardados?\b"),
-    ("profesores", r"\b(quien|quienes|que profesor|profesores?)\b.*\b(da|dan|dicta|dictan|de)\b"),
+    ("profesor_horarios", r"\bhorarios?\b.*\b(profesor|profesora|profe|docente)\b|"
+                          r"\b(profesor|profesora|profe|docente)\b.*\bhorarios?\b"),
+    ("profesor_preferencia", r"\b(quiero|prefiero|me gustaria)\b.*\b(con el|con la|con)\b.*\b(profesor|profesora|"
+                             r"profe|docente)\b|\b(evitar|no quiero)\b.*\b(profesor|profesora|profe|docente)\b"),
+    ("profesores", r"\bquien(es)?\b.*\b(da|dan|dicta|dictan|ensena|ensenan)\b|"
+                   r"\b(que|cuales)\b.*\b(profesor|profesores|profes|docentes?)\b|\bprofesores? (de|disponibles)\b"),
+    ("materias_bloqueadas", r"\b(que|cuales)\b.*\bmaterias?\b.*\bbloquead|\bmaterias? bloqueadas\b|"
+                            r"\btengo bloquead"),
+    ("materias_faltantes", r"\b(que|cuales|cuantas)\b.*\bmaterias?\b.*\bfalta|\bme falta[n]? (por )?(aprobar|tomar)\b"),
+    ("tomar_primero", r"\b(deberia|debo|conviene)\b.*\b(tomar|coger|ver)\b.*\bprimero\b|"
+                      r"\bque (necesito|debo|tengo que) aprobar primero\b"),
+    ("por_que_bloqueada", r"\bpor ?que\b.*\b(no puedo|bloquead|no me deja)|\bbloquead[oa]\b"),
+    ("ingles", r"\b(que|cual)\b.*\bingles\b|\bingles\b.*\b(puedo|toca|tomar|corresponde|siguiente|sigue|bloquead)|"
+               r"\bnivel de ingles\b|\bmi ingles\b"),
+    ("prerrequisitos", r"\b(prerrequisitos?|requisitos?|que me falta|que necesito)\b"),
+    ("materias_disponibles", r"\b(que|cuales)\b.*\bmaterias?\b.*\b(puedo|disponibles?|habilitadas?|tocan)\b|"
+                             r"\bmaterias? (disponibles|habilitadas)\b|\bque puedo (tomar|coger|ver|inscribir)\b"),
+    ("puedo_tomar", r"\bpuedo (tomar|coger|ver|inscribir|matricular)\b"),
+    ("prerrequisitos", r"\b[a-z]{2,4}\s?-?\s?\d{4}[a-z]?\b"),   # solo un código: muestra su requisito
 ]
+# Requieren el progreso del usuario: sin sesión se pide iniciarla (no se finge conocerlo).
+PERSONALES = {"generar", "tengo_cruces", "horarios_guardados", "materias_bloqueadas", "materias_faltantes",
+              "tomar_primero", "materias_disponibles", "ingles", "por_que_bloqueada", "puedo_tomar"}
+QUE_NECESITO = {"generar": "armar tu horario", "tengo_cruces": "revisar si tu horario tiene cruces",
+                "horarios_guardados": "mostrarte tus horarios guardados",
+                "materias_bloqueadas": "decirte qué materias tienes bloqueadas",
+                "materias_faltantes": "decirte qué materias te faltan", "tomar_primero": "sugerirte por dónde empezar",
+                "materias_disponibles": "decirte exactamente qué materias puedes tomar",
+                "ingles": "decirte qué nivel de inglés te toca",
+                "por_que_bloqueada": "revisar si esa materia está bloqueada para ti",
+                "puedo_tomar": "confirmar si puedes tomar esa materia"}
+REFERENCIA = re.compile(r"\b(esa|ese|esa materia|esta materia|dicha materia|la misma|el mismo)\b|"
+                        r"\b(la|lo) (dan|da|dictan|dicta|ensenan|ensena|puedo|tomo|necesito|tengo)\b|"
+                        r"\b(tomarla|cogerla|verla|aprobarla|tomarlo|cogerlo|aprobarlo)\b|^y\b")
+REF_PROFESOR = re.compile(r"\b(este|ese|esta|esa|el|la) (profesor|profesora|profe|docente)\b|\bsus horarios\b")
+LOGIN = {"tipo": "abrir", "ruta": "#/entrar", "texto": "Iniciar sesión"}
+MALLA = {"tipo": "abrir", "ruta": "#/malla", "texto": "Ver mi malla"}
+CLASES = {"tipo": "abrir", "ruta": "#/clases", "texto": "Consultar materias"}
+PROFES = {"tipo": "abrir", "ruta": "#/clases", "texto": "Ver profesores"}
+GENERAR = {"tipo": "abrir", "ruta": "#/generar", "texto": "Abrir generador"}
+HORARIOS = {"tipo": "abrir", "ruta": "#/horarios", "texto": "Ver horarios guardados"}
+
+
+def requisito_legible(p: dict) -> str:
+    """«requiere A o B, y C» a partir de los grupos de ``ServicioAcademico.prerrequisitos`` (Y de O)."""
+    def item(x: dict) -> str:
+        m = re.fullmatch(r"ESLEXO>=(\d)", x["codigo"])
+        if m:
+            return f"exoneración de inglés de nivel {m.group(1)} o superior"
+        return f"{x['codigo']} ({x['nombre']})" if x["nombre"] else x["codigo"]
+    grupos = []
+    for g in p.get("grupos") or []:
+        vistos = list(dict.fromkeys(item(x) for x in g))
+        grupos.append(" o ".join(vistos))
+    if not grupos:
+        return "no tiene requisitos publicados en la malla"
+    return "requiere " + ("; y además ".join(grupos) if len(grupos) > 1 else grupos[0])
+
+
+def preguntar(texto: str, consulta: str | None = None) -> dict:
+    """Acción de sugerencia: la web envía ``consulta`` como nueva pregunta (no modifica nada)."""
+    return {"tipo": "preguntar", "texto": texto, "consulta": consulta or texto}
 
 
 # Preguntas que se parecen léxicamente a otras pero tienen una respuesta distinta.
@@ -152,24 +228,26 @@ FAQ_FORZADAS = [("creditos", r"\bcuant[ao]s\b.*\b(materias|creditos)\b|\b(maximo
 @dataclass
 class Respuesta:
     texto: str
-    tipo: str                      # faq | motor | desconocido | error | rechazo
+    tipo: str                      # faq | motor | conversacion | desconocido | error | rechazo
     intencion: str | None = None
     fuentes: list = field(default_factory=list)
     datos: dict | None = None
     acciones: list = field(default_factory=list)
     remitir: str | None = None
     confianza: float = 0.0
+    animo: str = "neutral"         # pista para la mascota: saludo | exito | conversacion | neutral
 
     def como_dict(self) -> dict:
         return {"texto": self.texto, "tipo": self.tipo, "intencion": self.intencion, "fuentes": self.fuentes,
                 "datos": self.datos, "acciones": self.acciones, "remitir": self.remitir,
-                "confianza": round(self.confianza, 2)}
+                "confianza": round(self.confianza, 2), "animo": self.animo}
 
 
 class Asistente:
-    def __init__(self, servicio: ServicioAcademico, base: BaseConocimiento | None = None):
+    def __init__(self, servicio: ServicioAcademico, base: BaseConocimiento | None = None, semilla: int | None = None):
         self.s = servicio
         self.base = base or BaseConocimiento()
+        self.rng = random.Random(semilla)   # semilla fija en pruebas: variantes deterministas
 
     # ---------------------------------------------------------------- entrada
     @staticmethod
@@ -184,37 +262,86 @@ class Asistente:
             raise ErrorServicio("MESSAGE_TOO_LONG", f"la pregunta puede tener hasta {MAX_CARACTERES} caracteres", 413)
         return mensaje
 
-    def responder(self, mensaje, contexto: Contexto | None = None) -> dict:
+    def responder(self, mensaje, contexto: Contexto | None = None, conversacion: dict | None = None) -> dict:
+        """1 normaliza · 2 identifica intención (académica primero, luego social) · 3 usa el contexto ·
+        4 recupera FAQ · 5 consulta el motor · 6 arma una respuesta amable · 7 fuentes y acciones · 8 desconocido."""
         texto = self.limpiar(mensaje)
         n = normalizar(texto)
+        conv = Conversacion.desde_dict(conversacion)
+        r = self._responder(texto, n, contexto, conv)
+        if r.intencion in INTENCIONES_CONOCIDAS:
+            conv.ultima_intencion = r.intencion
+        salida = r.como_dict()
+        salida["conversacion"] = conv.como_dict()
+        return salida
+
+    def _responder(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta:
         if re.search(r"\b(contrasena|password|token|clave api|api key|secreto|sql|select \*|drop table|"
                      r"otro usuario|otros usuarios|perfil de)\b", n):
             return Respuesta("No puedo ayudar con eso: no tengo acceso a contraseñas, tokens ni datos de otros "
                              "usuarios, y no ejecuto consultas ni comandos. Puedo responder sobre tu progreso "
-                             "académico, la oferta y tus horarios.", "rechazo", "seguridad").como_dict()
+                             "académico, la oferta y tus horarios.", "rechazo", "seguridad")
+        social = sociales(n)
+        resto = resto_sin_social(n)
+        academica = self._academica(texto if resto else "", resto, ctx, conv) if resto else None
+        if academica is not None:
+            pref = next((p for p in ("saludo", "agradecimiento") if p in social), None)
+            if pref and academica.tipo in ("faq", "motor", "conversacion"):
+                if academica.intencion == "login":
+                    academica.texto = academica.texto.removeprefix("¡Claro! ")
+                academica.texto = elegir("prefijo_" + pref, PREFIJOS[pref], conv, self.rng) + academica.texto
+            return academica
+        if social:
+            return self._social(social[0], ctx, conv)
+        return self._desconocido(ctx, conv)
+
+    # ---------------------------------------------------------------- capa social
+    def _social(self, intencion: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta:
+        nick = ctx.nickname if ctx else None
+        texto = elegir(intencion, textos_sociales(nick, ctx is not None)[intencion], conv, self.rng)
+        if ctx is None:
+            acciones = [LOGIN, preguntar("¿Qué es un NRC?")]
+        else:
+            acciones = [MALLA, GENERAR] if intencion in ("saludo", "ayuda", "que_hago", "como_estas") else []
+        animo = "saludo" if intencion in ("saludo", "presentacion", "como_estas") else (
+            "exito" if intencion == "agradecimiento" else "conversacion")
+        return Respuesta(texto, "conversacion", intencion, acciones=acciones, animo=animo)
+
+    def _desconocido(self, ctx: Contexto | None, conv: Conversacion) -> Respuesta:
+        texto = elegir("desconocido", textos_sociales(None, ctx is not None)["desconocido"], conv, self.rng)
+        sugerencias = ([preguntar("¿Qué materias puedo tomar?"), preguntar("¿Qué inglés me toca?"),
+                        preguntar("Hazme un horario sin viernes")] if ctx else
+                       [preguntar("¿Qué es un NRC?"), preguntar("¿Qué significa «Agrupado con»?"), LOGIN])
+        return Respuesta(texto, "desconocido", "desconocido", self.base.fuentes_de(self.base.entrada("atencion")),
+                         acciones=sugerencias, remitir="registro")
+
+    # ---------------------------------------------------------------- capa académica
+    def _academica(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta | None:
         forzada = next((ident for ident, patron in FAQ_FORZADAS if re.search(patron, n)), None)
         if forzada:
-            return self._faq_id(forzada).como_dict()
+            return self._faq_id(forzada)
         intencion = next((nombre for nombre, patron in INTENCIONES if re.search(patron, n)), None)
         if intencion:
-            if contexto is None:
+            try:
+                r = getattr(self, "_" + intencion)(texto, n, ctx, conv)
+            except ErrorServicio as e:
+                return Respuesta(f"No pude completar la consulta: {e.mensaje}.", "error", intencion)
+            if r is not None and not (r.intencion == "aclaracion" and not r.acciones):
+                return r
+            if r is not None:  # referencia sin materia previa: explica lo general y pide el dato
                 faq = self._faq(texto, preferida=intencion)
                 if faq:
-                    faq.texto += " (Inicia sesión para que use tu progreso académico.)"
-                    return faq.como_dict()
-            else:
-                try:
-                    r = getattr(self, "_" + intencion)(texto, n, contexto)
-                    if r is not None:
-                        return r.como_dict()
-                except ErrorServicio as e:
-                    return Respuesta(f"No pude completar la consulta: {e.mensaje}.", "error", intencion).como_dict()
-        faq = self._faq(texto)
-        if faq:
-            return faq.como_dict()
-        return Respuesta("No tengo información verificada para responder eso. Prueba con una de las preguntas "
-                         "frecuentes o consulta a la Oficina de Registro (registro@usfq.edu.ec) o a tu coordinación.",
-                         "desconocido", None, self.base.fuentes_de(self.base.entrada("atencion"))).como_dict()
+                    faq.texto += " " + r.texto
+                    return faq
+                return r
+        return self._faq(texto, preferida=intencion if intencion and ctx is None else None)
+
+    def _pedir_sesion(self, intencion: str) -> Respuesta:
+        que = QUE_NECESITO.get(intencion, "responderte con tu progreso")
+        entrada = next((x for x in self.base.entradas if x.get("dinamica") == intencion), None)
+        return Respuesta(f"¡Claro! Para {que}, necesito conocer tu carrera y cuáles materias ya aprobaste. "
+                         "Inicia sesión y lo revisamos juntos.", "conversacion", "login",
+                         self.base.fuentes_de(entrada) if entrada else [], acciones=[LOGIN], animo="conversacion")
 
     def _faq_id(self, ident: str) -> Respuesta:
         e = self.base.entrada(ident)
@@ -227,9 +354,12 @@ class Asistente:
         remitir = e.get("remitir")
         if remitir:
             texto_r += " " + self.base.remisiones[remitir]
-        return Respuesta(texto_r, "faq", e["id"], self.base.fuentes_de(e), remitir=remitir, confianza=puntaje)
+        return Respuesta(texto_r, "faq", e["id"], self.base.fuentes_de(e), remitir=remitir, confianza=puntaje,
+                         animo="conversacion")
 
     def _faq(self, texto: str, preferida: str | None = None) -> Respuesta | None:
+        if not texto:
+            return None
         resultados = self.base.buscar(texto)
         puntaje, e = resultados[0]
         if preferida:
@@ -241,28 +371,65 @@ class Asistente:
         return self._formatear(e, puntaje)
 
     # ---------------------------------------------------------------- entidades
-    def _materias(self, texto: str, n: str, ctx: Contexto) -> list[str]:
-        malla = self.s.catalogo.mallas[ctx.carrera]
-        codigos = {m.codigo for m in malla.materias}
-        encontrados = []
+    def _periodo(self, ctx: Contexto | None) -> str:
+        return ctx.periodo if ctx else max(self.s.catalogo.periodos)
+
+    def _mallas(self, ctx: Contexto | None) -> list:
+        return [self.s.catalogo.mallas[ctx.carrera]] if ctx else list(self.s.catalogo.mallas.values())
+
+    def _resolver_materia(self, texto: str, n: str, ctx: Contexto | None,
+                          conv: Conversacion) -> tuple[str | None, Respuesta | None]:
+        """Materia mencionada (código, «inglés N», nombre) o referida («la», «esa»). Pide aclaración si es ambigua."""
+        mallas = self._mallas(ctx)
+        nombres = {m.codigo: m.nombre for malla in mallas for m in malla.materias}
         for a, b in re.findall(r"\b([a-z]{2,4})\s?-?\s?(\d{4}[a-z]?)\b", n):
             c = f"{a.upper()} {b.upper()}"
-            if c in codigos and c not in encontrados:
-                encontrados.append(c)
+            if c in nombres:
+                return c, None
         for nivel in re.findall(r"\bingles\s*(?:nivel\s*)?(\d)\b", n):
-            c = f"ESL 000{nivel}"
-            if c in codigos and c not in encontrados:
-                encontrados.append(c)
-        if not encontrados:  # por nombre: la mayoría de las palabras significativas del nombre en el mensaje
-            q = set(terminos(texto))
-            mejor = []
-            for m in malla.materias:
-                t = {x for x in terminos(m.nombre) if len(x) >= 4}
-                comunes = t & q
-                if t and len(comunes) / len(t) >= 0.6:
-                    mejor.append((len(comunes) / len(t), len(comunes), m.codigo))
-            encontrados = [c for *_, c in sorted(mejor, reverse=True)[:1]]
-        return encontrados
+            if f"ESL 000{nivel}" in nombres:
+                return f"ESL 000{nivel}", None
+        q = set(terminos(texto))
+        mejor = []
+        for c, nombre in nombres.items():
+            t = {x for x in terminos(nombre) if len(x) >= 4}
+            comunes = t & q
+            if t and len(comunes) / len(t) >= 0.6:
+                mejor.append((len(comunes) / len(t), len(comunes), c))
+        if mejor:
+            return sorted(mejor, reverse=True)[0][2], None
+        claves = {x for x in q if len(x) >= 5}
+        candidatos = sorted(c for c, nombre in nombres.items() if claves & set(terminos(nombre)))
+        if len(candidatos) == 1:
+            return candidatos[0], None
+        if 1 < len(candidatos) <= 8:
+            opciones = [preguntar(f"{c} · {nombres[c]}", re.sub(r"\s+", " ", f"{texto} ({c})")) for c in candidatos[:5]]
+            return None, Respuesta("¿A cuál materia te refieres? " + "; ".join(f"{c} {nombres[c]}"
+                                                                              for c in candidatos[:5]) + ".",
+                                   "conversacion", "aclaracion", acciones=opciones, animo="conversacion")
+        if REFERENCIA.search(n) or (conv.ultima_materia and len(terminos(texto)) <= 3):
+            if conv.ultima_materia and conv.ultima_materia in nombres:
+                return conv.ultima_materia, None
+            return None, Respuesta("¿De qué materia hablas? Escribe su código (por ejemplo «MAT 1201») o su nombre.",
+                                   "conversacion", "aclaracion", animo="conversacion")
+        return None, None
+
+    def _resolver_profesor(self, n: str, periodo: str, conv: Conversacion) -> str | None:
+        """Docente nombrado en el mensaje: el nombre completo o, si no, el único con más palabras en común (≥ 2)."""
+        palabras = set(n.split())
+        puntajes = []
+        for p in self.s.profesores(periodo)["profesores"]:
+            nombre_n = normalizar(p["nombre"]).strip()
+            if nombre_n and nombre_n in n:
+                return p["nombre"]
+            partes = {x for x in nombre_n.split() if len(x) >= 3}
+            puntajes.append((len(partes & palabras), p["nombre"]))
+        puntajes.sort(reverse=True)
+        if puntajes and puntajes[0][0] >= 2 and (len(puntajes) == 1 or puntajes[1][0] < puntajes[0][0]):
+            return puntajes[0][1]
+        if REF_PROFESOR.search(n) and conv.ultimo_profesor:
+            return conv.ultimo_profesor
+        return None
 
     @staticmethod
     def _nrcs(n: str) -> list[str]:
@@ -276,8 +443,10 @@ class Asistente:
         return [dict(self.base.fuentes["malla_1cmp"], id="malla_1cmp", consultado=self.base.consultado),
                 dict(self.base.fuentes["app_auditoria"], id="app_auditoria", consultado=self.base.consultado)]
 
-    # ---------------------------------------------------------------- intenciones dinámicas
-    def _materias_disponibles(self, texto, n, ctx):
+    # ---------------------------------------------------------------- materias
+    def _materias_disponibles(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("materias_disponibles")
         e = self._eleg(ctx)
         disp = [m for m in e["materias"] if m["estado"] == "habilitada" and not m["marcador"]]
         con_nrc = [m for m in disp if m.get("secciones_en_periodo")]
@@ -290,40 +459,136 @@ class Asistente:
         if sin_nrc:
             partes.append(f"Sin NRC en este período: {', '.join(m['codigo'] for m in sin_nrc[:8])}.")
         return Respuesta("\n".join(partes), "motor", "materias_disponibles", self._fuentes_motor(),
-                         {"disponibles": [m["codigo"] for m in disp]},
-                         [{"tipo": "abrir", "ruta": "#/clases", "texto": "Ver clases y NRC"}])
+                         {"disponibles": [m["codigo"] for m in disp]}, [CLASES, GENERAR], animo="exito")
 
-    def _por_que_bloqueada(self, texto, n, ctx):
-        codigos = self._materias(texto, n, ctx)
-        if not codigos:
+    def _materias_bloqueadas(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("materias_bloqueadas")
+        bloq = [m for m in self._eleg(ctx)["materias"] if m["estado"] == "bloqueada" and not m["marcador"]]
+        if not bloq:
+            return Respuesta("No tienes materias bloqueadas según tu progreso guardado.", "motor",
+                             "materias_bloqueadas", self._fuentes_motor(), acciones=[MALLA], animo="exito")
+        lineas = [f"Tienes {len(bloq)} materias bloqueadas. Las primeras:"]
+        lineas += [f"• {m['codigo']} {m['nombre']}: {m['motivo']}." for m in bloq[:8]]
+        return Respuesta("\n".join(lineas), "motor", "materias_bloqueadas", self._fuentes_motor(),
+                         {"bloqueadas": [m["codigo"] for m in bloq]}, [MALLA], animo="exito")
+
+    def _materias_faltantes(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("materias_faltantes")
+        e = self._eleg(ctx)
+        pend = [m for m in e["materias"] if m["estado"] in ("habilitada", "bloqueada") and not m["marcador"]]
+        casillas = [m for m in e["materias"] if m["estado"] in ("habilitada", "bloqueada") and m["marcador"]]
+        hab = [m for m in pend if m["estado"] == "habilitada"]
+        extra = f", además de {len(casillas)} casillas electivas u optativas" if casillas else ""
+        return Respuesta(f"Según tu malla te faltan {len(pend)} materias{extra}. De esas materias, {len(hab)} ya "
+                         f"están habilitadas y {len(pend) - len(hab)} siguen bloqueadas por requisitos. En «Malla» "
+                         "las ves por semestre.", "motor", "materias_faltantes", self._fuentes_motor(),
+                         {"conteo": e["conteo"]}, [MALLA, preguntar("¿Qué materias tengo bloqueadas?")], animo="exito")
+
+    def _tomar_primero(self, texto, n, ctx, conv):
+        codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+        if codigo or aclaracion:
+            return self._prerrequisitos(texto, n, ctx, conv)
+        if ctx is None:
+            return self._pedir_sesion("tomar_primero")
+        malla = {m["codigo"]: m for m in self.s.malla(ctx.carrera)["materias"]}
+        hab = [m for m in self._eleg(ctx)["materias"] if m["estado"] == "habilitada" and not m["marcador"]
+               and m.get("secciones_en_periodo")]
+        hab.sort(key=lambda m: (int(malla[m["codigo"]]["semestre"]) if malla[m["codigo"]]["semestre"].isdigit()
+                                else 99, m["codigo"]))
+        lineas = ["Según tu malla, las habilitadas con NRC de los semestres más bajos son:"]
+        lineas += [f"• {m['codigo']} {m['nombre']} (semestre {malla[m['codigo']]['semestre']})" for m in hab[:6]]
+        lineas.append("Es un orden por semestre de la malla, no una recomendación oficial: confírmalo con tu asesor.")
+        return Respuesta("\n".join(lineas), "motor", "tomar_primero", self._fuentes_motor(),
+                         {"sugeridas": [m["codigo"] for m in hab[:6]]}, [GENERAR, MALLA], animo="exito")
+
+    def _estado_materia(self, codigo: str, ctx: Contexto, conv: Conversacion, intencion: str) -> Respuesta:
+        conv.ultima_materia = codigo
+        m = {x["codigo"]: x for x in self._eleg(ctx)["materias"]}[codigo]
+        if m["estado"] == "bloqueada":
+            texto = f"{codigo} {m['nombre']} está bloqueada. {m['motivo']}."
+        elif m["estado"] == "habilitada":
+            texto = (f"{codigo} {m['nombre']} no está bloqueada: cumples su requisito y puedes tomarla"
+                     + ("." if m.get("secciones_en_periodo") else ", aunque no tiene NRC en este período."))
+        elif m["estado"] == "aprobada":
+            texto = f"{codigo} {m['nombre']} ya consta como aprobada en tu progreso."
+        elif m["estado"] == "exonerada":
+            texto = f"{codigo} {m['nombre']} está cubierta por tu exoneración declarada."
+        else:
+            texto = f"No puedo verificar el requisito de {codigo}."
+        return Respuesta(texto, "motor", intencion, self._fuentes_motor(), {"materias": [m]},
+                         [MALLA, preguntar("¿Y qué profesores la dan?")], animo="exito")
+
+    def _por_que_bloqueada(self, texto, n, ctx, conv):
+        if re.search(r"\bingles\b", n) and not re.search(r"\bingles\s*(nivel\s*)?\d\b", n):
+            return self._ingles(texto, n, ctx, conv)
+        codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+        if aclaracion:
+            return aclaracion
+        if not codigo:
+            if re.search(r"\bingles\b", n):
+                return self._ingles(texto, n, ctx, conv)
             return Respuesta("¿De qué materia hablas? Escribe su código (por ejemplo «MAT 1202») o su nombre.",
-                             "motor", "por_que_bloqueada")
-        e = {m["codigo"]: m for m in self._eleg(ctx)["materias"]}
-        lineas = []
-        for c in codigos:
-            m = e[c]
-            if m["estado"] == "bloqueada":
-                lineas.append(f"{c} {m['nombre']} está bloqueada. {m['motivo']}.")
-            elif m["estado"] == "habilitada":
-                lineas.append(f"{c} {m['nombre']} no está bloqueada: cumples su requisito y puedes tomarla"
-                              + ("." if m.get("secciones_en_periodo") else ", aunque no tiene NRC en este período."))
-            elif m["estado"] == "aprobada":
-                lineas.append(f"{c} {m['nombre']} ya consta como aprobada en tu progreso.")
-            elif m["estado"] == "exonerada":
-                lineas.append(f"{c} {m['nombre']} está cubierta por tu exoneración declarada.")
-            else:
-                lineas.append(f"No puedo verificar el requisito de {c}.")
-        return Respuesta(" ".join(lineas), "motor", "por_que_bloqueada", self._fuentes_motor(),
-                         {"materias": [e[c] for c in codigos]},
-                         [{"tipo": "abrir", "ruta": "#/malla", "texto": "Ver malla"}])
+                             "conversacion", "aclaracion", animo="conversacion")
+        if ctx is None:
+            return self._requisito_publico(codigo, conv, personal=True)
+        return self._estado_materia(codigo, ctx, conv, "por_que_bloqueada")
 
-    def _prerrequisitos(self, texto, n, ctx):
-        codigos = self._materias(texto, n, ctx)
-        if not codigos:
+    def _puedo_tomar(self, texto, n, ctx, conv):
+        codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+        if aclaracion:
+            return aclaracion
+        if not codigo:
+            return None
+        if ctx is None:
+            return self._requisito_publico(codigo, conv, personal=True)
+        return self._estado_materia(codigo, ctx, conv, "puedo_tomar")
+
+    def _requisito_publico(self, codigo: str, conv: Conversacion, personal: bool = False) -> Respuesta:
+        """Requisito según la malla pública (sin progreso del usuario)."""
+        conv.ultima_materia = codigo
+        carrera = next(c for c, malla in self.s.catalogo.mallas.items() if codigo in {m.codigo for m in malla.materias})
+        p = self.s.prerrequisitos(carrera, codigo)
+        texto = f"Según la malla pública ({carrera}), {codigo} {p['nombre']} {requisito_legible(p)}."
+        if personal:
+            texto += " Para saber si ya la puedes tomar, inicia sesión y lo reviso con tu progreso."
+        return Respuesta(texto, "motor", "prerrequisitos", self._fuentes_motor(), {"prerrequisitos": p},
+                         [LOGIN] if personal else [CLASES], animo="conversacion")
+
+    def _prerrequisitos(self, texto, n, ctx, conv):
+        codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+        if aclaracion:
+            return aclaracion
+        if not codigo:
             return None  # pregunta general: responde la FAQ
-        return self._por_que_bloqueada(texto, n, ctx)
+        if ctx is None:
+            return self._requisito_publico(codigo, conv)
+        p = self.s.prerrequisitos(ctx.carrera, codigo)
+        estado = self._estado_materia(codigo, ctx, conv, "prerrequisitos")
+        m = estado.datos["materias"][0]
+        caso = {"bloqueada": "En tu caso sigue bloqueada: todavía no cumples ese requisito.",
+                "habilitada": "En tu caso ya lo cumples, así que puedes tomarla"
+                              + ("." if m.get("secciones_en_periodo") else " (aunque no tiene NRC este período)."),
+                "aprobada": "Ya consta como aprobada en tu progreso.",
+                "exonerada": "Está cubierta por tu exoneración declarada."}.get(m["estado"], estado.texto)
+        estado.texto = f"{codigo} {p['nombre']} {requisito_legible(p)}. {caso}"
+        estado.datos = {"prerrequisitos": p, **(estado.datos or {})}
+        return estado
 
-    def _ingles(self, texto, n, ctx):
+    def _ingles(self, texto, n, ctx, conv):
+        nivel = re.search(r"\bingles\s*(?:nivel\s*)?(\d)\b", n)
+        if nivel and re.search(r"\bpuedo\b", n) and ctx is not None:
+            return self._estado_materia(f"ESL 000{nivel.group(1)}", ctx, conv, "ingles")
+        if ctx is None:
+            if nivel:
+                paso = 0 if re.search(r"\bpuedo\b", n) else 1
+                sig = f"ESL 000{int(nivel.group(1)) + paso}"
+                if any(sig in {m.codigo for m in malla.materias} for malla in self.s.catalogo.mallas.values()):
+                    r = self._requisito_publico(sig, conv, personal=True)
+                    r.intencion = "ingles"
+                    return r
+            return self._pedir_sesion("ingles")
         e = {m["codigo"]: m for m in self._eleg(ctx)["materias"]}
         niveles = [c for c in sorted(e) if c.startswith("ESL ")]
         if not niveles:
@@ -346,25 +611,35 @@ class Asistente:
             partes.append(f"{nombre(sig)} permanece bloqueado: {motivo[0].lower() + motivo[1:]}.")
         if not disponibles and not bloqueados:
             partes.append("Ya completaste la secuencia de inglés de tu malla.")
+        if nivel and re.search(r"\b(aprobe|pase|termine)\b", n) and f"ESL 000{nivel.group(1)}" not in aprobados:
+            partes.append(f"Ojo: en tu progreso guardado no consta Inglés {nivel.group(1)}. Si ya lo aprobaste, "
+                          "márcalo en «Malla» y lo vuelvo a calcular.")
         fuentes = self.base.fuentes_de(self.base.entrada("ingles_nivel"))
         return Respuesta(" ".join(partes), "motor", "ingles", fuentes,
                          {"aprobados": aprobados, "exonerados": exonerados, "disponibles": disponibles,
-                          "bloqueados": bloqueados})
+                          "bloqueados": bloqueados}, [MALLA, CLASES], animo="exito")
 
-    def _componentes(self, texto, n, ctx):
-        nrcs = [x for x in self._nrcs(n) if x in {s.nrc for s in self.s.catalogo.periodos[ctx.periodo].secciones}]
+    # ---------------------------------------------------------------- oferta y profesores
+    def _componentes(self, texto, n, ctx, conv):
+        periodo = self._periodo(ctx)
+        nrcs = [x for x in self._nrcs(n) if x in {s.nrc for s in self.s.catalogo.periodos[periodo].secciones}]
         if not nrcs:
             return Respuesta("Dime el NRC de la teoría (por ejemplo «¿qué ejercicios van con el NRC 4348?») y te "
-                             "muestro los componentes compatibles.", "motor", "componentes")
-        r = self.s.componentes(ctx.periodo, ctx.carrera, nrcs[0], nivel=ctx.nivel, aprobadas=ctx.aprobadas,
-                               ingles_exonerado=ctx.ingles_exonerado, exoneracion_posgrado=ctx.exoneracion_posgrado,
-                               equivalencias=ctx.equivalencias)
+                             "muestro los componentes compatibles.", "conversacion", "componentes",
+                             animo="conversacion")
+        carrera = ctx.carrera if ctx else next(iter(self.s.catalogo.mallas))
+        r = self.s.componentes(periodo, carrera, nrcs[0], nivel=ctx.nivel if ctx else None,
+                               aprobadas=ctx.aprobadas if ctx else None,
+                               ingles_exonerado=ctx.ingles_exonerado if ctx else 0,
+                               exoneracion_posgrado=ctx.exoneracion_posgrado if ctx else False,
+                               equivalencias=ctx.equivalencias if ctx else None)
+        conv.ultima_materia = r["codigo"]
         opciones = ([r["elegida"]] if r["elegida"] else []) + r["alternativas"]
+        fuentes = self.base.fuentes_de(self.base.entrada("agrupado_con"))
         if not opciones:
             return Respuesta(f"Para el NRC {nrcs[0]} ({r['codigo']}) no hay componentes compatibles disponibles: "
-                             f"{r['motivo']}.", "motor", "componentes",
-                             self.base.fuentes_de(self.base.entrada("agrupado_con")),
-                             {"componentes": r})
+                             f"{r['motivo']}.", "motor", "componentes", fuentes, {"componentes": r},
+                             [CLASES], animo="neutral")
         lineas = [f"Con la teoría {nrcs[0]} de {r['codigo']} puedes tomar:"]
         for o in opciones[:6]:
             for s in o["secciones"][1:]:
@@ -372,11 +647,70 @@ class Asistente:
                 lineas.append(f"• {s['componente']} NRC {s['nrc']}: {horario}, {s['disponibles']} cupos libres.")
         if r["incompatibles"]:
             lineas.append(f"No vinculados con esta teoría: {', '.join(i['nrc'] for i in r['incompatibles'][:8])}.")
-        return Respuesta("\n".join(lineas), "motor", "componentes",
-                         self.base.fuentes_de(self.base.entrada("agrupado_con")), {"componentes": r},
-                         [{"tipo": "abrir", "ruta": "#/clases", "texto": "Elegir en Clases y NRC"}])
+        return Respuesta("\n".join(lineas), "motor", "componentes", fuentes, {"componentes": r},
+                         [{"tipo": "abrir", "ruta": "#/clases", "texto": "Elegir en Clases y NRC"}], animo="exito")
 
-    def _generar(self, texto, n, ctx):
+    def _profesores(self, texto, n, ctx, conv):
+        codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+        if aclaracion:
+            return aclaracion
+        if not codigo:
+            if conv.ultima_materia and re.search(r"\b(disponibles|la dan|la dictan|esa|esta)\b", n):
+                codigo = conv.ultima_materia
+            else:
+                return None  # pregunta general sobre docentes: responde la FAQ
+        conv.ultima_materia = codigo
+        periodo = self._periodo(ctx)
+        secciones = self.s.oferta(periodo, codigo)["secciones"]
+        if not secciones:
+            return Respuesta(f"{codigo} no tiene NRC en este período.", "motor", "profesores", animo="neutral")
+        por: dict[str, list[str]] = {}
+        for s in secciones:
+            for d in s["docentes"] or ["Sin docente asignado"]:
+                por.setdefault(d, []).append(f"{s['nrc']} ({s['componente']})")
+        if len(por) == 1:
+            conv.ultimo_profesor = next(iter(por))
+        lineas = [f"Docentes de {codigo} en {periodo}, según la oferta publicada:"]
+        lineas += [f"• {d}: NRC {', '.join(v)}" for d, v in sorted(por.items())]
+        lineas.append("Solo muestro la información académica de la oferta; no tengo valoraciones de docentes.")
+        return Respuesta("\n".join(lineas), "motor", "profesores", [], {"profesores": por}, [PROFES],
+                         animo="exito")
+
+    def _profesor_horarios(self, texto, n, ctx, conv):
+        periodo = self._periodo(ctx)
+        nombre = self._resolver_profesor(n, periodo, conv)
+        if not nombre:
+            return Respuesta("¿De qué profesor? Escribe su nombre tal como aparece en «Clases y NRC».",
+                             "conversacion", "aclaracion", acciones=[PROFES], animo="conversacion")
+        conv.ultimo_profesor = nombre
+        secciones = self.s.oferta(periodo, profesor=nombre)["secciones"]
+        lineas = [f"Clases de {nombre} en {periodo}:"]
+        for s in secciones[:10]:
+            horario = "; ".join(f"{x['dia_letra']} {x['inicio']}–{x['fin']}"
+                                for x in s["reuniones"]) or "sin horario"
+            lineas.append(f"• {s['codigo']} {s['componente']} NRC {s['nrc']}: {horario}")
+        return Respuesta("\n".join(lineas), "motor", "profesor_horarios", [],
+                         {"secciones": [s["nrc"] for s in secciones]}, [PROFES], animo="exito")
+
+    def _profesor_preferencia(self, texto, n, ctx, conv):
+        periodo = self._periodo(ctx)
+        nombre = self._resolver_profesor(n, periodo, conv)
+        evitar = bool(re.search(r"\b(evitar|no quiero)\b", n))
+        donde = "«profesores a evitar»" if evitar else "«profesores preferidos»"
+        texto_r = (f"En «Generar» puedes indicar {donde}: el generador lo usa como preferencia al ordenar los "
+                   "horarios. No cambio tus preferencias por mi cuenta.")
+        if nombre:
+            conv.ultimo_profesor = nombre
+            nrcs = [s["nrc"] for s in self.s.oferta(periodo, profesor=nombre)["secciones"]]
+            texto_r = f"{nombre} dicta en {periodo} los NRC {', '.join(nrcs[:10])}. " + texto_r
+        return Respuesta(texto_r, "conversacion", "profesor_preferencia",
+                         self.base.fuentes_de(self.base.entrada("profesores")), acciones=[GENERAR, PROFES],
+                         animo="conversacion")
+
+    # ---------------------------------------------------------------- horarios
+    def _generar(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("generar")
         bloqueados = sorted({DIAS[d] for d in re.findall(r"\b(?:sin|no)\b[a-z ]{0,20}?\b(lunes|martes|miercoles|"
                                                         r"jueves|viernes|sabado)\b", n)} |
                             {DIAS[d] for d in re.findall(r"\b(lunes|martes|miercoles|jueves|viernes|sabado)s? "
@@ -384,53 +718,81 @@ class Asistente:
         pref = {k: v for k, v in ctx.preferencias.items()
                 if k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges", "avoided_ranges")
                 and v not in (None, [], False)}
+        notas = []
+        if re.search(r"\b(menos|sin|pocos) huecos\b", n):
+            pref["minimize_gaps"] = True
+            notas.append("con menos huecos")
+        evitar = list(pref.get("avoided_ranges", []))
+        if re.search(r"\bclases? (muy )?temprano\b|\b(a|de) las (7|siete)\b", n):
+            evitar += [{"dia": d, "inicio": "07:00", "fin": "08:30"} for d in range(6)]
+            notas.append("evitando en lo posible las clases de las 7:00")
+        if re.search(r"\bsalir temprano\b", n):
+            evitar += [{"dia": d, "inicio": "16:00", "fin": "22:00"} for d in range(6)]
+            notas.append("evitando en lo posible las clases desde las 16:00")
+        if evitar:
+            pref["avoided_ranges"] = evitar
         r = self.s.generar_horarios(ctx.periodo, ctx.carrera, ctx.aprobadas, dias_bloqueados=bloqueados,
                                     preferencias=pref or {"minimize_days": True}, k=3,
                                     ingles_exonerado=ctx.ingles_exonerado,
                                     exoneracion_posgrado=ctx.exoneracion_posgrado, equivalencias=ctx.equivalencias,
                                     nivel=ctx.nivel)
         dias_txt = (" sin clases el " + " ni el ".join(DIAS_NOMBRE[d] for d in bloqueados)) if bloqueados else ""
+        if notas:
+            dias_txt += ", " + ", ".join(notas)
         if not r["horarios"]:
             return Respuesta(f"No encontré horarios{dias_txt} con tus materias disponibles. Prueba en «Generar» "
-                             "eligiendo otras materias.", "motor", "generar", [], {"generacion": r},
-                             [{"tipo": "abrir", "ruta": "#/generar", "texto": "Abrir el generador"}])
+                             "eligiendo otras materias.", "motor", "generar", [], {"generacion": r}, [GENERAR],
+                             animo="neutral")
+        conv.ultimo_horario = list(r["horarios"][0]["nrcs"])
         calidad = "óptimos verificados" if r["estado"] == "optimo" else "parciales"
-        lineas = [f"Te propongo {len(r['horarios'])} horarios{dias_txt} ({calidad}"
+        lineas = [f"Encontré {len(r['horarios'])} opciones{dias_txt} ({calidad}"
                   f"{', con materias sugeridas de los semestres más bajos' if r['sugeridas'] else ''}):"]
         for h in r["horarios"]:
             lineas.append(f"#{h['posicion']} · {h['creditos']} créditos · {h['puntaje']} pts: " +
                           ", ".join(f"{m['codigo']} ({'+'.join(s['nrc'] for s in m['secciones'])})"
                                     for m in h["materias"]))
+        if evitar:
+            lineas.append("Las horas a evitar son una preferencia del puntaje, no una garantía.")
         lineas.append("No guardo nada por mi cuenta: usa «Guardar» si te gusta alguno.")
         return Respuesta("\n".join(lineas), "motor", "generar", [], {"generacion": r},
                          [{"tipo": "guardar_horario", "posicion": h["posicion"], "texto": f"Guardar #{h['posicion']}"}
-                          for h in r["horarios"]]
-                         + [{"tipo": "abrir", "ruta": "#/generar", "texto": "Ajustar en el generador"}])
+                          for h in r["horarios"]] + [{"tipo": "abrir", "ruta": "#/generar",
+                                                      "texto": "Ajustar en el generador"}], animo="exito")
 
-    def _horarios_guardados(self, texto, n, ctx):
+    def _tengo_cruces(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("tengo_cruces")
+        if ctx.horarios_guardados:
+            h = ctx.horarios_guardados[0]
+            nrcs, cual = h["nrcs"], f"tu horario guardado «{h['nombre']}»"
+        elif conv.ultimo_horario:
+            nrcs, cual = conv.ultimo_horario, "el último horario que te propuse"
+        else:
+            return Respuesta("Todavía no tienes un horario guardado ni uno propuesto en esta conversación. "
+                             "¿Armamos uno?", "conversacion", "tengo_cruces",
+                             acciones=[preguntar("Hazme un horario"), GENERAR], animo="conversacion")
+        v = self.s.validar_horario(ctx.periodo, ctx.carrera, nrcs, ctx.aprobadas, ctx.ingles_exonerado,
+                                   ctx.exoneracion_posgrado, ctx.equivalencias, ctx.nivel)
+        cruces = [p for p in v["problemas"] if p["tipo"] == "cruce"]
+        if cruces:
+            texto_r = f"Sí: {cual} tiene {len(cruces)} cruce(s). " + " ".join(p["mensaje"] + "." for p in cruces[:4])
+        else:
+            texto_r = f"{cual[0].upper() + cual[1:]} no tiene cruces de horario."
+        otros = [p for p in v["problemas"] if p["tipo"] != "cruce"]
+        if otros:
+            texto_r += f" Además hay {len(otros)} observación(es) más; revísalo en «Mis horarios»."
+        return Respuesta(texto_r, "motor", "tengo_cruces", self.base.fuentes_de(self.base.entrada("cruces")),
+                         {"validacion": v}, [HORARIOS], animo="exito" if not cruces else "neutral")
+
+    def _horarios_guardados(self, texto, n, ctx, conv):
+        if ctx is None:
+            return self._pedir_sesion("horarios_guardados")
         if not ctx.horarios_guardados:
             return Respuesta("Todavía no tienes horarios guardados.", "motor", "horarios_guardados", [], None,
-                             [{"tipo": "abrir", "ruta": "#/generar", "texto": "Generar uno"}])
+                             [GENERAR], animo="conversacion")
         lineas = [f"Tienes {len(ctx.horarios_guardados)} horarios guardados:"]
         lineas += [f"• {h['nombre']} ({h['periodo']}, {len(h['nrcs'])} NRC)" for h in ctx.horarios_guardados[:5]]
-        return Respuesta("\n".join(lineas), "motor", "horarios_guardados", [], None,
-                         [{"tipo": "abrir", "ruta": "#/horarios", "texto": "Ver mis horarios"}])
-
-    def _profesores(self, texto, n, ctx):
-        codigos = self._materias(texto, n, ctx)
-        if not codigos:
-            return None
-        secciones = self.s.oferta(ctx.periodo, codigos[0])["secciones"]
-        if not secciones:
-            return Respuesta(f"{codigos[0]} no tiene NRC en este período.", "motor", "profesores")
-        por = {}
-        for s in secciones:
-            for d in s["docentes"] or ["Sin docente asignado"]:
-                por.setdefault(d, []).append(s["nrc"])
-        lineas = [f"Docentes de {codigos[0]} en este período (seudónimos en la demo):"]
-        lineas += [f"• {d}: NRC {', '.join(v)}" for d, v in sorted(por.items())]
-        return Respuesta("\n".join(lineas), "motor", "profesores", [], {"profesores": por},
-                         [{"tipo": "abrir", "ruta": "#/clases", "texto": "Filtrar por profesor"}])
+        return Respuesta("\n".join(lineas), "motor", "horarios_guardados", [], None, [HORARIOS], animo="exito")
 
 
 def preguntas_frecuentes(base: BaseConocimiento | None = None) -> list[dict]:
@@ -445,4 +807,5 @@ def contexto_desde_perfil(perfil: dict, aprobadas: Iterable[str], equivalencias:
                     exoneracion_posgrado=perfil.get("exoneracion_posgrado", False),
                     equivalencias=dict(equivalencias), nivel=perfil.get("nivel"), preferencias=dict(preferencias),
                     horarios_guardados=[{"nombre": h["nombre"], "periodo": h["periodo"], "nrcs": h["nrcs"]}
-                                        for h in horarios])
+                                        for h in horarios],
+                    nickname=perfil.get("nickname"))
