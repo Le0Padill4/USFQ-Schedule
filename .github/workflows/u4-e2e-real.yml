@@ -13,6 +13,7 @@ jobs:
       USFQ_ALLOWED_ORIGIN: https://127.0.0.1:18443
       USFQ_HTTPS_PORT: 18443
       USFQ_RATE_SECRET: synthetic-ci-only-rate-secret-123456789
+      USFQ_CATALOG_MODE: synthetic
       USFQ_EXPECTED_OFFERINGS: '7'
       USFQ_EXPECTED_COURSES: '{"1CMP":12,"1MAC":10}'
       USFQ_WEB_URL: https://127.0.0.1:18443

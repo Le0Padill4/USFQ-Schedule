@@ -1,5 +1,8 @@
 # Guion de defensa: USFQ Schedule (PAA)
 
+Para la presentación funcional prepara el entorno privado con el período 202620 publicado y una cuenta de prueba. Muestra las mallas 1CMP y 1MAC, busca una materia, confirma los docentes y el lugar del NRC, selecciona una teoría con un componente vinculado, genera un horario y compáralo con Gastón y MCP. Señala que la oferta funcional tiene 1.181 NRC de 19 áreas, con 645 NRC en la proyección para ambas mallas y optativas específicas. Los cupos corresponden a la consulta del 3 de diciembre; si la sección tiene reservas, la cifra disponible corresponde a cupos abiertos. Las métricas históricas de 1.164 NRC describen la consulta anterior de esas áreas. El entorno de pruebas del guion sirve para demostrar la automatización y los casos controlados.
+
+
 **Duración:** la base es de **15 minutos** de exposición y demostración. Al final hay una tabla para recortar a 10 o ampliar a 20. **Hay que confirmar la duración que indique el profesor**; el repositorio no la registra.
 
 **Reparto entre I1 (Soaks2112) e I2 (Le0Padill4):** es una propuesta de I1 y hay que acordarla con I2.

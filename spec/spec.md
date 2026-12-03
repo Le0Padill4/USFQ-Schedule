@@ -4,7 +4,7 @@
 Un estudiante necesita saber qué materias puede tomar y combinar NRC/paralelos sin violar prerrequisitos ni horarios.
 
 ## MVP
-Cuenta de demostración; carrera y malla; materias aprobadas; consulta de oferta académica permitida; materias habilitadas; generación de horarios según restricciones/preferencias; explicación del resultado. Datos sintéticos hasta autorización de la fuente.
+Cuenta de demostración; carrera y malla; materias aprobadas; consulta de oferta académica permitida; materias habilitadas; generación de horarios según restricciones/preferencias; explicación del resultado. Catálogo académico autorizado en el entorno funcional. Los datos de prueba se cargan explícitamente.
 
 ## Requisitos
 
@@ -34,7 +34,7 @@ Equipo PAA: I1 Soaks2112 (experiencia de usuario, importación académica, elegi
 - R17: las materias de 0 créditos (inglés) entran al generador: ocupan su horario, cumplen sus prerrequisitos y no suman créditos (`docs/generador_cero_creditos.md`).
 - R18: un nivel cubierto por una exoneración que la malla acepta en su lugar (`ESL 000k` ← `ESLEXO>=k`) aparece como «exonerada» y no se ofrece. No se infiere lo que la malla no dice.
 - R19: ninguna materia bloqueada puede agregarse por el generador, la validación manual ni la selección de componentes (`docs/auditoria_restricciones.md`).
-- R20: el repositorio, la demo y las pruebas usan docentes seudónimos; los nombres reales solo existen en importaciones privadas fuera de git (`docs/privacidad_docentes.md`).
+- R20: el entorno funcional autorizado usa nombres docentes de la fuente; los fixtures en Git y CI usan seudónimos (`docs/privacidad_docentes.md`).
 - R21: un asistente académico con la mascota (GIF original) responde preguntas frecuentes desde una base de conocimiento con fuentes oficiales, fecha de consulta y limitaciones. Si no tiene información verificada, lo dice y remite a Registro.
 - R22: el asistente consulta el motor (elegibilidad, componentes, generación) con el contexto de la sesión. No modifica datos sin confirmación explícita y rechaza peticiones de secretos o de datos de otros usuarios (`docs/asistente.md`).
 - R23: un servidor MCP (`servidor_mcp/`, SDK oficial `mcp` 2.x) expone exactamente las 8 herramientas de solo lectura de `services/asistente/herramientas.py`. Delega en `ejecutar` y `ServicioAcademico`, sin duplicar reglas ni algoritmos. Cada resultado conserva el estado «optimo» o «parcial» del generador.

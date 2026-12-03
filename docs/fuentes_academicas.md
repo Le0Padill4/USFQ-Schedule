@@ -1,5 +1,25 @@
 # Fuentes académicas y oferta — investigación inicial I2
 
+## Catálogo funcional recuperado — 3 de diciembre de 2026
+
+| Conjunto | Fuente, fecha y alcance |
+|---|---|
+| 1CMP | [Malla digital oficial de Ingeniería en Ciencias de la Computación](https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1CMP). Snapshot de malla del 1 de diciembre de 2026 05:16 UTC. 54 entradas, 46 materias concretas y 8 casillas curriculares. |
+| 1MAC | [Malla digital oficial de Matemáticas Aplicadas y Computación](https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1MAC&out=1). Mismo snapshot, 53 entradas, 46 materias concretas y 7 casillas curriculares. La [página de la carrera](https://www.usfq.edu.ec/es/oferta-academica/pregrado/ingenieria-en-matematicas-aplicadas-y-computacion-mac) usa «Ingeniería en Matemáticas Aplicadas y Computación». |
+| Oferta funcional actual | [Catálogo de cursos USFQ](https://catalogodecursos.usfq.edu.ec/dashboard/home), período `202620`, consultado el 3 de diciembre de 2026 a las 14:44 de Ecuador dentro de una sesión institucional. 19 áreas, 1.181 NRC, 285 códigos de catálogo y 352 docentes. Hay 88 NRC sin docente publicado y 12 con varios. |
+| Proyección a las dos mallas | 645 NRC tras aplicar el filtro histórico de materias de 1CMP y 1MAC, variantes en inglés equivalentes a su código base de planificación y cinco optativas documentadas de gestión de proyectos. Los otros 536 NRC quedan disponibles para consulta en el catálogo importado, fuera de esta proyección. La búsqueda institucional sin filtro mostró 3.808 secciones. Esta importación mantiene el alcance de las 19 áreas históricas. |
+| Oferta histórica filtrada | JSON del 1 de diciembre de 2026 a las 14:11 de Ecuador. 631 NRC, 64 códigos de oferta y 223 docentes. Los 631 NRC están en la captura actual. La proyección añadió 14 NRC. Cambiaron las etiquetas docentes publicadas de 21 NRC y los inscritos de 152. Códigos, nombres, créditos, cupos totales, horarios semanales, lugares iniciales, vinculaciones y restricciones coinciden. |
+| Extracción histórica de 19 áreas | El registro del 1 de diciembre cita 1.164 NRC de 284 materias. La nueva consulta devuelve 17 NRC más. Falta el archivo histórico de 1.164 filas para reconstruir la diferencia por NRC entre esas dos consultas. |
+
+Se contrastaron los códigos y créditos de las 92 materias concretas de las dos mallas. En 1CMP, el texto de `FIS 2701` de la fuente digital difiere en un espacio antes de `+Lab/Ej`. Se contrastaron 61 consultas oficiales de prerrequisitos de materias distintas. La lógica AND/OR de las 92 entradas coincidió con el snapshot recuperado. El planificador registra avance por aprobación. Un grupo de alternativas del prerrequisito no constituye una equivalencia oficial y el material de importación no acredita todos los correquisitos o equivalencias.
+
+La oferta contiene campus, modalidad, sesión, horario, fecha y ubicación por bloque, así como docentes, secciones, créditos, componentes, vinculaciones y restricciones. Se conservan 1.182 bloques publicados. De los 1.181 NRC, 1.150 tienen horario semanal utilizable y 1.118 tienen ubicación de edificio o aula. En los 194 NRC que distinguen cupos abiertos y reservados, se conservan los cuatro valores de capacidad y uso. La cifra de disponibilidad en la app corresponde a cupos abiertos. Los bloques sin día se conservan como información de fuente y no se convierten en clases programadas. El detector trabaja con el horario semanal, y los bloques publicados con fechas diferentes permanecen visibles por separado.
+
+El profesor pidió mostrar los nombres publicados asociados a los NRC. La evidencia de esta instrucción es el registro del integrante I1 en [PR #60](https://github.com/Le0Padill4/USFQ-Schedule/pull/60). La importación se hizo fuera de Git en el entorno funcional privado. La redistribución pública se evalúa por separado.
+
+## Investigación histórica
+
+
 Consulta: 25 de noviembre de 2026 (hora de Ecuador). Este documento registra
 observaciones, no autoriza recolección automatizada ni afirma que los datos
 obtenidos sean completos. El MVP solo permite elegir las carreras 1CMP y 1MAC;

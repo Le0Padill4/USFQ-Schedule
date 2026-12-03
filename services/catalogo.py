@@ -63,8 +63,8 @@ class Seccion:
     tipo: str
     paralelo: str
     creditos: int
-    cupos: int
-    inscritos: int
+    cupos: int | None
+    inscritos: int | None
     lugar: str
     reuniones: tuple[Meeting, ...]
     # Nombres publicados por el catálogo (excepción de AGENTS.md); nunca correo ni ID. Vacío = sin asignar.
@@ -74,6 +74,14 @@ class Seccion:
     liga: str = ""
     # Bloques «X INCLUIDOS/EXCLUIDOS» del catálogo, valores originales.
     restricciones: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    modalidad: str = ""
+    campus: str = ""
+    codigo_catalogo: str = ""
+    ubicaciones: tuple[tuple[Meeting, dict], ...] = ()
+    sesion: str = ""
+    bloques_publicados: tuple[dict, ...] = ()
+    cupos_desglose: dict = field(default_factory=dict)
 
     @property
     def docente(self) -> str:
@@ -88,12 +96,16 @@ class Seccion:
         return self.tipo or "Teoría"
 
     @property
-    def disponibles(self) -> int:
+    def disponibles(self) -> int | None:
+        if self.cupos_desglose:
+            return max(0, self.cupos_desglose["abiertos"] - self.cupos_desglose["abiertos_usados"])
+        if self.cupos is None or self.inscritos is None:
+            return None
         return max(0, self.cupos - self.inscritos)
 
     @property
     def llena(self) -> bool:
-        return self.inscritos >= self.cupos
+        return self.disponibles == 0
 
 
 @dataclass(frozen=True)
@@ -166,11 +178,19 @@ def construir_periodo(datos: dict) -> Periodo:
     secciones = []
     for o in datos["ofertas"]:
         restr = o.get("restricciones") or {}
+        ubicaciones = tuple(
+            (meeting, ubicacion)
+            for bloque, ubicacion in zip(o.get("horarios", []), o.get("ubicaciones", []), strict=False)
+            for meeting in reuniones_de([bloque])
+        )
         secciones.append(Seccion(codigo, str(o["nrc"]), o["codigo"], o["nombre"], o.get("tipo", ""),
-                                 str(o.get("paralelo", "")), int(o.get("creditos", 0)), int(o.get("cupos", 0)),
-                                 int(o.get("inscritos", 0)), o.get("lugar", ""), reuniones_de(o.get("horarios", [])),
+                                 str(o.get("paralelo", "")), int(o.get("creditos", 0)), o.get("cupos"),
+                                 o.get("inscritos"), o.get("lugar", ""), reuniones_de(o.get("horarios", [])),
                                  _docentes(o), tuple(o.get("vinculos") or ()), str(o.get("liga", "") or ""),
-                                 tuple((k, tuple(v)) for k, v in sorted(restr.items()))))
+                                 tuple((k, tuple(v)) for k, v in sorted(restr.items())),
+                                 o.get("modalidad", ""), o.get("campus", ""), o.get("codigo_catalogo", ""),
+                                 ubicaciones, o.get("sesion", ""), tuple(o.get("bloques_publicados", ())),
+                                 o.get("cupos_desglose", {})))
     return Periodo(codigo, datos.get("periodo_nombre", codigo), datos.get("fuente", ""),
                    datos.get("consultado", ""), tuple(secciones))
 

@@ -42,6 +42,31 @@ export function horarioTexto(reuniones) {
   return [...grupos].map(([h, d]) => `${d} ${h}`).join(" · ");
 }
 
+export function horarioSeccion(sec) {
+  if (sec.bloques_publicados?.length) {
+    const fecha = (iso) => (iso || "").split("-").reverse().join("/");
+    const bloques = sec.bloques_publicados.map((r) => {
+      const hora = r.dias ? `${r.dias} ${r.inicio}–${r.fin}` : "Sin horario publicado";
+      const lugar = [r.campus, r.edificio, r.aula && `Aula ${r.aula}`].filter(Boolean).join(" · ") || "Lugar no disponible";
+      const fechas = [fecha(r.fecha_inicio), fecha(r.fecha_fin)].filter(Boolean).join(" – ");
+      return `<div>${esc(hora)}<span class="reason info">${esc(lugar)}</span>${fechas ? `<span class="small muted">${esc(fechas)}</span>` : ""}</div>`;
+    });
+    return bloques.join("") + (sec.sesion || sec.modalidad ? `<span class="small muted">${esc(sec.sesion || sec.modalidad)}</span>` : "");
+  }
+  const lugares = [...new Set(sec.reuniones.map((r) => [r.campus, r.edificio, r.aula].filter(Boolean).join(" ")).filter(Boolean))];
+  const bloques = lugares.length > 1
+    ? sec.reuniones.map((r) => `${r.dia_letra} ${r.inicio}–${r.fin} · ${[r.campus, r.edificio, r.aula].filter(Boolean).join(" ") || "Lugar no disponible"}`).join(" · ")
+    : horarioTexto(sec.reuniones);
+  const lugar = lugares.length > 1 ? "" : lugares[0] || sec.lugar || "Lugar no disponible";
+  return `${esc(bloques)}${lugar ? `<span class="reason info">${esc(lugar)}</span>` : ""}${sec.modalidad ? `<span class="small muted">${esc(sec.modalidad)}</span>` : ""}`;
+}
+
+export function cuposTexto(sec) {
+  if (sec.disponibles == null) return "No disponible";
+  if (sec.cupos_desglose) return `${sec.disponibles} abiertos / ${sec.cupos} totales`;
+  return `${sec.disponibles}/${sec.cupos}`;
+}
+
 export function docentesTexto(sec) {
   return sec.docentes?.length ? sec.docentes.join(" / ") : "Sin docente asignado";
 }
@@ -80,7 +105,7 @@ export function calendario(bloques, { compacto = false } = {}) {
 export function bloquesDeSecciones(secciones) {
   return secciones.map((s) => ({
     titulo: `${s.codigo} · ${s.nrc}`,
-    detalle: `${s.componente}${s.lugar ? " · " + s.lugar : ""}`,
+    detalle: [s.componente, docentesTexto(s), s.lugar, cuposTexto(s)].filter(Boolean).join(" · "),
     reuniones: s.reuniones,
     marca: ["Ejercicios", "Laboratorio", "Práctica"].includes(s.componente) ? "block-comp" : "",
   }));

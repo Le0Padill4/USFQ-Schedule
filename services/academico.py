@@ -91,6 +91,7 @@ def _reunion(m: Meeting) -> dict:
 
 
 def _seccion(s: Seccion) -> dict:
+    locations = dict(s.ubicaciones)
     return {
         "periodo": s.periodo, "nrc": s.nrc, "codigo": s.codigo, "nombre": s.nombre, "tipo": s.tipo,
         "componente": s.componente, "paralelo": s.paralelo, "creditos": s.creditos, "cupos": s.cupos,
@@ -98,7 +99,14 @@ def _seccion(s: Seccion) -> dict:
         "docentes": list(s.docentes), "docente": s.docente, "docente_asignado": bool(s.docentes),
         "vinculos": list(s.vinculos), "liga": s.liga,
         "restricciones": {k: list(v) for k, v in s.restricciones},
-        "reuniones": [_reunion(m) for m in s.reuniones],
+        "reuniones": [{**_reunion(m), **({"campus": s.campus} if s.campus else {}), **locations.get(m, {})}
+                      for m in s.reuniones],
+        **({"modalidad": s.modalidad} if s.modalidad else {}),
+        **({"codigo_catalogo": s.codigo_catalogo} if s.codigo_catalogo else {}),
+        **({"campus": s.campus} if s.campus else {}),
+        **({"sesion": s.sesion} if s.sesion else {}),
+        **({"bloques_publicados": list(s.bloques_publicados)} if s.bloques_publicados else {}),
+        **({"cupos_desglose": s.cupos_desglose} if s.cupos_desglose else {}),
     }
 
 
@@ -433,7 +441,7 @@ class ServicioAcademico:
             c, _ = par
             dias_nuevos = len({m.day for s in c.secciones for m in s.reuniones} -
                               {m.day for o in otras for m in o.reuniones})
-            return (-min(s.disponibles for s in c.secciones), dias_nuevos, c.nrcs)
+            return (-min(s.disponibles if s.disponibles is not None else -1 for s in c.secciones), dias_nuevos, c.nrcs)
 
         validas.sort(key=clave)
         def fmt(c, motivos=()):
@@ -486,7 +494,9 @@ class ServicioAcademico:
             grupos.setdefault(tuple(s.reuniones for s in c.secciones), []).append(c)
         opciones = []
         for lista in grupos.values():
-            lista.sort(key=lambda c: (-min(s.disponibles for s in c.secciones), c.nrcs))
+            lista.sort(key=lambda c: (
+                -min(s.disponibles if s.disponibles is not None else -1 for s in c.secciones), c.nrcs
+            ))
             c = lista[0]
             reuniones = tuple(sorted(m for s in c.secciones for m in s.reuniones))
             oferta = Offering(periodo, SEPARADOR.join(c.nrcs), codigo, "/".join(s.paralelo for s in c.secciones),

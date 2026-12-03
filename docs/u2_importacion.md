@@ -1,4 +1,35 @@
-# U2: importación sintética y repositorio — propuesta
+# U2: importación y repositorio del catálogo
+
+## Ejecución funcional autorizada
+
+Configura en un archivo privado las variables de conexión y HTTPS y añade las del catálogo. Usa el mismo proyecto y volumen existentes cuando actualices una instalación privada. El directorio debe ser legible para el importador del contenedor.
+
+```dotenv
+USFQ_CATALOG_MODE=authorized
+USFQ_ACADEMIC_TERM=202620
+USFQ_CATALOG_DIR=/ruta/privada/catalogo
+USFQ_EXPECTED_OFFERINGS=1181
+USFQ_EXPECTED_COURSES='{"1CMP":54,"1MAC":53}'
+```
+
+```sh
+docker compose --env-file /ruta/privada/runtime.env -f compose.u4.yml up -d --build --wait
+```
+
+También puedes importar los mismos archivos en una base privada migrada, con la conexión en `USFQ_DATABASE_URL`:
+
+```sh
+python -m persistence.import_cli --catalog-mode authorized \
+  --mallas /ruta/privada/catalogo/mallas.json --oferta /ruta/privada/catalogo/oferta.json \
+  --expected-offerings 1181 --expected-courses '{"1CMP":54,"1MAC":53}'
+python -m scripts.oferta.verificar_publicacion /ruta/privada/catalogo https://host-privado
+```
+
+Los conteos corresponden a la versión recuperada. La importación transaccional registra la procedencia, usa bloqueo por período, reutiliza el identificador si el contenido es idéntico y conserva la versión anterior como retirada. Al fallar, la transacción se revierte y la versión publicada permanece. Una carga de pruebas se rechaza si intentara sustituir un snapshot autorizado publicado. Los archivos de CI solo se cargan con `USFQ_CATALOG_MODE=synthetic`.
+
+Las secciones siguientes documentan el trabajo histórico de U2 con fixtures.
+
+
 
 La migración `0002_catalog_structure` agrega versión de malla, carreras y
 materias con expresión de requisito original y grupos AND de alternativas OR; amplía oferta con cupos,

@@ -33,9 +33,10 @@ HERRAMIENTAS: dict[str, dict] = {
     "get_eligible_courses": {"descripcion": "Estado de cada materia para el usuario: aprobada, habilitada, "
                                             "bloqueada o exonerada.",
                              "parametros": {"type": "object", "properties": {}, "additionalProperties": False}},
-    "list_offerings": {"descripcion": "NRC del período para una materia (horario, cupos, docentes, vínculos).",
-                       "parametros": {"type": "object", "properties": {"codigo": _CODIGO}, "required": ["codigo"],
-                                      "additionalProperties": False}},
+    "list_offerings": {"descripcion": "NRC, horarios, cupos y vínculos de una materia; admite filtrar por profesor.",
+                       "parametros": {"type": "object", "properties": {
+                           "codigo": _CODIGO, "profesor": {"type": "string", "minLength": 1, "maxLength": 120}},
+                           "required": ["codigo"], "additionalProperties": False}},
     "get_linked_components": {"descripcion": "Ejercicios/laboratorios compatibles con un NRC de teoría.",
                               "parametros": {"type": "object", "properties": {"nrc": _NRC}, "required": ["nrc"],
                                              "additionalProperties": False}},
@@ -109,7 +110,7 @@ def ejecutar(servicio: ServicioAcademico, ctx: Contexto, nombre: str, args: dict
     if nombre == "get_eligible_courses":
         return s.elegibilidad(c.carrera, periodo=c.periodo, **progreso)
     if nombre == "list_offerings":
-        return s.oferta(c.periodo, a["codigo"], c.carrera)
+        return s.oferta(c.periodo, a["codigo"], c.carrera, a.get("profesor"))
     if nombre == "get_linked_components":
         return s.componentes(c.periodo, c.carrera, a["nrc"], nivel=c.nivel, **progreso)
     if nombre == "validate_schedule":

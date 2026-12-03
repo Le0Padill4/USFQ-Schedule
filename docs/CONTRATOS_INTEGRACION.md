@@ -224,3 +224,16 @@ fijado extranjero, pertenencia compartida, desconocidos y reglas OR. El
 diferencial del motor completo debe ejecutar sus >= 10.000 operaciones sin
 omitir la clase por dependencias ausentes. Los tests de fixtures, módulos o
 empaquetado no sustituyen esa validación.
+
+
+## Publicación funcional de la oferta
+
+FastAPI y el MCP leen la versión publicada del período configurado por medio
+de `CatalogRepository`. La ausencia de un snapshot autorizado en el entorno
+funcional devuelve `CATALOG_NOT_READY`. `GET /me/schedules` añade `historico`.
+El detalle de una selección histórica en el entorno funcional conserva sus
+NRC y deja `detalle` en `null`. `GET /me/passed-courses` puede incluir
+`historial` para códigos conservados que requieren revisión en la malla
+vigente. La oferta conserva `codigo_catalogo` cuando difiere del código de
+malla, y publica ubicación por reunión y modalidad cuando existen. Los cupos
+desconocidos se representan con `null`.

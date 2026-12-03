@@ -1,5 +1,8 @@
 # Gastón, tu compañero académico
 
+Gastón resuelve profesores, NRC, aula, hora y componentes consultando `ServicioAcademico` sobre el snapshot publicado que usa FastAPI. Una consulta por materia puede ofrecer varias secciones. Si se indica el NRC en la pregunta, se busca esa sección. Para lugares y bloques se muestra lo registrado por la fuente. Los horarios históricos quedan en «Mis horarios» y se excluyen de la comprobación conversacional de cruces con la oferta vigente.
+
+
 Gastón es el asistente de USFQ Schedule: una mascota flotante y una ventana de conversación que responden preguntas académicas frecuentes y consultan el motor con el progreso del estudiante.
 
 **No es un sistema RAG completo ni usa un modelo de lenguaje.** Recupera respuestas verificadas de una base de conocimiento, reconoce intenciones con reglas sobre el texto normalizado y llama a los servicios Python existentes. No simula una conexión a un modelo que no existe.

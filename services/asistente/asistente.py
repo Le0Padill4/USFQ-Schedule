@@ -163,6 +163,9 @@ INTENCIONES = [
                              r"profe|docente)\b|\b(evitar|no quiero)\b.*\b(profesor|profesora|profe|docente)\b"),
     ("profesores", r"\bquien(es)?\b.*\b(da|dan|dicta|dictan|ensena|ensenan)\b|"
                    r"\b(que|cuales)\b.*\b(profesor|profesores|profes|docentes?)\b|\bprofesores? (de|disponibles)\b"),
+    ("oferta_secciones", r"\b(en que|cual)\b.*\b(aula|edificio|campus)\b|\ba que hora\b|"
+                          r"\b(que|cual|cuales)\s+(es\s+el\s+|son\s+los\s+)?nrc\b|"
+                          r"\bdonde (es|queda|se dicta)\b|\bcuando se dicta\b"),
     ("materias_bloqueadas", r"\b(que|cuales)\b.*\bmaterias?\b.*\bbloquead|\bmaterias? bloqueadas\b|"
                             r"\btengo bloquead"),
     ("materias_faltantes", r"\b(que|cuales|cuantas)\b.*\bmaterias?\b.*\bfalta|\bme falta[n]? (por )?(aprobar|tomar)\b"),
@@ -624,7 +627,7 @@ class Asistente:
         periodo = self._periodo(ctx)
         nrcs = [x for x in self._nrcs(n) if x in {s.nrc for s in self.s.catalogo.periodos[periodo].secciones}]
         if not nrcs:
-            return Respuesta("Dime el NRC de la teoría (por ejemplo «¿qué ejercicios van con el NRC 4348?») y te "
+            return Respuesta("Dime el NRC de la teoría y te "
                              "muestro los componentes compatibles.", "conversacion", "componentes",
                              animo="conversacion")
         carrera = ctx.carrera if ctx else next(iter(self.s.catalogo.mallas))
@@ -644,11 +647,51 @@ class Asistente:
         for o in opciones[:6]:
             for s in o["secciones"][1:]:
                 horario = "; ".join(f"{x['dia_letra']} {x['inicio']}–{x['fin']}" for x in s["reuniones"])
-                lineas.append(f"• {s['componente']} NRC {s['nrc']}: {horario}, {s['disponibles']} cupos libres.")
+                cupos = f"{s['disponibles']} cupos libres" if s["disponibles"] is not None else "cupos por confirmar"
+                lineas.append(f"• {s['componente']} NRC {s['nrc']}: {horario}, {cupos}.")
         if r["incompatibles"]:
             lineas.append(f"No vinculados con esta teoría: {', '.join(i['nrc'] for i in r['incompatibles'][:8])}.")
         return Respuesta("\n".join(lineas), "motor", "componentes", fuentes, {"componentes": r},
                          [{"tipo": "abrir", "ruta": "#/clases", "texto": "Elegir en Clases y NRC"}], animo="exito")
+
+    def _oferta_secciones(self, texto, n, ctx, conv):
+        periodo = self._periodo(ctx)
+        nrcs = re.findall(r"\bnrc\s+(\d{4,6})\b", n)
+        if nrcs:
+            oferta = self.s.oferta(periodo)
+            secciones = [s for s in oferta["secciones"] if s["nrc"] in nrcs]
+        else:
+            codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
+            if aclaracion:
+                return aclaracion
+            if not codigo:
+                return Respuesta("Indícame el código o nombre de la materia, o el NRC de la clase.",
+                                 "conversacion", "oferta_secciones", acciones=[CLASES])
+            conv.ultima_materia = codigo
+            oferta = self.s.oferta(periodo, codigo)
+            secciones = oferta["secciones"]
+        if not secciones:
+            return Respuesta(f"No encontré secciones para esa consulta en el período {periodo}.",
+                             "motor", "oferta_secciones", acciones=[CLASES])
+        lineas = []
+        for s in secciones[:8]:
+            reuniones = []
+            for r in s.get("bloques_publicados") or s["reuniones"]:
+                lugar = " · ".join(r[k] for k in ("campus", "edificio", "aula") if r.get(k))
+                dias = r.get("dias", r.get("dia_letra", ""))
+                horario = f"{dias} {r['inicio']}–{r['fin']}" if dias else "horario por confirmar"
+                fechas = " a ".join(r[k] for k in ("fecha_inicio", "fecha_fin") if r.get(k))
+                detalle = [horario, lugar or s["lugar"] or "lugar no disponible", fechas]
+                reuniones.append(" · ".join(d for d in detalle if d))
+            docentes = s["docente"] or "docente por confirmar"
+            horario = "; ".join(reuniones) or "horario por confirmar"
+            lineas.append(f"• {s['codigo']} · {s['componente']} · NRC {s['nrc']}: {horario} · {docentes}.")
+        if len(secciones) > 8:
+            lineas.append(f"Hay {len(secciones) - 8} secciones más en «Clases y NRC».")
+        fuente = {"url": oferta["fuente"].split()[0], "titulo": "Oferta académica USFQ",
+                  "consultado": oferta["consultado"]} if oferta["fuente"] else None
+        return Respuesta("\n".join(lineas), "motor", "oferta_secciones", [fuente] if fuente else [],
+                         {"secciones": secciones[:8]}, [CLASES], animo="exito")
 
     def _profesores(self, texto, n, ctx, conv):
         codigo, aclaracion = self._resolver_materia(texto, n, ctx, conv)
