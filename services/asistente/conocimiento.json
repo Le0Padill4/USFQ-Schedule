@@ -86,7 +86,10 @@
     "materias habilitadas",
     "qué puedo inscribir",
     "qué materias me tocan",
-    "materias que puedo cursar el próximo semestre"
+    "materias que puedo cursar el próximo semestre",
+    "qué puedo coger el próximo semestre",
+    "qué materias puedo coger",
+    "qué materias me faltan por tomar"
    ],
    "respuesta": "USFQ Schedule calcula tus materias disponibles a partir de la malla pública de tu carrera y de las materias que marcaste como aprobadas: una materia está disponible cuando cumples su requisito (Y/O). Inicia sesión y te las muestro.",
    "tipo": "mixta",
@@ -106,7 +109,9 @@
     "por qué no puedo tomar",
     "por qué no me deja tomar",
     "materia bloqueada",
-    "no puedo inscribir esta materia"
+    "no puedo inscribir esta materia",
+    "qué materias tengo bloqueadas",
+    "por qué está bloqueado mi inglés"
    ],
    "respuesta": "Una materia aparece bloqueada cuando todavía no cumples su prerrequisito según la malla. Dime el código o el nombre (por ejemplo «MAT 1202» o «Inglés 5») y te digo exactamente qué te falta.",
    "tipo": "mixta",
@@ -126,7 +131,10 @@
     "qué me falta para",
     "prerrequisitos de",
     "requisitos de la materia",
-    "qué necesito para tomar"
+    "qué necesito para tomar",
+    "qué necesito aprobar primero",
+    "cuáles son los prerrequisitos",
+    "qué materias debería tomar primero"
    ],
    "respuesta": "Los prerrequisitos salen de la malla pública de tu carrera. Indícame la materia y te muestro los grupos que te faltan (un «o» significa que basta con una de las alternativas).",
    "tipo": "mixta",
@@ -146,7 +154,11 @@
     "qué nivel de inglés me toca",
     "nivel de inglés",
     "inglés siguiente",
-    "qué ESL tomo"
+    "qué ESL tomo",
+    "qué inglés me toca",
+    "qué nivel de inglés puedo tomar",
+    "ya aprobé inglés qué sigue",
+    "puedo tomar inglés 5"
    ],
    "respuesta": "Los niveles de inglés (ESL 0001 a 0006) son secuenciales: cada nivel pide el anterior o una exoneración equivalente. La suficiencia que exige la USFQ es B2, equivalente al nivel 6 del Departamento de Lenguas Extranjeras. Los niveles intensivos no dan créditos y se pueden tomar hasta dos por período ordinario (uno por módulo) y uno en verano.",
    "tipo": "politica_usfq",
@@ -224,7 +236,12 @@
     "qué ejercicios puedo tomar con esta teoría",
     "laboratorio de la materia",
     "ejercicios de la teoría",
-    "componentes vinculados"
+    "componentes vinculados",
+    "por qué tengo que tomar un ejercicio",
+    "por qué debo tomar laboratorio",
+    "puedo cambiar el laboratorio",
+    "cambiar de ejercicio",
+    "otro laboratorio compatible"
    ],
    "respuesta": "Algunas materias tienen teoría más ejercicios o laboratorio, cada uno con su NRC. Al elegir una teoría en «Clases y NRC», la aplicación agrega automáticamente un ejercicio o laboratorio agrupado con ella, con cupo y sin cruces, y puedes cambiarlo por otra alternativa compatible. Los créditos se cuentan una sola vez por materia. Si me das el NRC de la teoría, te muestro sus componentes compatibles.",
    "tipo": "app",
@@ -243,7 +260,12 @@
     "generar horario",
     "hazme un horario",
     "quiero un horario sin clases",
-    "armar horario automático"
+    "armar horario automático",
+    "horario sin viernes",
+    "no quiero clases temprano",
+    "evitar clases a las siete",
+    "horario con menos huecos",
+    "quiero salir temprano"
    ],
    "respuesta": "En «Generar» marcas materias obligatorias u opcionales, días sin clases, franjas preferidas, profesores y el rango de créditos, y el motor (branch and bound o backtracking con heap Top-K) devuelve los mejores horarios ordenados por puntaje. También puedes pedírmelo aquí, por ejemplo «quiero un horario sin clases los viernes».",
    "tipo": "app",
@@ -260,7 +282,9 @@
     "cruce de horarios",
     "se cruzan mis materias",
     "choque de horario",
-    "dos materias a la misma hora"
+    "dos materias a la misma hora",
+    "tengo cruces",
+    "se me cruzan las materias"
    ],
    "respuesta": "El generador nunca devuelve horarios con NRC que se cruzan, y el constructor manual valida cada selección y te muestra qué NRC chocan. Revisa también los componentes (ejercicios o laboratorio), que tienen su propio horario.",
    "tipo": "app",
@@ -276,14 +300,15 @@
     "cómo guardo mi horario",
     "guardar horario",
     "dónde quedan mis horarios",
-    "mis horarios guardados"
+    "mis horarios guardados",
+    "dónde están mis horarios"
    ],
    "respuesta": "En el constructor manual usa «Guardar» con un nombre, o en los resultados del generador el botón «Guardar». Se validan antes de guardarse y quedan en «Mis horarios». Yo no guardo nada sin que pulses el botón.",
    "tipo": "app",
    "fuentes": [
     "app_generador"
    ],
-   "limitaciones": "Mientras el backend definitivo no exista, el entorno de desarrollo guarda en memoria."
+   "limitaciones": "En el servidor de desarrollo local los horarios se guardan solo en memoria."
   },
   {
    "id": "actualizar_aprobadas",
@@ -292,7 +317,10 @@
     "cómo actualizo mis materias aprobadas",
     "marcar materia aprobada",
     "editar mi progreso",
-    "cambiar materias aprobadas"
+    "cambiar materias aprobadas",
+    "cómo actualizo mi progreso",
+    "actualizar progreso",
+    "ya aprobé una materia"
    ],
    "respuesta": "En «Malla» toca la materia y usa «Marcar como aprobada» o «Quitar de aprobadas»; también puedes repasar todo desde «Perfil → Revisar materias aprobadas». La elegibilidad se recalcula al instante.",
    "tipo": "app",
@@ -309,7 +337,9 @@
     "exoneración de inglés",
     "estoy exonerado",
     "examen de ubicación",
-    "validar inglés"
+    "validar inglés",
+    "cómo me exonero del inglés",
+    "exonerarme de inglés"
    ],
    "respuesta": "La malla acepta la exoneración de inglés hasta un nivel en lugar de haber tomado ese nivel. La USFQ reconoce la suficiencia por el examen de ubicación del Departamento de Lenguas Extranjeras, diplomas IB/AP reconocidos o exámenes internacionales recientes (de los últimos dos años). En USFQ Schedule declaras tu nivel exonerado en «Perfil»; los niveles cubiertos aparecen como «exonerada».",
    "tipo": "mixta",
@@ -329,9 +359,13 @@
     "elegir profesor",
     "evitar un profesor",
     "profesor preferido",
-    "quién da la materia"
+    "quién da la materia",
+    "profesores disponibles",
+    "qué profesor da la materia",
+    "horarios de un profesor",
+    "quiero tomar clases con un profesor"
    ],
-   "respuesta": "En «Clases y NRC» puedes filtrar por profesor, y en «Generar» indicar profesores preferidos o a evitar. En la demo los nombres son seudónimos («Docente Sintético NNN»).",
+   "respuesta": "En «Clases y NRC» puedes filtrar por profesor, y en «Generar» indicar profesores preferidos o a evitar. Los nombres son los que trae la oferta cargada en la aplicación; no hay valoraciones ni rankings de docentes.",
    "tipo": "app",
    "fuentes": [
     "app_generador"
@@ -361,7 +395,8 @@
     "qué significa óptimo",
     "qué significa parcial",
     "resultado parcial",
-    "óptimo verificado"
+    "óptimo verificado",
+    "horario parcial"
    ],
    "respuesta": "«Óptimo verificado» significa que la búsqueda exploró todas las combinaciones y no hay un horario con mejor puntaje. «Parcial» significa que la búsqueda superó su límite y se repitió con menos opciones por materia: los horarios son válidos, pero podría haber mejores. Marca algunas materias como obligatorias o fija un NRC para acotar la búsqueda.",
    "tipo": "app",
@@ -419,7 +454,11 @@
     "materia llena",
     "sin cupo",
     "cupo adicional",
-    "cupos de la materia"
+    "cupos de la materia",
+    "la clase está llena",
+    "clase llena",
+    "cuántos cupos hay",
+    "cupos disponibles"
    ],
    "respuesta": "Cada materia tiene un cupo máximo que fija su coordinación o área. Un cupo adicional solo lo puede autorizar el decano o coordinador. USFQ Schedule no usa NRC llenos al generar horarios salvo que fijes ese NRC; los cupos que ves son los del momento de la consulta al catálogo.",
    "tipo": "mixta",

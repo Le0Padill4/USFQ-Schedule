@@ -58,7 +58,11 @@ class BaseTest(unittest.TestCase):
         a = Asistente(ServicioAcademico())
         for e in self.base.entradas:
             r = a.responder(e["pregunta"])
-            self.assertIn(r["tipo"], {"faq", "motor"}, e["id"])
+            if r["tipo"] == "conversacion":  # sin sesión, lo personal invita a iniciar sesión
+                self.assertEqual(r["intencion"], "login", e["id"])
+                self.assertIn("#/entrar", [x.get("ruta") for x in r["acciones"]], e["id"])
+            else:
+                self.assertIn(r["tipo"], {"faq", "motor"}, e["id"])
             self.assertTrue(r["fuentes"] or r["tipo"] == "motor", e["id"])
 
     def test_desconocidas(self):
@@ -66,7 +70,8 @@ class BaseTest(unittest.TestCase):
         for p in ("cuál es la capital de Francia", "recomiéndame una película", "cuánto cuesta el parqueadero"):
             r = a.responder(p)
             self.assertEqual(r["tipo"], "desconocido", p)
-            self.assertIn("No tengo información verificada", r["texto"])
+            self.assertEqual(r["remitir"], "registro", p)
+            self.assertTrue(r["acciones"], p)  # sugiere alternativas en lugar de inventar
 
 
 class MotorTest(unittest.TestCase):
@@ -116,10 +121,12 @@ class MotorTest(unittest.TestCase):
         self.assertTrue(any(a["tipo"] == "guardar_horario" for a in r["acciones"]))
         self.assertIn("No guardo nada", r["texto"])
 
-    def test_sin_sesion_responde_la_pregunta_frecuente(self):
+    def test_sin_sesion_invita_a_iniciar_sesion(self):
         r = self.a.responder("¿Qué inglés puedo tomar?")
-        self.assertEqual(r["tipo"], "faq")
+        self.assertEqual((r["tipo"], r["intencion"]), ("conversacion", "login"))
         self.assertIn("Inicia sesión", r["texto"])
+        self.assertIsNone(r["datos"])  # no inventa progreso
+        self.assertTrue(r["fuentes"])
 
 
 class SeguridadTest(unittest.TestCase):
