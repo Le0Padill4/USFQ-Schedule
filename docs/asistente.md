@@ -168,7 +168,7 @@ Gastón recuerda la última materia, la última intención, el último profesor,
   - una intención conocida;
   - un nombre de hasta 120 caracteres;
   - hasta 20 NRC.
-  
+
   Lo demás se descarta. El cuerpo de `conversacion` está limitado a 4000 bytes.
 - **Límite:** **nunca reemplaza el contexto académico verificado.** Carrera, aprobadas y horarios salen de la sesión; un campo como `aprobadas` en `conversacion` se ignora.
 - **Referencias** («la», «esa materia», «¿y…?», o una pregunta corta después de una materia): usan la última materia. Si no hay ninguna, o el nombre es ambiguo (como «Cálculo»), Gastón pide aclaración con opciones que se pueden pulsar.
