@@ -1,4 +1,4 @@
-"""E2E del asistente académico (Playwright + Chromium).
+"""E2E de Gastón, el asistente académico (Playwright + Chromium).
 
 Por defecto usa el adaptador en memoria. Con ``USFQ_WEB_URL`` (y ``USFQ_WEB_INSECURE=1`` si el
 certificado es de prueba) se ejecuta contra la web servida con el backend real de I2; ver
@@ -49,19 +49,20 @@ def main() -> int:
             page.goto(base + "/")
             boton = page.locator("#asis-boton")
             expect(boton).to_be_visible()
-            expect(boton.locator("img")).to_have_attribute("src", re.compile(r"cerdito-reposo"))
+            expect(boton.locator("img")).to_have_attribute("src", re.compile(r"gaston-reposo"))
             boton.click()
             expect(page.locator("#asis-panel")).to_be_visible()
             primera = esperar_respuesta(page, 1)
-            expect(primera).to_contain_text("Soy tu asistente académico de USFQ Schedule")
+            expect(primera).to_contain_text("Soy Gastón, tu compañero académico")
+            page.click("#asis-faq summary")
             expect(page.locator("#asis-chips .chip")).to_have_count(22)
             page.locator("#asis-chips .chip", has_text="¿Cómo funciona un NRC?").click()
-            # Durante la respuesta el avatar reproduce el GIF; al terminar vuelve al reposo.
-            avatar = page.locator("#asis-avatar")
-            expect(avatar).to_have_attribute("src", re.compile(r"cerdito-habla\.gif"), timeout=5000)
+            # Durante la respuesta el avatar reproduce la animación original; al terminar vuelve al reposo.
+            avatar = page.locator(".asis-avatar img")
+            expect(avatar).to_have_attribute("src", re.compile(r"gaston-habla\.webp"), timeout=5000)
             r = esperar_respuesta(page, 2)
             expect(r).to_contain_text("identifica una sección")
-            expect(page.locator("#asis-avatar")).to_have_attribute("src", re.compile(r"cerdito-reposo"))
+            expect(avatar).to_have_attribute("src", re.compile(r"gaston-reposo"))
             expect(r.locator(".asis-fuentes a").first).to_have_attribute("href", re.compile(r"^https://(www|catalogodecursos)\.usfq\.edu\.ec/"))
             page.screenshot(path=str(CAPTURAS / "11-asistente-faq.png"))
 
@@ -93,6 +94,19 @@ def main() -> int:
             expect(page.get_by_role("heading", name="Hola, Asis")).to_be_visible()
             page.click("#asis-boton")
             n = page.locator(".asis-asistente").count()
+            page.fill("#asis-input", "Hola Gastón")
+            page.press("#asis-input", "Enter")
+            expect(esperar_respuesta(page, n + 1)).to_contain_text("Asis")
+            n += 1
+            # Contexto ligero: la segunda pregunta se refiere a la materia de la primera.
+            # (MAT 1201 tiene NRC tanto en la oferta del repositorio como en el catálogo sintético del CI real)
+            page.fill("#asis-input", "MAT 1201")
+            page.press("#asis-input", "Enter")
+            expect(esperar_respuesta(page, n + 1)).to_contain_text("MAT 1201")
+            page.fill("#asis-input", "¿Y qué profesores la dan?")
+            page.press("#asis-input", "Enter")
+            expect(esperar_respuesta(page, n + 2)).to_contain_text("Docentes de MAT 1201")
+            n += 2
             page.fill("#asis-input", "¿Qué inglés puedo tomar?")
             page.press("#asis-input", "Enter")
             r = esperar_respuesta(page, n + 1)
@@ -108,12 +122,17 @@ def main() -> int:
             page.press("#asis-input", "Enter")
             r = esperar_respuesta(page, n + 4)
             expect(r).to_contain_text("sin clases el viernes")
+            horario = r
             page.screenshot(path=str(CAPTURAS / "12-asistente-personalizado.png"))
+            page.fill("#asis-input", "¡Gracias, Gastón!")
+            page.press("#asis-input", "Enter")
+            gracias = esperar_respuesta(page, n + 5)
+            expect(gracias).not_to_contain_text("No tengo")
             # Guardar exige confirmación explícita.
-            r.locator(".asis-acciones .btn-red").first.click()
+            horario.locator(".asis-acciones .btn-red").first.click()
             expect(page.locator(".modal")).to_contain_text("¿Guardar el horario #1")
             page.click(".modal [data-si]")
-            expect(r.locator(".asis-acciones .btn-red").first).to_have_text("Guardado")
+            expect(horario.locator(".asis-acciones .btn-red").first).to_have_text("Guardado")
             page.click("#asis-cerrar")
             page.click("nav >> text=Mis horarios")
             expect(page.locator(".lista")).to_contain_text("Asistente #1")
@@ -138,11 +157,12 @@ def main() -> int:
             pr = red.new_page()
             pr.goto(base + "/")
             pr.click("#asis-boton")
-            pr.locator("#asis-chips .chip").first.click()
+            pr.locator("#asis-sugerencias .asis-sug").first.click()
             expect(pr.locator(".asis-asistente")).to_have_count(2, timeout=30000)
-            assert "gif" not in pr.locator("#asis-avatar").get_attribute("src")
-            gifs = pr.evaluate("performance.getEntriesByType('resource').filter(e => e.name.endsWith('.gif')).length")
-            assert gifs == 0, gifs
+            assert "habla" not in pr.locator(".asis-avatar img").get_attribute("src")
+            animadas = pr.evaluate("performance.getEntriesByType('resource')"
+                                   ".filter(e => /habla|\\.gif$/.test(e.name)).length")
+            assert animadas == 0, animadas
 
             # Vista móvil: panel a pantalla completa, botón oculto mientras está abierto.
             mov = nav.new_context(**opciones_contexto(viewport={"width": 390, "height": 844}, is_mobile=True,
@@ -166,8 +186,9 @@ def main() -> int:
     reales = [e for e in errores if "Failed to load resource" not in e]
     print("errores:", reales)
     assert not reales, reales
-    print("OK: apertura/cierre, GIF, FAQ, fuentes, maliciosa, teclado, personalizado, guardar con confirmación, "
-          "backend caído, cierre de sesión, movimiento reducido y móvil")
+    print("OK: apertura/cierre, animación, FAQ, saludo con nickname, contexto, agradecimiento, fuentes, maliciosa, "
+          "teclado, personalizado, guardar con confirmación, backend caído, cierre de sesión, "
+          "movimiento reducido y móvil")
     return 0
 
 

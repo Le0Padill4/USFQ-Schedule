@@ -125,6 +125,8 @@ function pintarCabecera(ruta) {
   chip.querySelector("#btn-salir")?.addEventListener("click", salir);
   const banda = document.getElementById("banda-modo");
   banda.hidden = modo() !== "desarrollo";
+  // Gastón adapta su bienvenida y sugerencias (no recibe datos del perfil por aquí).
+  window.dispatchEvent(new CustomEvent("usfq:sesion", { detail: { activa: Boolean(E.sesion) } }));
 }
 
 async function salir() {
