@@ -62,6 +62,22 @@ Las pruebas también tuvieron errores propios: medir durante una animación, el 
   - aislamiento entre usuarios.
 - **Limitaciones:** el Manual citado es de 2023-2024. No se encontró la tabla de créditos vigente, así que el asistente no da cifras de carga académica. El reconocimiento de preguntas depende de las variantes redactadas.
 
+## Tema complementario: Gastón, una mascota conversacional sin modelo de lenguaje (2026-12-02)
+
+- **Pregunta:** ¿se puede tener un asistente cercano (saludos, variantes, contexto) sin un modelo generativo, sin enviar datos a terceros y sin inventar?
+- **Decisiones:**
+  1. **Capa social determinista.** Primero se normaliza el texto (sin tildes ni signos, letras repetidas reducidas) y luego se aplican patrones por intención, con 3 a 5 variantes que no se repiten seguidas. La aleatoriedad usa un `random.Random(semilla)` inyectable, así que las pruebas son reproducibles.
+  2. **Prioridad académica:** si un mensaje combina un saludo con una consulta, se responde la consulta. Esto evita el defecto típico de los bots de reglas: contestar «¡Hola!» a una pregunta real.
+  3. **Contexto ligero sin estado en el servidor:** la referencia a la materia anterior viaja con la petición y el servidor la valida. Así no se agrega una tabla ni una memoria permanente, y el contexto no puede declarar progreso.
+  4. **Mascota al estilo Codex Pet:** un personaje flotante con fondo transparente en vez de un botón circular. Las imágenes de referencia no llegaron, así que solo se tomó esa idea general.
+     - El recorte se hace con un relleno por inundación más «color a alfa», sin redibujar.
+     - La máquina de estados solo usa los fotogramas reales del GIF para hablar y saludar. Lo demás es CSS discreto.
+     - Con `prefers-reduced-motion` no se anima ni se descarga la animación.
+- **Resultados:** ver `docs/asistente.md`.
+  - 25 pruebas de unidad, 2 E2E y una ejecución contra FastAPI + PostgreSQL.
+  - El recorrido de las frases del encargo encontró 3 errores de reglas: «está» tomado como pronombre, el docente reconocido por prefijo y «olas» tomado como saludo. Los 3 se corrigieron con su prueba (`docs/bitacora_ia.md`).
+- **Limitaciones:** las reglas no entienden negaciones ni varias consultas en un mismo mensaje, y un nombre genérico pide aclaración. Es el costo de no usar un modelo, y es intencional.
+
 ## Tema complementario: Model Context Protocol con el SDK oficial (2026-12-02)
 
 **Problema.** Exponer el motor a agentes (Claude Code, Codex) sin abrir la base de datos ni duplicar reglas.

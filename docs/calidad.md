@@ -92,3 +92,19 @@ El umbral de CI es 80 %: `--fail-under=80`.
 | Suite estricta | `scripts/run_unittest_ci.py` | 235 OK |
 
 El job de cobertura (`paa-calidad`) no mide `servidor_mcp`, porque se ejecuta como subproceso en las pruebas de protocolo, igual que el adaptador en los e2e.
+
+## Actualización 2026-12-02 (cierre): Gastón, concurrencia del MCP y docentes autorizados
+
+| Comprobación | Dónde | Resultado verificado (local) |
+|---|---|---|
+| Suite estricta con Gastón | `scripts/run_unittest_ci.py` en #59 | 262 OK |
+| Cobertura de ramas, igual que en `paa-calidad` | #59 | 83 % en total (umbral 80); `conversacion.py` 100 %, `asistente.py` 80 % |
+| Gastón: unidad | `tests/test_i1_gaston.py` | 25 OK, 60 subpruebas |
+| Gastón: E2E con el adaptador | `tests/e2e/test_gaston.py`, `tests/e2e/test_asistente.py` | OK en 3 ejecuciones seguidas cada uno |
+| Gastón contra el backend real | `test_asistente.py` y `test_web_cuentas.py` contra uvicorn (HTTPS) + PostgreSQL 16 con el catálogo sintético del CI | OK |
+| Recorte de la mascota | `scripts/recursos/recortar_mascota.py --verificar` | Esquinas transparentes, menos del 2 % de halo y cuerpo opaco en los 3 fotogramas |
+| Concurrencia del MCP | `tests/mcp/test_concurrencia_mcp.py` (#54, `aa4cf90`) | 5/5, estable en 5 ejecuciones; protocolo 14/14 contra PostgreSQL |
+| Docentes autorizados | `integration_tests/` contra PostgreSQL 16 (#60) | 24 OK |
+| Linter | `ruff check .` | Sin errores en #54, #59 y #60 |
+
+El estado del CI remoto de cada PR está en el PR correspondiente; este documento solo registra ejecuciones locales.

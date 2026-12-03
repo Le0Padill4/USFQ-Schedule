@@ -64,9 +64,32 @@ Cada respuesta remite al código o a una evidencia que existe en el repositorio.
 
 ## Asistente, MCP y agentes
 
-**11. ¿El asistente es un RAG?**
-- No. Usa recuperación BM25 sobre 22 respuestas redactadas y verificadas a mano, con su fuente oficial y fecha (`services/asistente/conocimiento.json`), más consultas al motor.
-- No hay un modelo generativo activo, así que no puede inventar normas. Si no sabe, remite a Registro.
+**11. ¿Gastón es un RAG o un modelo de lenguaje?**
+- Ninguna de las dos cosas. Usa recuperación BM25 sobre 22 respuestas redactadas y verificadas a mano, con su fuente oficial y fecha (`services/asistente/conocimiento.json`), más reglas deterministas que llaman a `ServicioAcademico`.
+- No hay un modelo generativo activo, así que no puede inventar normas. Si no sabe, lo dice y remite a Registro.
+
+**11b. Entonces, ¿cómo «conversa»?**
+- `services/asistente/conversacion.py` normaliza el texto: minúsculas, sin tildes ni signos y letras repetidas reducidas («Hooolaaa» pasa a «hola»). Después reconoce intenciones sociales con patrones.
+- Cada intención tiene de 3 a 5 variantes, y no repite la anterior porque el índice viaja en la conversación. Con `semilla` fija es determinista: así lo prueban 10 semillas en `tests/test_i1_gaston.py`.
+- **Lo académico gana:** «Hola Gastón, ¿qué materias puedo tomar?» responde la consulta con un saludo breve delante.
+
+**11c. ¿Cómo recuerda «la materia» de la pregunta anterior sin guardar nada?**
+- La web envía un objeto `conversacion` con la última materia, la intención, el profesor, el horario y las variantes, y el servidor lo devuelve validado. No hay tablas nuevas ni memoria permanente.
+- `Conversacion.desde_dict` descarta todo lo que no tenga el formato esperado, y el cuerpo está limitado a 4000 bytes.
+- **No puede declarar progreso:** carrera, aprobadas y horarios salen siempre de la sesión. Hay una prueba que envía `aprobadas` en la conversación y comprueba que se ignora.
+- **Compatibilidad:** si el backend todavía no acepta el campo (422), la web reintenta sin él.
+
+**11d. ¿Qué pasa si pregunto algo personal sin iniciar sesión?**
+- Gastón responde lo público: requisitos de la malla pública, docentes de la oferta y preguntas frecuentes. Para lo personal invita a iniciar sesión con un botón. `datos` va en `null`, así que no se inventa ningún progreso; lo prueban 9 consultas en `SesionTest`.
+
+**11e. ¿Cómo hicieron la mascota transparente sin redibujarla?**
+- Con `scripts/recursos/recortar_mascota.py`: un relleno por inundación desde el borde sobre los píxeles claros, más los huecos blancos rodeados de línea negra (el rizo de la cola). Luego se aplica «color a alfa» en una franja de 2 px.
+- `--verificar` comprueba que las esquinas sean transparentes, que no haya halo blanco en el contorno y que el cuerpo siga opaco.
+- El GIF original se conserva intacto. Solo saludo y hablando usan sus 3 fotogramas; el resto es CSS. Con `prefers-reduced-motion` no se anima ni se descarga la animación.
+
+**11f. ¿Gastón puede guardar o cambiar algo por su cuenta?**
+- No. Sus únicas acciones son abrir una sección (ruta validada con `#/[a-z]+`), enviar una consulta sugerida o guardar un horario generado, y esta última **con confirmación** en la página.
+- La «preferencia de profesor» solo explica dónde se configura y no la cambia. Las preferencias de horario («menos huecos», «evitar las 7») afectan solo a esa generación y son preferencias del puntaje, no garantías.
 
 **12. ¿Cómo evita el MCP que un agente lea datos de otros o modifique algo?**
 - **Sin identidad:** los esquemas rechazan `user_id` y `usuario`, y el perfil es sintético y explícito.
@@ -75,6 +98,11 @@ Cada respuesta remite al código o a una evidencia que existe en el repositorio.
 - **Verificado con un cliente MCP real** (`tests/mcp/test_protocolo_mcp.py`):
   - `test_07` y `test_09`: argumentos y herramientas no permitidas;
   - `test_13` y `test_14`: `permission denied` y `read-only transaction`.
+
+**12b. ¿Qué pasa si una generación del MCP tarda más que el tiempo máximo?**
+- **Defecto encontrado:** antes, `anyio.to_thread.run_sync(..., abandon_on_cancel=True)` devolvía `TIMEOUT` al cliente, pero el hilo seguía corriendo y el `CapacityLimiter` ya había liberado su cupo. Con timeouts repetidos llegó a haber 8 generaciones activas con un límite de 2.
+- **Corrección (`aa4cf90`, #54):** la clase `Cupos` lleva la cuenta con un lock y solo libera el cupo cuando el hilo termina de verdad (`_Trabajo.correr`). La espera para obtener cupo está acotada (10 s, como máximo 16 en espera) y, si se agota, responde `SERVER_BUSY`. Un trabajo cancelado antes de empezar no se ejecuta ni libera dos veces.
+- `tests/mcp/test_concurrencia_mcp.py` lo prueba con 5 pruebas deterministas basadas en `threading.Event`. Resultado: como máximo 2 activas, 2 `TIMEOUT` y 14 `SERVER_BUSY`, con los cupos liberados al terminar.
 
 **13. ¿Por qué el servidor MCP de bajo nivel y no los decoradores?**
 - El SDK no valida `arguments` contra el esquema (documentación «Low-level server»). Con el servidor de bajo nivel se publican exactamente los esquemas de `HERRAMIENTAS` y se valida antes de ejecutar.
@@ -103,10 +131,14 @@ Cada respuesta remite al código o a una evidencia que existe en el repositorio.
   - afirmaciones sin verificar en borradores, que se corrigieron ejecutando;
   - un conteo de escenarios BDD mal hecho (50 en vez de 104).
 
+**17b. ¿Por qué ahora aparecen nombres reales de docentes?**
+- Porque el profesor del curso lo pidió. Se cargan en el **catálogo funcional autorizado** con `--docentes-autorizados` (#60), tal como los publica el catálogo de la USFQ, sin correos ni IDs.
+- El repositorio público conserva los seudónimos, porque tener acceso al catálogo no es una autorización para redistribuirlo. No se reescribió el historial. Ver `docs/privacidad_docentes.md`.
+
 **18. ¿Hay datos personales en el repositorio?**
 - En las ramas integradas, no. Se revisaron los 223 docentes del historial contra todos los archivos y capturas, con 0 coincidencias.
 - **Pero** hubo una exposición en ramas antiguas (#39–#42), documentada sin reproducir los datos (`docs/privacidad_docentes.md`). Su remediación remota (borrar referencias) **espera autorización**.
 
 **19. ¿Con qué licencia publican?**
-- Todavía no hay licencia. La propuesta es MIT para el código propio, excluyendo el logo de la USFQ, la mascota (procedencia sin documentar) y los datos académicos (`docs/licencias_y_procedencia.md`).
+- Todavía no hay licencia. La propuesta es MIT para el código propio, excluyendo el logo de la USFQ, la mascota Gastón (el GIF lo entregó el equipo y falta confirmar su autor) y los datos académicos (`docs/licencias_y_procedencia.md`).
 - Necesita la aprobación del propietario y de los autores.

@@ -22,6 +22,9 @@ Este documento **no** publica una licencia. El propietario del repositorio (Le0P
 | playwright | 1.63.0 | Apache-2.0 | E2E (solo CI y desarrollo) |
 | ruff | 0.14.10 | MIT | Linter (solo CI y desarrollo) |
 | coverage | 7.10.7 | Apache-2.0 | Cobertura (solo CI y desarrollo) |
+| Pillow | 12.3.0 | MIT-CMU | Recorte de la mascota (`scripts/recursos/recortar_mascota.py`, solo para regenerar recursos; no es dependencia de la aplicación) |
+| NumPy | 2.5.3 | BSD-3-Clause (con partes 0BSD, MIT, Zlib y CC0-1.0) | Ídem |
+| SciPy | 1.18.1 | BSD-3-Clause | Ídem (`ndimage` para el relleno por inundación) |
 
 No se usan fuentes tipográficas externas: `public/app.css` solo usa fuentes del sistema.
 
@@ -41,18 +44,25 @@ Las imágenes oficiales traen software de terceros con licencias variadas. Quien
 | Recurso | Procedencia conocida | Estado y riesgo | Recomendación |
 |---|---|---|---|
 | `public/assets/logo-usfq.png` | Lo proporcionó el equipo (`public/assets/README.md`). Es la **marca de la Universidad San Francisco de Quito**. | El equipo no tiene derechos sobre la marca. Su uso en un trabajo académico interno es distinto de una publicación abierta. | Pedir autorización a la USFQ o **excluirlo** de cualquier licencia del código. Si el repositorio se publica fuera del curso, reemplazarlo por un texto («USFQ Schedule»); la web ya muestra ese texto si falta la imagen. |
-| Mascota `public/assets/asistente/cerdito-*.gif/png/webp` | GIF que entregó el equipo («Chibi Pig Talking Animation»): un cerdito con suéter rojo y un **emblema de dragón**. `docs/asistente.md` dice que no se redibujó. | **Procedencia y licencia sin documentar.** No consta quién la creó, si fue generada con IA ni bajo qué términos. El emblema del dragón podría asociarse a la identidad gráfica de la USFQ. | Que el equipo documente el autor, la herramienta y los términos de uso antes de la defensa pública. Mientras tanto, **no** atribuirse derechos sobre ella ni incluirla en la licencia del código. |
-| Datos académicos (`public/data/mallas.json`, `oferta.json`) | Mallas públicas y catálogo de cursos 202620 de la USFQ (`docs/fuentes_academicas.md`), con docentes **seudonimizados**. | Son hechos académicos de una fuente institucional. Los términos de uso de esas fuentes no se revisaron para una redistribución abierta. | Excluirlos de la licencia del código. Citar la fuente y la fecha de consulta, y aclarar que son datos de demostración. |
+| Mascota **Gastón**: `public/assets/asistente/cerdito-original.gif` (fuente, sin cambios) y sus derivados `gaston-reposo.webp/.png` y `gaston-habla.webp` | El equipo entregó el GIF («Chibi Pig Talking Animation», 720×720, 3 fotogramas): un cerdito rosado con saco rojo y un **emblema de dragón**. Los derivados con fondo transparente se generan con `scripts/recursos/recortar_mascota.py`, sin redibujar: solo se quita el fondo y se escala. El nombre «Gastón» y la descripción «Tu compañero académico» los definió el equipo en el encargo de cierre. | **Autor, herramienta y licencia del dibujo sin documentar.** No consta quién lo creó, si se generó con IA ni bajo qué términos. El emblema del dragón podría asociarse a la identidad gráfica de la USFQ. La idea de una mascota flotante se inspiró en Codex Pet, pero no se usó ningún recurso de Codex. | El equipo debe documentar el autor, la herramienta y los términos de uso antes de la defensa pública. Mientras tanto, **no** atribuirse derechos sobre el dibujo ni incluirlo en la licencia del código. El script de recorte sí es código propio. |
+| Datos académicos (`public/data/mallas.json`, `oferta.json`) | Mallas públicas y catálogo de cursos 202620 de la USFQ (`docs/fuentes_academicas.md`). En el repositorio, los docentes van **seudonimizados**. El catálogo funcional autorizado puede llevar los nombres reales que publica la USFQ, por solicitud del profesor (#60), pero fuera de git. | Son hechos académicos de una fuente institucional. Los términos de uso de esas fuentes no se revisaron para una redistribución abierta, y tener acceso al catálogo no autoriza a redistribuirlo. | Excluirlos de la licencia del código. Citar la fuente y la fecha de consulta, y aclarar que son datos de demostración. |
 | Textos de `services/asistente/conocimiento.json` | Redacción propia con enlaces y fechas de fuentes oficiales de la USFQ. | Son resúmenes propios, no copias. | Pueden ir con el código, manteniendo las citas. |
 
-## 4. Propuesta de licencia para el código propio
+## 4. Créditos
+
+- **PAA (2026):** Le0Padill4 (I2: PostgreSQL, migraciones, importador, cuentas y sesiones, API académica, Compose, despliegue) y Soaks2112 (I1: servicios académicos, oferta, web, Gastón, MCP, Agent Skill, aceptación y documentación).
+- **Entrega histórica de Estructuras de Datos:** Le0Padill4, Soaks2112 y josef3883 (Jose Francisco Diaz). No se alteró.
+- **Terceros:** las dependencias de la sección 1, las imágenes de la sección 2 y los recursos de la sección 3, cada uno con su licencia. El equipo **no** es propietario de la marca USFQ ni de las marcas de terceros mencionadas (Codex, Claude, GitHub, Vercel).
+- **Asistencia de IA:** registrada en `docs/bitacora_ia.md`. Los commits llevan `Co-Authored-By` cuando corresponde.
+
+## 5. Propuesta de licencia para el código propio
 
 - **Código:** `domain/`, `services/`, `api/`, `persistence/`, `servidor_mcp/`, `public/js`, `public/*.html`, `public/app.css`, `scripts/`, `tests/`, `.claude/skills/` y la documentación técnica.
   - **Propuesta: MIT.** Es simple, compatible con todas las dependencias anteriores (MIT, BSD, Apache-2.0 y LGPL usada como biblioteca) y la usan el SDK MCP y FastAPI.
   - Alternativa: Apache-2.0, si el equipo quiere una concesión explícita de patentes.
 - **Fuera de la licencia**, con un `NOTICE` que lo indique:
   - el logo de la USFQ;
-  - la mascota, hasta documentar su procedencia;
+  - la mascota Gastón (el GIF y sus derivados), hasta documentar su procedencia;
   - los datos académicos de `public/data/`.
 - **Titulares:** los autores reales según el historial de git y los PR:
   - PAA: Le0Padill4 y Soaks2112;
