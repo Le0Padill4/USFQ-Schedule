@@ -477,7 +477,7 @@ async function vistaClases() {
       ${secciones.map((s) => {
         const enSel = elegido?.nrcs.includes(s.nrc);
         const esPrincipal = s.componente === principal;
-        return `<tr class="${enSel ? "sel" : ""}"><td class="num"><b>${esc(s.nrc)}</b><span class="small muted"> P${esc(s.paralelo)}</span></td>
+        return `<tr class="${enSel ? "sel" : ""}"><td class="num"><b>${esc(s.nrc)}</b><span class="small muted"> P${esc(s.paralelo)}</span>${s.codigo_catalogo ? `<span class="reason info">${esc(s.codigo_catalogo)}</span>` : ""}</td>
           <td>${esc(s.componente)}</td><td>${horarioSeccion(s)}</td>
           <td class="${s.docentes.length ? "" : "muted"}">${esc(docentesTexto(s))}</td>
           <td>${esc(cuposTexto(s))}</td>

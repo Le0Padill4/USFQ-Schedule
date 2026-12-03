@@ -12,7 +12,7 @@ Para el entorno funcional, usa el catálogo académico autorizado de 1CMP y 1MAC
 - [Importación transaccional y ejecución privada](docs/u2_importacion.md)
 - [MCP de solo lectura](docs/mcp.md)
 
-La recuperación local del período **202620**, Segundo Semestre 2026/2027, contiene **631 NRC de 64 códigos de oferta**, **223 docentes distintos** y **107 entradas de malla**. Son datos de la consulta del 1 de diciembre de 2026. La exportación histórica de **1.164 NRC en 19 áreas** tiene un alcance distinto y sigue pendiente de recuperación como archivo verificable.
+El snapshot funcional local del período **202620**, Segundo Semestre 2026/2027, se consultó el **3 de diciembre de 2026** y contiene **1.181 NRC de 285 códigos de catálogo**, **352 docentes distintos** y **107 entradas de malla**. La proyección de las dos mallas y las optativas de gestión de proyectos contiene **645 NRC**. El histórico filtrado de 631 NRC permanece preservado.
 
 
 

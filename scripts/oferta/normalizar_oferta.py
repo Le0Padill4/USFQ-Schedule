@@ -65,6 +65,28 @@ def _hora(hhmm: str) -> str:
     return f"{hhmm[:2]}:{hhmm[2:]}"
 
 
+def bloques_publicados(reuniones: list[dict], campus: str) -> list[dict]:
+    from datetime import datetime
+
+    bloques = []
+    for r in reuniones:
+        dias = "".join(letra for campo, letra in DIAS if str(r.get(campo) or "").strip())
+        bloque = {"dias": dias}
+        for origen, destino in (("hora_inicio", "inicio"), ("hora_fin", "fin")):
+            if r.get(origen):
+                bloque[destino] = _hora(r[origen])
+        for campo in ("fecha_inicio", "fecha_fin"):
+            if r.get(campo):
+                bloque[campo] = datetime.strptime(r[campo], "%d/%m/%Y").date().isoformat()
+        if r.get("campus") or campus:
+            bloque["campus"] = str(r.get("campus") or campus).strip()
+        for campo in ("edificio", "aula"):
+            if r.get(campo):
+                bloque[campo] = str(r[campo]).strip()
+        bloques.append(bloque)
+    return bloques
+
+
 def horarios(reuniones: list[dict]) -> list[dict]:
     salida = []
     for r in reuniones or []:
@@ -128,25 +150,36 @@ def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos
             raise ValueError(f"NRC {rec['nrc']}: la exportación trae correos; solo se aceptan nombres")
         reuniones = rec.get("reuniones") or []
         bloques = horarios(reuniones)
-        ubicaciones = [
-            {k: str(r[k]).strip() for k in ("campus", "edificio", "aula") if r.get(k)}
-            for r in reuniones if any(str(r.get(campo) or "").strip() for campo, _ in DIAS)
-        ]
+        bloques_fuente = bloques_publicados(reuniones, rec.get("campus") or "")
+        intervalos = {}
+        for horario, fuente in zip(bloques, (b for b in bloques_fuente if b["dias"]), strict=True):
+            clave_horario = (horario["dias"], horario["inicio"], horario["fin"])
+            intervalos.setdefault(clave_horario, {k: fuente[k] for k in ("campus", "edificio", "aula") if k in fuente})
+        ubicaciones = list(intervalos.values())
         item = {
-            "nrc": str(rec["nrc"]), "codigo": codigo, "nombre": rec.get("nombre_curso", ""),
+            "nrc": str(rec["nrc"]), "codigo": codigo, "nombre": str(rec.get("nombre_curso") or "").strip(),
             "tipo": rec.get("tipo", ""), "paralelo": str(rec.get("seq_num", "")),
             "creditos": int(rec.get("creditos") or 0),
             "cupos": _valor_publicado(rec.get("maximo_registrados")),
             "inscritos": _valor_publicado(rec.get("numero_registrados")),
             "lugar": bloques[0]["lugar"] if bloques else "",
-            "horarios": [{k: b[k] for k in ("dias", "inicio", "fin")} for b in bloques],
+            "horarios": [{"dias": dias, "inicio": inicio, "fin": fin} for dias, inicio, fin in intervalos],
             "docentes": docentes, "docente": " / ".join(docentes),
             "liga": rec.get("liga") or "", "vinculos": codigos_liga(rec.get("liga")),
             "restricciones": restricciones(rec.get("restricciones")),
         }
         if any(ubicaciones):
             item["ubicaciones"] = ubicaciones
-        for campo in ("campus", "modalidad"):
+        if bloques_fuente:
+            item["bloques_publicados"] = bloques_fuente
+        if _valor_publicado(rec.get("cupos_reservados")):
+            item["cupos_desglose"] = {
+                "abiertos": _valor_publicado(rec.get("cupos_abiertos")),
+                "abiertos_usados": _valor_publicado(rec.get("cupos_abiertos_usados")),
+                "reservados": _valor_publicado(rec.get("cupos_reservados")),
+                "reservados_usados": _valor_publicado(rec.get("cupos_reservados_usados")),
+            }
+        for campo in ("campus", "modalidad", "sesion"):
             if rec.get(campo):
                 item[campo] = str(rec[campo]).strip()
         if catalogo != codigo:

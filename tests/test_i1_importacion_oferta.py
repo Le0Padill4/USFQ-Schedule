@@ -63,6 +63,21 @@ class NormalizarTest(unittest.TestCase):
         self.assertEqual(por_nrc["1"]["horarios"], [{"dias": "LX", "inicio": "07:00", "fin": "08:20"}])
         self.assertEqual(por_nrc["1"]["lugar"], "Edificio S 101")
 
+    def test_conserva_semanas_y_lugares_sin_duplicar_intervalos(self):
+        rec = _rec("1", "SYN-1001", "Teoría")
+        primera = dict(rec["reuniones"][0], fecha_inicio="04/01/2027", fecha_fin="08/01/2027")
+        segunda = dict(primera, fecha_inicio="11/01/2027", fecha_fin="15/01/2027", aula="202")
+        rec.update(reuniones=[primera, segunda], campus="Campus de prueba",
+                   cupos_reservados="10", cupos_reservados_usados="5",
+                   cupos_abiertos="20", cupos_abiertos_usados="7")
+        salida = normalizar({"periodo": "202620", "registros": {"1": rec}}, MALLAS)["ofertas"][0]
+        self.assertEqual(salida["horarios"], [{"dias": "LX", "inicio": "07:00", "fin": "08:20"}])
+        self.assertEqual([b["aula"] for b in salida["bloques_publicados"]], ["101", "202"])
+        self.assertEqual([b["fecha_inicio"] for b in salida["bloques_publicados"]], ["2027-01-04", "2027-01-11"])
+        self.assertEqual(salida["cupos_desglose"], {
+            "abiertos": 20, "abiertos_usados": 7, "reservados": 10, "reservados_usados": 5,
+        })
+
     def test_restricciones_del_catalogo(self):
         html = (" <strong>CAMPUS INCLUIDOS:</strong> <br>Cumbayá<br><strong>CARRERAS INCLUIDOS:</strong> <br>"
                 "CARRERA SINTÉTICA<br>OTRA CARRERA<br><strong>CLASES EXCLUIDOS:</strong> <br>"

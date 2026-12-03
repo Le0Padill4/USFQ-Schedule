@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+from datetime import date
 from sqlalchemy import text
 from persistence.repository import CATALOG_SOURCES
 from services.requisitos import analizar, a_grupos, RequisitoInvalido
@@ -20,7 +21,7 @@ MROOT = {'source','retrieved','note','careers','names'}
 CROOT = {'career','title','modality','courses'}
 COURSE = {'code','name','credits','sem','req','placeholder'}
 OROOT = {'periodo','periodo_nombre','docentes','fuente','consultado','metodo','campos','ofertas'}
-OFFER = {'codigo','codigo_catalogo','creditos','cupos','docente','docentes','horarios','inscritos','liga','lugar','nombre','nrc','paralelo','restricciones','tipo','vinculos','ubicaciones','campus','modalidad'}
+OFFER = {'codigo','codigo_catalogo','creditos','cupos','docente','docentes','horarios','inscritos','liga','lugar','nombre','nrc','paralelo','restricciones','tipo','vinculos','ubicaciones','campus','modalidad','sesion','bloques_publicados','cupos_desglose'}
 
 def check(condition, code):
     if not condition: raise InvalidCatalog(code)
@@ -86,7 +87,30 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
         check(all(string(k) and isinstance(v,list) and all(string(x) for x in v) for k,v in row['restricciones'].items()), 'RESTRICCION')
         check(isinstance(row['liga'],str) and isinstance(row['tipo'],str), 'FORMATO')
         check([part.strip() for part in row['liga'].split('|') if part.strip()] == row['vinculos'], 'VINCULO_INCONSISTENTE')
-        for key in ('campus','modalidad'):
+        if 'cupos_desglose' in row:
+            seats=row['cupos_desglose']
+            keys={'abiertos','abiertos_usados','reservados','reservados_usados'}
+            mapping(seats,keys,keys)
+            check(all(type(value) is int and value>=0 for value in seats.values()), 'CUPOS')
+            check(seats['abiertos']+seats['reservados']==row['cupos'] and
+                  seats['abiertos_usados']+seats['reservados_usados']==row['inscritos'], 'CUPOS_INCONSISTENTES')
+        if 'bloques_publicados' in row:
+            check(isinstance(row['bloques_publicados'],list), 'HORARIO')
+            for block in row['bloques_publicados']:
+                mapping(block,{'dias','inicio','fin','campus','edificio','aula','fecha_inicio','fecha_fin'},{'dias'})
+                days=block['dias']
+                check(isinstance(days,str) and all(day in DAYS for day in days), 'HORARIO')
+                available_times=('inicio' in block and 'fin' in block)
+                check(not days or available_times, 'HORARIO')
+                if available_times:
+                    check(0<=minute(block['inicio'])<minute(block['fin'])<=1440, 'HORARIO')
+                try:
+                    dates=[date.fromisoformat(block[key]) for key in ('fecha_inicio','fecha_fin') if key in block]
+                    check(dates==sorted(dates), 'FECHAS_BLOQUE')
+                except (TypeError,ValueError):
+                    raise InvalidCatalog('FECHAS_BLOQUE') from None
+                check(all(string(block[key]) for key in ('campus','edificio','aula') if key in block), 'UBICACION')
+        for key in ('campus','modalidad','sesion'):
             check(key not in row or string(row[key]), 'UBICACION')
         if 'ubicaciones' in row:
             locations=row['ubicaciones']

@@ -676,10 +676,13 @@ class Asistente:
         lineas = []
         for s in secciones[:8]:
             reuniones = []
-            for r in s["reuniones"]:
-                lugar = " ".join(r[k] for k in ("campus", "edificio", "aula") if r.get(k))
-                reuniones.append(f"{r['dia_letra']} {r['inicio']}–{r['fin']} · "
-                                 f"{lugar or s['lugar'] or 'lugar no disponible'}")
+            for r in s.get("bloques_publicados") or s["reuniones"]:
+                lugar = " · ".join(r[k] for k in ("campus", "edificio", "aula") if r.get(k))
+                dias = r.get("dias", r.get("dia_letra", ""))
+                horario = f"{dias} {r['inicio']}–{r['fin']}" if dias else "horario por confirmar"
+                fechas = " a ".join(r[k] for k in ("fecha_inicio", "fecha_fin") if r.get(k))
+                detalle = [horario, lugar or s["lugar"] or "lugar no disponible", fechas]
+                reuniones.append(" · ".join(d for d in detalle if d))
             docentes = s["docente"] or "docente por confirmar"
             horario = "; ".join(reuniones) or "horario por confirmar"
             lineas.append(f"• {s['codigo']} · {s['componente']} · NRC {s['nrc']}: {horario} · {docentes}.")

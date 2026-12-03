@@ -8,7 +8,7 @@ Configura en un archivo privado las variables de conexión y HTTPS y añade las 
 USFQ_CATALOG_MODE=authorized
 USFQ_ACADEMIC_TERM=202620
 USFQ_CATALOG_DIR=/ruta/privada/catalogo
-USFQ_EXPECTED_OFFERINGS=631
+USFQ_EXPECTED_OFFERINGS=1181
 USFQ_EXPECTED_COURSES='{"1CMP":54,"1MAC":53}'
 ```
 
@@ -21,7 +21,7 @@ También puedes importar los mismos archivos en una base privada migrada, con la
 ```sh
 python -m persistence.import_cli --catalog-mode authorized \
   --mallas /ruta/privada/catalogo/mallas.json --oferta /ruta/privada/catalogo/oferta.json \
-  --expected-offerings 631 --expected-courses '{"1CMP":54,"1MAC":53}'
+  --expected-offerings 1181 --expected-courses '{"1CMP":54,"1MAC":53}'
 python -m scripts.oferta.verificar_publicacion /ruta/privada/catalogo https://host-privado
 ```
 

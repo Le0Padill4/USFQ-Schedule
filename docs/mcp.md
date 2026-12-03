@@ -35,7 +35,7 @@ Cada resultado lleva:
 
 ## Arranque
 
-Usa el mismo período y modo que FastAPI. Por defecto `USFQ_CATALOG_MODE=authorized` y `USFQ_ACADEMIC_TERM=202620`. El MCP comprueba el identificador publicado en cada llamada y reutiliza su catálogo en memoria mientras siga publicado. Para pruebas con un PostgreSQL sintético declara `USFQ_CATALOG_MODE=synthetic`. Tras aplicar el [rol de solo lectura](../servidor_mcp/sql/rol_lectura.sql) y configurar `USFQ_MCP_DATABASE_URL`, Compose admite `docker compose -f compose.u4.yml run --rm -T mcp` como comando stdio del cliente.
+Usa el mismo período y modo que FastAPI. Por defecto `USFQ_CATALOG_MODE=authorized` y `USFQ_ACADEMIC_TERM=202620`. `list_offerings` devuelve los docentes de los NRC del curso y admite `profesor` como filtro opcional. El MCP comprueba el identificador publicado en cada llamada y reutiliza su catálogo en memoria mientras siga publicado. Para pruebas con un PostgreSQL sintético declara `USFQ_CATALOG_MODE=synthetic`. Tras aplicar el [rol de solo lectura](../servidor_mcp/sql/rol_lectura.sql) y configurar `USFQ_MCP_DATABASE_URL`, Compose admite `docker compose -f compose.u4.yml run --rm -T mcp` como comando stdio del cliente.
 
 
 ```bash

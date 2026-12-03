@@ -72,8 +72,15 @@ def main():
                       "docentes", "vinculos", "liga", "restricciones")
             require(all(actual[k] == source[k] for k in shared), "campos de oferta FastAPI")
             require(actual["lugar"] == source.get("lugar", ""), "lugar FastAPI")
-            require(all(actual.get(k) == source.get(k) for k in ("codigo_catalogo", "campus", "modalidad")),
-                    "código original, campus y modalidad FastAPI")
+            detail = ("codigo_catalogo", "campus", "modalidad", "sesion", "bloques_publicados", "cupos_desglose")
+            require(all(actual.get(k) == source.get(k) for k in detail), "detalle de la fuente en FastAPI")
+            if seats := source.get("cupos_desglose"):
+                expected_seats = max(0, seats["abiertos"] - seats["abiertos_usados"])
+            elif source["cupos"] is None or source["inscritos"] is None:
+                expected_seats = None
+            else:
+                expected_seats = max(0, source["cupos"] - source["inscritos"])
+            require(actual["disponibles"] == expected_seats, "cupos abiertos FastAPI")
             expected = sorted((day, minute(h["inicio"]), minute(h["fin"]))
                               for h in source["horarios"] for day in h["dias"])
             observed = sorted((h["dia_letra"], minute(h["inicio"]), minute(h["fin"])) for h in actual["reuniones"])

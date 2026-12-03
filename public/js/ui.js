@@ -43,6 +43,16 @@ export function horarioTexto(reuniones) {
 }
 
 export function horarioSeccion(sec) {
+  if (sec.bloques_publicados?.length) {
+    const fecha = (iso) => (iso || "").split("-").reverse().join("/");
+    const bloques = sec.bloques_publicados.map((r) => {
+      const hora = r.dias ? `${r.dias} ${r.inicio}–${r.fin}` : "Sin horario publicado";
+      const lugar = [r.campus, r.edificio, r.aula && `Aula ${r.aula}`].filter(Boolean).join(" · ") || "Lugar no disponible";
+      const fechas = [fecha(r.fecha_inicio), fecha(r.fecha_fin)].filter(Boolean).join(" – ");
+      return `<div>${esc(hora)}<span class="reason info">${esc(lugar)}</span>${fechas ? `<span class="small muted">${esc(fechas)}</span>` : ""}</div>`;
+    });
+    return bloques.join("") + (sec.sesion || sec.modalidad ? `<span class="small muted">${esc(sec.sesion || sec.modalidad)}</span>` : "");
+  }
   const lugares = [...new Set(sec.reuniones.map((r) => [r.campus, r.edificio, r.aula].filter(Boolean).join(" ")).filter(Boolean))];
   const bloques = lugares.length > 1
     ? sec.reuniones.map((r) => `${r.dia_letra} ${r.inicio}–${r.fin} · ${[r.campus, r.edificio, r.aula].filter(Boolean).join(" ") || "Lugar no disponible"}`).join(" · ")
@@ -52,7 +62,9 @@ export function horarioSeccion(sec) {
 }
 
 export function cuposTexto(sec) {
-  return sec.disponibles == null ? "No disponible" : `${sec.disponibles}/${sec.cupos}`;
+  if (sec.disponibles == null) return "No disponible";
+  if (sec.cupos_desglose) return `${sec.disponibles} abiertos / ${sec.cupos} totales`;
+  return `${sec.disponibles}/${sec.cupos}`;
 }
 
 export function docentesTexto(sec) {

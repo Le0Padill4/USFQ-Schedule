@@ -104,6 +104,9 @@ def _seccion(s: Seccion) -> dict:
         **({"modalidad": s.modalidad} if s.modalidad else {}),
         **({"codigo_catalogo": s.codigo_catalogo} if s.codigo_catalogo else {}),
         **({"campus": s.campus} if s.campus else {}),
+        **({"sesion": s.sesion} if s.sesion else {}),
+        **({"bloques_publicados": list(s.bloques_publicados)} if s.bloques_publicados else {}),
+        **({"cupos_desglose": s.cupos_desglose} if s.cupos_desglose else {}),
     }
 
 

@@ -37,6 +37,8 @@ window.__export.fin = new Date().toISOString();
 copy(JSON.stringify(window.__export));   // copia al portapapeles; pégalo en exportacion.json
 ```
 
+Para la consulta del 3 de diciembre se leyeron las 19 áreas desde la interfaz autenticada. Los nombres se tomaron de la columna visible de docentes, y los campos estructurados de la misma respuesta de cursos que usa el importador. La captura autorizada incluye campus, sesión, modalidad visible, rangos de fechas por reunión y los campos publicados `cupos_abiertos`, `cupos_abiertos_usados`, `cupos_reservados` y `cupos_reservados_usados`. Los nombres son el único campo docente de la exportación privada.
+
 ## Paso 2: normalizar
 
 ```bash
@@ -52,6 +54,8 @@ El normalizador:
 - guarda la vinculación como texto original (`liga`) y como lista de códigos (`vinculos`);
 - separa las restricciones en bloques `X_incluidos` / `X_excluidos`;
 - **rechaza** la exportación si algún docente trae `@`, es decir, un correo.
+
+Para la importación funcional utiliza `--docentes reales --alcance areas` y un destino privado fuera de Git. El alcance `areas` conserva todos los NRC del período en las áreas consultadas; `mallas` produce la proyección histórica. Los bloques con día y hora se proyectan al horario semanal para detectar cruces. `bloques_publicados` conserva las fechas, lugares y todos los bloques de la fuente, incluso cuando en el calendario semanal dos bloques comparten el mismo intervalo.
 
 Escribe una sección por línea para que los diffs sean legibles. **No subas `exportacion.json` al repositorio.**
 

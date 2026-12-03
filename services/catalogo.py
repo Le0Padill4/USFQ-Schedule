@@ -79,6 +79,9 @@ class Seccion:
     campus: str = ""
     codigo_catalogo: str = ""
     ubicaciones: tuple[tuple[Meeting, dict], ...] = ()
+    sesion: str = ""
+    bloques_publicados: tuple[dict, ...] = ()
+    cupos_desglose: dict = field(default_factory=dict)
 
     @property
     def docente(self) -> str:
@@ -94,6 +97,8 @@ class Seccion:
 
     @property
     def disponibles(self) -> int | None:
+        if self.cupos_desglose:
+            return max(0, self.cupos_desglose["abiertos"] - self.cupos_desglose["abiertos_usados"])
         if self.cupos is None or self.inscritos is None:
             return None
         return max(0, self.cupos - self.inscritos)
@@ -184,7 +189,8 @@ def construir_periodo(datos: dict) -> Periodo:
                                  _docentes(o), tuple(o.get("vinculos") or ()), str(o.get("liga", "") or ""),
                                  tuple((k, tuple(v)) for k, v in sorted(restr.items())),
                                  o.get("modalidad", ""), o.get("campus", ""), o.get("codigo_catalogo", ""),
-                                 ubicaciones))
+                                 ubicaciones, o.get("sesion", ""), tuple(o.get("bloques_publicados", ())),
+                                 o.get("cupos_desglose", {})))
     return Periodo(codigo, datos.get("periodo_nombre", codigo), datos.get("fuente", ""),
                    datos.get("consultado", ""), tuple(secciones))
 
