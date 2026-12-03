@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from api.client_ip import client_ip
 
 COOKIE='usfq_session'
 USERNAME=re.compile(r'^[a-z0-9._-]{3,40}$')
@@ -89,7 +90,7 @@ def error(code,status,headers=None,details=None):
     return JSONResponse({'error':data},status_code=status,headers=headers)
 def token_hash(raw): return hashlib.sha256(raw.encode('ascii')).hexdigest()
 
-def create_app(engine, allowed_origin, rate_secret):
+def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
     origin=urlsplit(allowed_origin)
     if origin.scheme!='https' or not origin.hostname or origin.username or origin.password or origin.path or origin.query or origin.fragment or len(rate_secret)<32:
         raise ValueError('HTTPS origin and at least 32 bytes of rate secret required')
@@ -156,7 +157,7 @@ def create_app(engine, allowed_origin, rate_secret):
     def register(body:Register,request:Request):
         body.usuario=body.usuario.strip().lower()
         if not USERNAME.fullmatch(body.usuario) or body.nickname != body.nickname.strip(): return error('INVALID_INPUT',400)
-        ip=request.client.host if request.client else 'unknown'
+        ip=client_ip(request,vercel=vercel_proxy)
         with engine.begin() as c:
             if registration_limit(c,ip): return error('TOO_MANY_ATTEMPTS',429)
         hashed=hasher.hash(body.password); uid=uuid.uuid4()
@@ -171,7 +172,7 @@ def create_app(engine, allowed_origin, rate_secret):
     @app.post('/api/v1/auth/login')
     def login(body:Login,request:Request):
         body.usuario=body.usuario.strip().lower()
-        ip=request.client.host if request.client else 'unknown'
+        ip=client_ip(request,vercel=vercel_proxy)
         with engine.begin() as c:
             keys=rate_keys(body.usuario,ip)
             if lock_and_check(c,keys): return error('TOO_MANY_ATTEMPTS',429)
@@ -205,7 +206,7 @@ def create_app(engine, allowed_origin, rate_secret):
         if not found: return error('NO_SESSION',401)
         _,data=found
         if not check_csrf(request,data): return error('CSRF',403)
-        ip=request.client.host if request.client else 'unknown'
+        ip=client_ip(request,vercel=vercel_proxy)
         with engine.begin() as c:
             keys=rate_keys(data['username'],ip)
             if lock_and_check(c,keys): return error('TOO_MANY_ATTEMPTS',429)
@@ -337,5 +338,5 @@ def create_app(engine, allowed_origin, rate_secret):
             return error('DATABASE_NOT_READY',503)
 
     from api.academic import install_academic
-    install_academic(app,engine,session,check_csrf,rate_secret)
+    install_academic(app,engine,session,check_csrf,rate_secret,vercel_proxy=vercel_proxy)
     return app

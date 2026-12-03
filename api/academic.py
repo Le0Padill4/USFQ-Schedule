@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from services import ErrorServicio, ServicioAcademico
 from api.app import TimeRange
+from api.client_ip import client_ip
 from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes
 from persistence.repository import CatalogRepository
 
@@ -48,7 +49,7 @@ class Message(Input):
 class ApiFailure(Exception):
     def __init__(self,code,status=400,details=None): self.code,self.status,self.details=code,status,details
 
-def install_academic(app,engine,session,check_csrf,rate_secret):
+def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False):
     router=APIRouter(prefix='/api/v1'); repo=CatalogRepository(engine)
     generation_slots=threading.BoundedSemaphore(2)
     @app.exception_handler(ApiFailure)
@@ -205,7 +206,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
     def assistant(body:Message,request:Request):
         found=session(request)
         if found and not check_csrf(request,found[1]): raise ApiFailure('CSRF',403)
-        principal=('user:'+str(found[1]['user_id'])) if found else ('ip:'+(request.client.host if request.client else 'unknown'))
+        principal=('user:'+str(found[1]['user_id'])) if found else ('ip:'+client_ip(request,vercel=vercel_proxy))
         rate_limit('assistant:'+principal,30)
         snap=snapshot(); svc=service(snap); ctx=None
         if found:
@@ -217,7 +218,12 @@ def install_academic(app,engine,session,check_csrf,rate_secret):
                 if exc.code!='NO_CAREER': raise
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         try:
-            return {'respuesta':Asistente(svc).responder(body.mensaje,ctx)}
+            answer=Asistente(svc).responder(body.mensaje,ctx)
+            generation=(answer.get('datos') or {}).get('generacion')
+            if found and generation and generation.get('periodo')==snap['term_id']:
+                for schedule in generation.get('horarios',[]):
+                    schedule['comprobante_puntaje']=score_proof(found[1]['user_id'],snap,schedule['nrcs'],schedule['puntaje'])
+            return {'respuesta':answer}
         finally:
             generation_slots.release()
     app.include_router(router)

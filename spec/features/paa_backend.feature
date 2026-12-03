@@ -1,4 +1,15 @@
 Feature: Backend persistente de PAA
+  Scenario: La identidad de red solo procede de un proxy configurado
+    Given una solicitud directa con cabeceras reenviadas manipuladas
+    Then el límite de autenticación usa la IP de la conexión
+    Given una solicitud servida por la integración configurada de Vercel
+    Then el límite utiliza la IP validada que proporciona Vercel
+
+  Scenario: Conservar el puntaje del horario generado por el asistente
+    Given un usuario autenticado obtiene horarios mediante el asistente
+    When confirma guardar uno con el comprobante emitido para su sesión
+    Then el horario guardado conserva el puntaje calculado
+
   Scenario: Registrar otra cuenta después de cerrar sesión
     Given un usuario cierra sesión y aparece el formulario de inicio de sesión
     When abre el registro y completa el formulario de la nueva cuenta

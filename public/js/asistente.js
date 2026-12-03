@@ -216,7 +216,7 @@ export function montarAsistente() {
           if (!(await confirmar(`¿Guardar el horario #${h.posicion} (${h.creditos} créditos) en «Mis horarios»?`, "Guardar"))) return;
           try {
             await api.guardarHorario({ nombre: `Asistente #${h.posicion}`, periodo: r.datos.generacion.periodo,
-              nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje });
+              nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
             b.disabled = true; b.textContent = "Guardado";
             toast("Horario guardado");
           } catch (e) { toast(e.message, "error"); }
