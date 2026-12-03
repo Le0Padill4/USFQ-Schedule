@@ -2,6 +2,10 @@
 
 ## Decisión definitiva (2026-12-02)
 
+El catálogo funcional se carga con `--catalog-mode authorized` en un entorno de acceso autorizado. El nombre docente viaja por FastAPI, Gastón y MCP porque es un campo académico de la sección. Las capturas con nombres o registros completos se conservan de forma privada. Mantener los archivos fuera de Git también exige cuidar dónde se publica la API. La instancia pública de Vercel tenía un catálogo de CI en la comprobación de esta restauración. El catálogo recuperado se verificó localmente.
+
+
+
 **Solicitud.** El profesor del curso pidió que los nombres reales de los docentes aparezcan asociados a sus clases en la aplicación. La solicitud se recibió a través del equipo (I1). No hay un documento escrito del profesor en el repositorio; si existe uno, debe enlazarse aquí.
 
 **Fuente de los nombres.** Son los que publica el catálogo de cursos de la USFQ (`catalogodecursos.usfq.edu.ec`) para el período, junto a cada NRC. No se agrega ningún otro dato del docente: ni correo, ni ID Banner, ni foto, ni valoraciones.
@@ -10,7 +14,7 @@
 
 | Dónde | Docentes |
 |---|---|
-| Catálogo funcional autorizado de la aplicación (PostgreSQL de la demo o del despliegue) | **Nombres reales**, tal como los publica el catálogo. Se importan con `python -m persistence.import_cli … --docentes-autorizados` y se validan con el skill en modo `--catalogo-autorizado`. |
+| Catálogo funcional autorizado de la aplicación (PostgreSQL del entorno privado) | **Nombres reales**, tal como los publica el catálogo. Se importan con `python -m persistence.import_cli … --catalog-mode authorized` y se validan con el skill en modo `--catalogo-autorizado`. |
 | Búsqueda, filtro y preferencias por docente; Gastón | Funcionan igual con nombres reales o con seudónimos: usan la etiqueta del catálogo cargado. |
 | `public/data/oferta.json`, pruebas, fixtures y capturas del repositorio público | Siguen con seudónimos («Docente Sintético NNN»). |
 | Estudiantes, cuentas de prueba y fixtures | Siempre sintéticos. |
@@ -24,10 +28,10 @@ python scripts/oferta/normalizar_oferta.py exportacion.json --docentes reales --
 python .claude/skills/usfq-catalog-validator/scripts/validar_catalogo.py data/privado/oferta_202620.json \
     --malla public/data/mallas.json --catalogo-autorizado
 USFQ_DATABASE_URL=postgresql+psycopg://… python -m persistence.import_cli --mallas public/data/mallas.json \
-    --oferta data/privado/oferta_202620.json --expected-offerings N --expected-courses '{"1CMP":…}' --docentes-autorizados
+    --oferta data/privado/oferta_202620.json --expected-offerings N --expected-courses '{"1CMP":…}' --catalog-mode authorized
 ```
 
-Sin `--docentes-autorizados`, el importador mantiene el comportamiento anterior y rechaza cualquier docente que no sea seudónimo (`DATO_PERSONAL`). La prueba `integration_tests/test_u2_import.py::test_authorized_teacher_names_only_with_explicit_flag` lo verifica con nombres inventados.
+El modo sintético de la CLI, sin la bandera histórica `--docentes-autorizados`, exige las etiquetas seudónimas (`DATO_PERSONAL`). La prueba `integration_tests/test_u2_import.py::test_authorized_teacher_names_only_with_explicit_flag` lo verifica con nombres inventados.
 
 **Lo que no se hace:**
 - No se reescribe el historial de Git ni se eliminan referencias remotas.

@@ -1,6 +1,8 @@
 """Read-only access to published catalogs; algorithms stay in services/domain."""
 from sqlalchemy import text
 
+CATALOG_SOURCES = ('synthetic', 'authorized')
+
 class CatalogRepository:
     def __init__(self,engine): self.engine=engine
 
@@ -49,6 +51,30 @@ class CatalogRepository:
         result={}
         for row in self._rows("SELECT r.kind,r.value FROM offering_restriction r JOIN catalog_snapshot s ON s.id=r.snapshot_id WHERE s.term_id=:term AND s.status='published' AND r.nrc=:nrc ORDER BY r.kind,r.position",term=term,nrc=nrc): result.setdefault(row['kind'],[]).append(row['value'])
         return result
+
+    def published_snapshot(self,term=None,source=None,connection=None):
+        query = text(
+            "SELECT id,term_id,curriculum_id,source FROM catalog_snapshot WHERE status='published' "
+            "AND (CAST(:term AS text) IS NULL OR term_id=:term) "
+            "AND (CAST(:source AS text) IS NULL OR source=:source) ORDER BY created_at DESC,id DESC LIMIT 1"
+        )
+        params = {'term':term, 'source':source}
+        if connection is not None:
+            return connection.execute(query,params).mappings().first()
+        with self.engine.connect() as connection:
+            return connection.execute(query,params).mappings().first()
+
+    def curriculum_has_career(self,connection,curriculum,career):
+        return connection.execute(text(
+            'SELECT EXISTS (SELECT 1 FROM career WHERE snapshot_id=:id AND code=:career)'
+        ), {'id':curriculum,'career':career}).scalar_one()
+
+    def progress_codes(self,connection,curriculum,career):
+        return set(connection.execute(text(
+            'SELECT code FROM curriculum_course WHERE snapshot_id=:id AND career_code=:career '
+            'UNION SELECT code FROM requirement_alternative WHERE snapshot_id=:id AND career_code=:career '
+            "AND code !~ '^[A-Z]+>=[0-9]+$'"
+        ), {'id':curriculum,'career':career}).scalars())
 
     def service_catalog(self,term):
         """Build the existing service types after the sanitized U1 tree is integrated."""

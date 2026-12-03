@@ -54,7 +54,10 @@ INVOCACIONES = {
 
 def entorno_servidor(**extra) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("USFQ_")}
-    env.update({"USFQ_MCP_DATABASE_URL": URL_PG} if URL_PG else {"USFQ_MCP_FUENTE": "archivos"})
+    if URL_PG:
+        env.update(USFQ_MCP_DATABASE_URL=URL_PG, USFQ_CATALOG_MODE="synthetic")
+    else:
+        env.update(USFQ_MCP_FUENTE="archivos")
     env.update(extra)
     return env
 

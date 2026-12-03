@@ -101,7 +101,14 @@ def seudonimizar(ofertas: list[dict], semilla: int | None = None) -> None:
         o["docente"] = " / ".join(o["docentes"])
 
 
-def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos", semilla: int | None = None) -> dict:
+def _valor_publicado(value):
+    return int(value) if value is not None and str(value).strip() else None
+
+
+def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos", semilla: int | None = None,
+               alcance: str = "mallas") -> dict:
+    if alcance not in ("mallas", "areas"):
+        raise ValueError("alcance debe ser mallas o areas")
     malla = {c["code"] for d in mallas["careers"].values() for c in d["courses"]}
     permitidos = malla | set(EXTRAS)
     periodo = str(exportacion["periodo"])
@@ -114,23 +121,34 @@ def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos
             continue
         catalogo = str(rec["code_numb"]).replace("-", " ").strip()
         codigo = codigo_malla(catalogo, malla)
-        if codigo not in permitidos:
+        if alcance == "mallas" and codigo not in permitidos:
             continue
         docentes = [str(p).strip() for p in rec.get("profesores") or [] if str(p).strip()]
         if any("@" in p for p in docentes):
             raise ValueError(f"NRC {rec['nrc']}: la exportación trae correos; solo se aceptan nombres")
-        bloques = horarios(rec.get("reuniones"))
+        reuniones = rec.get("reuniones") or []
+        bloques = horarios(reuniones)
+        ubicaciones = [
+            {k: str(r[k]).strip() for k in ("campus", "edificio", "aula") if r.get(k)}
+            for r in reuniones if any(str(r.get(campo) or "").strip() for campo, _ in DIAS)
+        ]
         item = {
             "nrc": str(rec["nrc"]), "codigo": codigo, "nombre": rec.get("nombre_curso", ""),
             "tipo": rec.get("tipo", ""), "paralelo": str(rec.get("seq_num", "")),
             "creditos": int(rec.get("creditos") or 0),
-            "cupos": int(rec.get("maximo_registrados") or 0), "inscritos": int(rec.get("numero_registrados") or 0),
+            "cupos": _valor_publicado(rec.get("maximo_registrados")),
+            "inscritos": _valor_publicado(rec.get("numero_registrados")),
             "lugar": bloques[0]["lugar"] if bloques else "",
             "horarios": [{k: b[k] for k in ("dias", "inicio", "fin")} for b in bloques],
             "docentes": docentes, "docente": " / ".join(docentes),
             "liga": rec.get("liga") or "", "vinculos": codigos_liga(rec.get("liga")),
             "restricciones": restricciones(rec.get("restricciones")),
         }
+        if any(ubicaciones):
+            item["ubicaciones"] = ubicaciones
+        for campo in ("campus", "modalidad"):
+            if rec.get(campo):
+                item[campo] = str(rec[campo]).strip()
         if catalogo != codigo:
             item["codigo_catalogo"] = catalogo
         ofertas.append(item)
@@ -147,9 +165,9 @@ def normalizar(exportacion: dict, mallas: dict, modo_docentes: str = "sinteticos
                      "REALES: importación privada; no subir al repositorio (ver docs/privacidad_docentes.md)"),
         "fuente": "https://catalogodecursos.usfq.edu.ec (Oferta de cursos), consultado con sesión de estudiante",
         "consultado": exportacion.get("fin") or exportacion.get("inicio", ""),
-        "metodo": (f"{len(exportacion.get('areas', []))} consultas por área con 2 s de espera entre consultas; "
-                   "se conservan solo las materias de las mallas 1CMP y 1MAC y las optativas de gestión de "
-                   "proyectos de 1CMP."),
+        "metodo": (f"{len(exportacion.get('areas', []))} consultas por área; "
+                   + ("materias de 1CMP y 1MAC y optativas de gestión de proyectos de 1CMP."
+                      if alcance == "mallas" else "todos los NRC del período en las áreas exportadas.")),
         "campos": ("cupos = capacidad máxima de registro; inscritos = estudiantes registrados al momento de la "
                    "consulta; docentes = nombres que muestra el catálogo (lista vacía si no hay docente asignado); "
                    "liga = texto original de «Agrupado con»; vinculos = sus códigos; restricciones = bloques "
@@ -185,13 +203,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--periodo-nombre", default=None)
     p.add_argument("--docentes", choices=("sinteticos", "reales"), default="sinteticos",
                    help="sinteticos (por defecto, para el repositorio) o reales (solo importación privada)")
+    p.add_argument("--alcance", choices=("mallas", "areas"), default="mallas",
+                   help="areas conserva todo el período de la exportación, sin filtrar por las mallas")
     a = p.parse_args(argv)
     if a.docentes == "reales" and _dentro_del_repo(a.salida):
         p.error("los nombres reales solo se escriben fuera del repositorio o en data/privado/ (ignorado por git)")
     exportacion = json.loads(a.exportacion.read_text(encoding="utf-8"))
     if a.periodo_nombre:
         exportacion["periodo_nombre"] = a.periodo_nombre
-    datos = normalizar(exportacion, json.loads(a.mallas.read_text(encoding="utf-8")), a.docentes)
+    datos = normalizar(exportacion, json.loads(a.mallas.read_text(encoding="utf-8")), a.docentes, alcance=a.alcance)
     a.salida.parent.mkdir(parents=True, exist_ok=True)
     escribir(datos, a.salida)
     print(f"{len(datos['ofertas'])} secciones -> {a.salida}", file=sys.stderr)

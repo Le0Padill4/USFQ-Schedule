@@ -15,7 +15,8 @@ import threading
 import time
 from dataclasses import dataclass
 
-from services import ServicioAcademico
+from persistence.repository import CATALOG_SOURCES, CatalogRepository
+from services import ErrorServicio, ServicioAcademico
 
 PERIODO_POR_DEFECTO = "202620"
 VIGENCIA_SEGUNDOS = 120
@@ -47,7 +48,10 @@ class OrigenCatalogo:
 
     def __init__(self, entorno: dict | None = None):
         env = os.environ if entorno is None else entorno
-        self.periodo = env.get("USFQ_MCP_PERIODO", PERIODO_POR_DEFECTO)
+        self.periodo = env.get("USFQ_MCP_PERIODO") or env.get("USFQ_ACADEMIC_TERM", PERIODO_POR_DEFECTO)
+        self._source = env.get("USFQ_CATALOG_MODE", "authorized")
+        if self._source not in CATALOG_SOURCES:
+            raise ConfiguracionInvalida("USFQ_CATALOG_MODE debe ser authorized o synthetic")
         url = env.get("USFQ_MCP_DATABASE_URL", "")
         if url:
             self.fuente = Fuente("postgresql", self.periodo)
@@ -61,20 +65,24 @@ class OrigenCatalogo:
         self._lock = threading.Lock()
         self._servicio: ServicioAcademico | None = None
         self._cargado = 0.0
+        self._snapshot_id: int | None = None
 
     def servicio(self) -> ServicioAcademico:
         with self._lock:
-            if self._servicio is None or time.monotonic() - self._cargado > VIGENCIA_SEGUNDOS:
-                self._servicio = self._construir()
-                self._cargado = time.monotonic()
+            if self._motor is None:
+                if self._servicio is None or time.monotonic() - self._cargado > VIGENCIA_SEGUNDOS:
+                    self._servicio = ServicioAcademico()
+                    self._cargado = time.monotonic()
+                return self._servicio
+
+            repo = CatalogRepository(self._motor)
+            snapshot = repo.published_snapshot(self.periodo, self._source)
+            if snapshot is None:
+                raise ErrorServicio("CATALOG_NOT_READY", "El catálogo académico no está disponible.", 503)
+            if self._snapshot_id != snapshot["id"] or self._servicio is None:
+                self._servicio = ServicioAcademico(repo.service_catalog_snapshot(snapshot["id"]))
+                self._snapshot_id = snapshot["id"]
             return self._servicio
-
-    def _construir(self) -> ServicioAcademico:
-        if self._motor is None:
-            return ServicioAcademico()
-        from persistence.repository import CatalogRepository
-
-        return ServicioAcademico(CatalogRepository(self._motor).service_catalog(self.periodo))
 
     def cerrar(self) -> None:
         if self._motor is not None:

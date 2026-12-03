@@ -42,6 +42,19 @@ export function horarioTexto(reuniones) {
   return [...grupos].map(([h, d]) => `${d} ${h}`).join(" · ");
 }
 
+export function horarioSeccion(sec) {
+  const lugares = [...new Set(sec.reuniones.map((r) => [r.campus, r.edificio, r.aula].filter(Boolean).join(" ")).filter(Boolean))];
+  const bloques = lugares.length > 1
+    ? sec.reuniones.map((r) => `${r.dia_letra} ${r.inicio}–${r.fin} · ${[r.campus, r.edificio, r.aula].filter(Boolean).join(" ") || "Lugar no disponible"}`).join(" · ")
+    : horarioTexto(sec.reuniones);
+  const lugar = lugares.length > 1 ? "" : lugares[0] || sec.lugar || "Lugar no disponible";
+  return `${esc(bloques)}${lugar ? `<span class="reason info">${esc(lugar)}</span>` : ""}${sec.modalidad ? `<span class="small muted">${esc(sec.modalidad)}</span>` : ""}`;
+}
+
+export function cuposTexto(sec) {
+  return sec.disponibles == null ? "No disponible" : `${sec.disponibles}/${sec.cupos}`;
+}
+
 export function docentesTexto(sec) {
   return sec.docentes?.length ? sec.docentes.join(" / ") : "Sin docente asignado";
 }
@@ -80,7 +93,7 @@ export function calendario(bloques, { compacto = false } = {}) {
 export function bloquesDeSecciones(secciones) {
   return secciones.map((s) => ({
     titulo: `${s.codigo} · ${s.nrc}`,
-    detalle: `${s.componente}${s.lugar ? " · " + s.lugar : ""}`,
+    detalle: [s.componente, docentesTexto(s), s.lugar, cuposTexto(s)].filter(Boolean).join(" · "),
     reuniones: s.reuniones,
     marca: ["Ejercicios", "Laboratorio", "Práctica"].includes(s.componente) ? "block-comp" : "",
   }));

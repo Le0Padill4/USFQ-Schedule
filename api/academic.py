@@ -57,7 +57,7 @@ class Message(Input):
 class ApiFailure(Exception):
     def __init__(self,code,status=400,details=None): self.code,self.status,self.details=code,status,details
 
-def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False):
+def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False,catalog_source,academic_term):
     router=APIRouter(prefix='/api/v1'); repo=CatalogRepository(engine)
     generation_slots=threading.BoundedSemaphore(2)
     @app.exception_handler(ApiFailure)
@@ -82,17 +82,15 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         if write and not check_csrf(request,found[1]): raise ApiFailure('CSRF',403)
         return found[1]['user_id']
 
-    def snapshot(term=None,snapshot_id=None,connection=None):
-        sql="SELECT id,term_id,curriculum_id FROM catalog_snapshot WHERE "
-        if snapshot_id is None:
-            sql += "status='published' AND (CAST(:term AS text) IS NULL OR term_id=:term) ORDER BY created_at DESC,id DESC LIMIT 1"
-        else: sql += "id=:snapshot_id AND status IN ('published','retired')"
-        params={'term':term,'snapshot_id':snapshot_id}
-        if connection is not None: row=connection.execute(text(sql),params).mappings().first()
-        else:
-            with engine.connect() as c: row=c.execute(text(sql),params).mappings().first()
-        if not row: raise ApiFailure('UNKNOWN_TERM',404)
-        return dict(row)
+    def snapshot(term=None,connection=None):
+        if academic_term and term and term != academic_term:
+            raise ApiFailure('UNKNOWN_TERM',404)
+        row=repo.published_snapshot(term or academic_term,catalog_source,connection)
+        if not row:
+            if term and not academic_term and repo.published_snapshot(source=catalog_source,connection=connection):
+                raise ApiFailure('UNKNOWN_TERM',404)
+            raise ApiFailure('CATALOG_NOT_READY',503)
+        return row
 
     def service(snap):
         return ServicioAcademico(repo.service_catalog_snapshot(snap['id']))
@@ -111,7 +109,19 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     def state_for(uid,snap,conn=None,lock=False):
         p,passed,eq,prefs=user_state(uid,conn,lock)
-        if p['curriculum_id'] != snap['curriculum_id']: raise ApiFailure('CURRICULUM_MISMATCH',409)
+        if p['curriculum_id'] != snap['curriculum_id']:
+            def compatible(connection):
+                curriculum=snap['curriculum_id']
+                if catalog_source != 'authorized' or not repo.curriculum_has_career(connection,curriculum,p['career_code']):
+                    raise ApiFailure('CURRICULUM_MISMATCH',409)
+                return repo.progress_codes(connection,curriculum,p['career_code'])
+            if conn is not None:
+                allowed=compatible(conn)
+            else:
+                with engine.connect() as connection:
+                    allowed=compatible(connection)
+            passed=[code for code in passed if code in allowed]
+            eq={code:description for code,description in eq.items() if code in allowed}
         return p,passed,eq,prefs
 
     def score_proof(uid,snap,nrcs,score):
@@ -166,11 +176,14 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     def list_schedules(uid):
         with engine.connect() as c:
-            rows=c.execute(text('SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id WHERE h.user_id=:uid ORDER BY h.created_at DESC'),{'uid':uid}).mappings().all()
+            rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
+                                "(s.status!='published' OR s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term)) AS historical "
+                                "FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
+                                "WHERE h.user_id=:uid ORDER BY h.created_at DESC"),{'uid':uid,'source':catalog_source,'term':academic_term}).mappings().all()
             out=[]
             for row in rows:
                 nrcs=c.execute(text('SELECT nrc FROM saved_schedule_offering WHERE schedule_id=:id ORDER BY nrc'),{'id':row['id']}).scalars().all()
-                out.append({'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':nrcs,'origen':row['origin'],'puntaje':row['score'],'creado':row['created_at'].isoformat()})
+                out.append({'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':nrcs,'origen':row['origin'],'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical']})
             return out
     @router.get('/me/schedules')
     def schedules(request:Request): return list_schedules(identity(request))
@@ -199,7 +212,20 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             sid=c.execute(text('SELECT snapshot_id FROM saved_schedule WHERE id=:id AND user_id=:uid'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
         if sid is None: raise ApiFailure('NOT_FOUND',404)
         item=next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
-        snap=snapshot(snapshot_id=sid); item['detalle']=valid(service(snap),snap,state_for(uid,snap),item['nrcs']); return item
+        active=repo.published_snapshot(item['periodo'],catalog_source)
+        item['historico']=item['historico'] or active is None or active['id'] != sid
+        if item['historico']:
+            item['detalle']=None
+            if catalog_source == 'synthetic':
+                with engine.connect() as connection:
+                    archived=connection.execute(text(
+                        "SELECT id,term_id,curriculum_id FROM catalog_snapshot WHERE id=:id AND source='synthetic'"
+                    ), {'id':sid}).mappings().first()
+                if archived:
+                    item['detalle']=valid(service(archived),archived,state_for(uid,archived),item['nrcs'])
+        else:
+            item['detalle']=valid(service(active),active,state_for(uid,active),item['nrcs'])
+        return item
     @router.delete('/me/schedules/{schedule_id}',status_code=204)
     def delete_schedule(schedule_id:uuid.UUID,request:Request):
         uid=identity(request,True)
@@ -221,7 +247,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             try:
                 p,passed,eq,prefs=state_for(found[1]['user_id'],snap)
                 profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing'],'nickname':p['nickname']}
-                ctx=contexto_desde_perfil(profile,passed,eq,prefs,list_schedules(found[1]['user_id']),snap['term_id'])
+                ctx=contexto_desde_perfil(profile,passed,eq,prefs,[h for h in list_schedules(found[1]['user_id']) if not h['historico'] and h['periodo']==snap['term_id']],snap['term_id'])
             except ApiFailure as exc:
                 if exc.code!='NO_CAREER': raise
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)

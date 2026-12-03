@@ -1,5 +1,23 @@
 # Fuentes académicas y oferta — investigación inicial I2
 
+## Catálogo funcional recuperado — 3 de diciembre de 2026
+
+| Conjunto | Fuente, fecha y alcance |
+|---|---|
+| 1CMP | [Malla digital oficial de Ingeniería en Ciencias de la Computación](https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1CMP). Snapshot de malla del 1 de diciembre de 2026 05:16 UTC. 54 entradas, 46 materias concretas y 8 casillas curriculares. |
+| 1MAC | [Malla digital oficial de Matemáticas Aplicadas y Computación](https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1MAC&out=1). Mismo snapshot, 53 entradas, 46 materias concretas y 7 casillas curriculares. La [página de la carrera](https://www.usfq.edu.ec/es/oferta-academica/pregrado/ingenieria-en-matematicas-aplicadas-y-computacion-mac) usa «Ingeniería en Matemáticas Aplicadas y Computación». |
+| Oferta recuperada | [Catálogo de cursos USFQ](https://catalogodecursos.usfq.edu.ec/dashboard/home), período `202620`, consulta del 1 de diciembre de 2026 19:11 UTC. JSON histórico de 631 NRC, 64 códigos y 223 nombres distintos, con 554 NRC con un docente, 3 con dos y 74 sin docente asignado. 613 NRC tienen bloques y 605 tienen lugar. |
+| Extracción de mayor alcance | 1.164 NRC de 284 materias en las 19 áreas documentadas, según el registro histórico de importación. La normalización conservó las materias de las mallas y cinco optativas de gestión de proyectos, mapeó el sufijo inglés `E` al código base cuando correspondía y filtró otros cursos. La diferencia aritmética es de 533 NRC. Falta el archivo de 1.164 para identificar todas las exclusiones y validar si hay clases pertinentes que faltan. Las 19 áreas fueron una selección del catálogo institucional. |
+
+La comparación actual contra ambas mallas digitales verificó los códigos y créditos de las 92 entradas de materias concretas. El texto de `FIS 2701` en 1CMP difiere en un espacio antes de `+Lab/Ej`. Se contrastaron también 61 consultas oficiales de prerrequisitos de materias distintas. La lógica AND/OR de las 92 entradas coincidió con el snapshot recuperado. Las notas mínimas, correquisitos y equivalencias necesitan el detalle publicado correspondiente, y una alternativa de prerrequisito por sí sola no acredita una equivalencia.
+
+Se conservaron todos los docentes y bloques que figuran en el JSON recuperado, sus NRC, paralelos, cupos, inscritos, tipos, códigos de vinculación y restricciones. En esta versión, `lugar` es el lugar combinado de la primera reunión. Campus, modalidad, edificios y aulas por bloque requieren una exportación con esos campos. Una nueva normalización admite esos datos si se reciben explícitamente. La oferta refleja la consulta original y los cupos pueden haber variado.
+
+El profesor pidió mostrar los nombres publicados asociados a los NRC. La evidencia de esta instrucción es el registro del integrante I1 en [PR #60](https://github.com/Le0Padill4/USFQ-Schedule/pull/60). Los archivos recuperados se usan en el entorno funcional autorizado, fuera de Git. La redistribución pública se evalúa por separado.
+
+## Investigación histórica
+
+
 Consulta: 25 de noviembre de 2026 (hora de Ecuador). Este documento registra
 observaciones, no autoriza recolección automatizada ni afirma que los datos
 obtenidos sean completos. El MVP solo permite elegir las carreras 1CMP y 1MAC;

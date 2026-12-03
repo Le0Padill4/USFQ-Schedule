@@ -6,6 +6,16 @@ Planificador académico para explorar una malla de la USFQ, registrar materias a
 
 ## Equipo y alcance
 
+Para el entorno funcional, usa el catálogo académico autorizado de 1CMP y 1MAC en PostgreSQL. `compose.u4.yml` requiere un directorio de importación privado y los conteos revisados. Si falta el snapshot del período configurado, la API devuelve `CATALOG_NOT_READY` y la web muestra el error.
+
+- [Fuentes, alcance y cifras](docs/fuentes_academicas.md)
+- [Importación transaccional y ejecución privada](docs/u2_importacion.md)
+- [MCP de solo lectura](docs/mcp.md)
+
+La recuperación local del período **202620**, Segundo Semestre 2026/2027, contiene **631 NRC de 64 códigos de oferta**, **223 docentes distintos** y **107 entradas de malla**. Son datos de la consulta del 1 de diciembre de 2026. La exportación histórica de **1.164 NRC en 19 áreas** tiene un alcance distinto y sigue pendiente de recuperación como archivo verificable.
+
+
+
 La pareja de Programación Asistida de Aplicaciones (actualizada el 2026-12-01) es I1 Soaks2112 (web, importación, reglas y generador) e I2 Le0Padill4 (PostgreSQL, FastAPI, autenticación, MCP e infraestructura); ver `docs/DIVISION_TRABAJO.md`. Antes de esa fecha se registraba así: El usuario autoriza que el equipo trabaje como trío; la rúbrica entregada indica parejas, así que la aceptación académica del trío queda pendiente de confirmación docente. El Integrante 3 participa en el motor académico, no en la nota de la aplicación por pareja.
 
 ## Decisiones

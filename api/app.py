@@ -90,7 +90,13 @@ def error(code,status,headers=None,details=None):
     return JSONResponse({'error':data},status_code=status,headers=headers)
 def token_hash(raw): return hashlib.sha256(raw.encode('ascii')).hexdigest()
 
-def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
+def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
+               catalog_source='synthetic', academic_term=None):
+    from persistence.catalog_import import TEACHER
+    from persistence.repository import CATALOG_SOURCES, CatalogRepository
+    if catalog_source not in CATALOG_SOURCES:
+        raise ValueError('USFQ_CATALOG_MODE debe ser authorized o synthetic')
+    repo = CatalogRepository(engine)
     origin=urlsplit(allowed_origin)
     if origin.scheme!='https' or not origin.hostname or origin.username or origin.password or origin.path or origin.query or origin.fragment or len(rate_secret)<32:
         raise ValueError('HTTPS origin and at least 32 bytes of rate secret required')
@@ -224,8 +230,12 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
 
     def profile_data(uid):
         with engine.connect() as c:
-            row=c.execute(text('SELECT p.nickname,p.career_code AS carrera,p.english_exempt_level AS ingles_exonerado,p.postgrad_exemption AS exoneracion_posgrado,p.class_standing AS nivel,p.onboarding_completed AS onboarding_completo,c.raw AS curriculum FROM user_profile p LEFT JOIN curriculum_snapshot c ON c.id=p.curriculum_id WHERE p.user_id=:uid'),{'uid':uid}).mappings().one()
-            value=dict(row); curriculum=value.pop('curriculum'); value['version_malla']=('malla-publica@'+curriculum.get('retrieved','sin-fecha')) if curriculum else None
+            row=c.execute(text('SELECT p.nickname,p.career_code AS carrera,p.english_exempt_level AS ingles_exonerado,p.postgrad_exemption AS exoneracion_posgrado,p.class_standing AS nivel,p.onboarding_completed AS onboarding_completo,p.curriculum_id FROM user_profile p WHERE p.user_id=:uid'),{'uid':uid}).mappings().one()
+            value=dict(row)
+            curriculum_id=active_curriculum(c,value.pop('curriculum_id'),value['carrera'])
+            curriculum=c.execute(text('SELECT raw FROM curriculum_snapshot WHERE id=:id'),
+                                 {'id':curriculum_id}).scalar_one_or_none()
+            value['version_malla']=('malla-publica@'+curriculum.get('retrieved','sin-fecha')) if curriculum else None
             return value
 
     @app.get('/api/v1/me/profile')
@@ -259,16 +269,17 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
                 else:
                     requested=values.get('version_malla')
                     if requested is None:
-                        record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career}).mappings().first()
+                        record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND s.source=:source AND (CAST(:term AS text) IS NULL OR s.term_id=:term) AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career,'source':catalog_source,'term':academic_term}).mappings().first()
                     else:
-                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id,cv.raw FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested}).mappings().all()
+                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id,cv.raw FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND s.source=:source AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested,'source':catalog_source}).mappings().all()
                         if len(versions)>1: return error('AMBIGUOUS_CURRICULUM',409)
                         record=versions[0] if versions else None
                     if not record: return error('UNKNOWN_CURRICULUM' if requested is not None else 'UNKNOWN_CAREER',422)
                     c.execute(text('UPDATE user_profile SET career_code=:career,curriculum_id=:curriculum WHERE user_id=:uid'),{'career':career,'curriculum':record['curriculum_id'],'uid':uid})
-                    ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
-                    removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
-                    ignored=sorted(set(ignored).union(removed_equiv))
+                    if career != current_career or catalog_source == 'synthetic':
+                        ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                        removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
+                        ignored=sorted(set(ignored).union(removed_equiv))
             elif 'version_malla' in values: return error('INVALID_INPUT',400)
             mapping={'nickname':'nickname','ingles_exonerado':'english_exempt_level','exoneracion_posgrado':'postgrad_exemption','nivel':'class_standing','onboarding_completo':'onboarding_completed'}
             for key,column in mapping.items():
@@ -277,6 +288,15 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
         if 'carrera' in values: result['ignoradas']=ignored
         return result
 
+    def active_curriculum(connection, curriculum, career):
+        if catalog_source != 'authorized':
+            return curriculum
+        published = repo.published_snapshot(academic_term,catalog_source,connection)
+        if published is None:
+            return curriculum
+        target = published['curriculum_id']
+        return target if repo.curriculum_has_career(connection,target,career) else curriculum
+
     @app.get('/api/v1/me/passed-courses')
     def get_progress(request:Request):
         found=session(request)
@@ -284,6 +304,18 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
         with engine.connect() as c:
             uid=found[1]['user_id']; passed=c.execute(text('SELECT course_code FROM user_passed_course WHERE user_id=:uid ORDER BY course_code'),{'uid':uid}).scalars().all()
             equivalents=c.execute(text('SELECT course_code,description FROM user_equivalence WHERE user_id=:uid ORDER BY course_code'),{'uid':uid}).all()
+            profile=c.execute(text('SELECT curriculum_id,career_code FROM user_profile WHERE user_id=:uid'),
+                              {'uid':uid}).mappings().one()
+            curriculum=active_curriculum(c,profile['curriculum_id'],profile['career_code'])
+            if catalog_source == 'authorized' and curriculum is not None:
+                allowed=repo.progress_codes(c,curriculum,profile['career_code'])
+                legacy=[code for code in passed if code not in allowed]
+                legacy_equivalents={code:description for code,description in equivalents if code not in allowed}
+                passed=[code for code in passed if code in allowed]
+                equivalents=[(code,description) for code,description in equivalents if code in allowed]
+                if legacy or legacy_equivalents:
+                    return {'aprobadas':passed,'equivalencias':dict(equivalents),
+                            'historial':{'aprobadas':legacy,'equivalencias':legacy_equivalents}}
         return {'aprobadas':passed,'equivalencias':dict(equivalents)}
 
     @app.put('/api/v1/me/passed-courses')
@@ -297,14 +329,17 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
         with engine.begin() as c:
             profile=c.execute(text('SELECT curriculum_id,career_code FROM user_profile WHERE user_id=:uid FOR UPDATE'),{'uid':uid}).mappings().one()
             if not profile['career_code']: return error('NO_CAREER',409)
-            allowed=set(c.execute(text('SELECT code FROM curriculum_course WHERE snapshot_id=:id AND career_code=:career'),{'id':profile['curriculum_id'],'career':profile['career_code']}).scalars())
-            allowed.update(c.execute(text("SELECT code FROM requirement_alternative WHERE snapshot_id=:id AND career_code=:career AND code !~ '^[A-Z]+>=[0-9]+$'"),{'id':profile['curriculum_id'],'career':profile['career_code']}).scalars())
+            curriculum=active_curriculum(c,profile['curriculum_id'],profile['career_code'])
+            allowed=repo.progress_codes(c,curriculum,profile['career_code'])
             if not set(codes)<=allowed: return error('UNKNOWN_COURSE',400)
-            c.execute(text('DELETE FROM user_passed_course WHERE user_id=:uid'),{'uid':uid})
-            c.execute(text('DELETE FROM user_equivalence WHERE user_id=:uid'),{'uid':uid})
+            params={'uid':uid,'allowed':sorted(allowed),'preserve':catalog_source=='authorized'}
+            c.execute(text('DELETE FROM user_passed_course WHERE user_id=:uid AND (NOT :preserve OR course_code=ANY(:allowed))'),params)
+            c.execute(text('DELETE FROM user_equivalence WHERE user_id=:uid AND (NOT :preserve OR course_code=ANY(:allowed))'),params)
             for code in body.aprobadas: c.execute(text('INSERT INTO user_passed_course(user_id,course_code) VALUES (:uid,:code)'),{'uid':uid,'code':code})
             for code,description in body.equivalencias.items(): c.execute(text('INSERT INTO user_equivalence(user_id,course_code,description) VALUES (:uid,:code,:description)'),{'uid':uid,'code':code,'description':description})
         return {'aprobadas':sorted(body.aprobadas),'equivalencias':body.equivalencias}
+
+    teacher_preferences=('profesores_preferidos','profesores_evitar')
 
     @app.get('/api/v1/me/preferences')
     def get_preferences(request:Request):
@@ -312,6 +347,9 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
         if not found: return error('NO_SESSION',401)
         with engine.connect() as c:
             stored=c.execute(text('SELECT data FROM user_preference WHERE user_id=:uid'),{'uid':found[1]['user_id']}).scalar_one_or_none()
+        if stored and catalog_source == 'authorized':
+            for field in teacher_preferences:
+                stored[field]=[name for name in stored.get(field,[]) if not TEACHER.fullmatch(name)]
         return stored or {'free_day':None,'minimize_days':False,'minimize_gaps':False,'preferred_ranges':[],'avoided_ranges':[],'dias_bloqueados':[],'profesores_preferidos':[],'profesores_evitar':[],'creditos_min':12,'creditos_max':16,'k':10}
 
     @app.put('/api/v1/me/preferences')
@@ -322,7 +360,17 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
         data=body.model_dump()
         if data['creditos_min']>data['creditos_max'] or any(not 0<=d<=6 for d in data['dias_bloqueados']) or any(r['inicio']>=r['fin'] for r in data['preferred_ranges']+data['avoided_ranges']) or any(len(n)>120 for n in data['profesores_preferidos']+data['profesores_evitar']): return error('INVALID_INPUT',422)
         with engine.begin() as c:
-            c.execute(text('INSERT INTO user_preference(user_id,data) VALUES (:uid,CAST(:data AS jsonb)) ON CONFLICT (user_id) DO UPDATE SET data=EXCLUDED.data'),{'uid':found[1]['user_id'],'data':json.dumps(data)})
+            persisted=data
+            if catalog_source == 'authorized':
+                uid=found[1]['user_id']
+                c.execute(text('SELECT user_id FROM user_profile WHERE user_id=:uid FOR UPDATE'),{'uid':uid})
+                previous=c.execute(text('SELECT data FROM user_preference WHERE user_id=:uid'),{'uid':uid}).scalar() or {}
+                persisted=dict(data)
+                for field in teacher_preferences:
+                    historic=[name for name in previous.get(field,[]) if TEACHER.fullmatch(name)]
+                    data[field]=[name for name in data[field] if not TEACHER.fullmatch(name)]
+                    persisted[field]=data[field]+historic
+            c.execute(text('INSERT INTO user_preference(user_id,data) VALUES (:uid,CAST(:data AS jsonb)) ON CONFLICT (user_id) DO UPDATE SET data=EXCLUDED.data'),{'uid':found[1]['user_id'],'data':json.dumps(persisted)})
         return data
 
     @app.get('/health')
@@ -331,12 +379,12 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False):
     @app.get('/ready')
     def ready():
         try:
-            with engine.connect() as c:
-                active=c.execute(text("SELECT EXISTS(SELECT 1 FROM catalog_snapshot WHERE status='published')")).scalar_one()
+            active=repo.published_snapshot(academic_term,catalog_source)
             return {'status':'ready'} if active else error('CATALOG_NOT_READY',503)
         except Exception:
             return error('DATABASE_NOT_READY',503)
 
     from api.academic import install_academic
-    install_academic(app,engine,session,check_csrf,rate_secret,vercel_proxy=vercel_proxy)
+    install_academic(app,engine,session,check_csrf,rate_secret,vercel_proxy=vercel_proxy,
+                     catalog_source=catalog_source,academic_term=academic_term)
     return app

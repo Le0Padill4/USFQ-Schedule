@@ -14,7 +14,8 @@ PERFIL = {"sintetico": True, "carrera": "1CMP", "aprobadas": ["ESL 0001", "ESL 0
 
 async def principal(imagen: str, url: str) -> int:
     p = StdioServerParameters(command="docker", args=["run", "--rm", "-i", "--network", "host", "--read-only",
-                                                      "--cap-drop", "ALL", "-e", f"USFQ_MCP_DATABASE_URL={url}",
+                                                      "--cap-drop", "ALL", "-e", "USFQ_CATALOG_MODE=synthetic",
+                                                      "-e", f"USFQ_MCP_DATABASE_URL={url}",
                                                       imagen])
     async with Client(p) as c:
         nombres = [t.name for t in (await c.list_tools()).tools]

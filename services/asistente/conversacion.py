@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 CODIGO = re.compile(r"^[A-Z0-9][A-Z0-9 ]{1,13}$")
 NRC = re.compile(r"^\d{3,6}$")
 INTENCIONES_CONOCIDAS = {
+    "oferta_secciones",
     "saludo", "presentacion", "agradecimiento", "despedida", "como_estas", "estas_ahi", "ayuda", "no_entiendo",
     "que_hago", "desconocido", "materias_disponibles", "por_que_bloqueada", "prerrequisitos", "ingles",
     "componentes", "generar", "horarios_guardados", "profesores", "profesor_horarios", "profesor_preferencia",

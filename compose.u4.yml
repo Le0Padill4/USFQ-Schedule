@@ -4,6 +4,8 @@ x-app: &app
   build: .
   image: usfq-schedule-u4:local
   environment: &app-env
+    USFQ_CATALOG_MODE: ${USFQ_CATALOG_MODE:-authorized}
+    USFQ_ACADEMIC_TERM: ${USFQ_ACADEMIC_TERM:-202620}
     USFQ_DATABASE_URL: ${USFQ_DATABASE_URL:?Configurar URL privada del PostgreSQL aislado}
     USFQ_ALLOWED_ORIGIN: ${USFQ_ALLOWED_ORIGIN:?Configurar origen HTTPS exacto}
     USFQ_RATE_SECRET: ${USFQ_RATE_SECRET:?Configurar secreto aleatorio privado}
@@ -32,7 +34,7 @@ services:
     restart: "no"
   importer:
     <<: *app
-    command: ["python", "-m", "persistence.import_cli", "--mallas", "/catalog/mallas.json", "--oferta", "/catalog/oferta.json", "--expected-offerings", "${USFQ_EXPECTED_OFFERINGS:?}", "--expected-courses", "${USFQ_EXPECTED_COURSES:?}"]
+    command: ["python", "-m", "persistence.import_cli", "--catalog-mode", "${USFQ_CATALOG_MODE:-authorized}", "--mallas", "/catalog/mallas.json", "--oferta", "/catalog/oferta.json", "--expected-offerings", "${USFQ_EXPECTED_OFFERINGS:?}", "--expected-courses", "${USFQ_EXPECTED_COURSES:?}"]
     volumes:
       - ${USFQ_CATALOG_DIR:?Directorio revisado requerido}:/catalog:ro
     depends_on:
@@ -50,6 +52,21 @@ services:
       retries: 12
     restart: unless-stopped
     mem_limit: 768m
+  mcp:
+    profiles: [mcp]
+    build:
+      context: .
+      dockerfile: servidor_mcp/Dockerfile
+    environment:
+      USFQ_CATALOG_MODE: ${USFQ_CATALOG_MODE:-authorized}
+      USFQ_ACADEMIC_TERM: ${USFQ_ACADEMIC_TERM:-202620}
+      USFQ_MCP_DATABASE_URL: ${USFQ_MCP_DATABASE_URL:-}
+    networks: [backend]
+    depends_on:
+      importer: {condition: service_completed_successfully}
+    stdin_open: true
+    read_only: true
+    cap_drop: [ALL]
   frontend:
     image: nginx:1.27.5-alpine
     volumes:

@@ -4,7 +4,7 @@ import { api, configurada, modo } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, confirmar, docentesTexto, errorHtml, esc,
-  horarioTexto, toast, vacio,
+  horarioSeccion, cuposTexto, toast, vacio,
 } from "./ui.js";
 
 const app = document.getElementById("app");
@@ -33,6 +33,7 @@ async function cargarBase() {
   const p = E.carreras.periodos?.[0];
   E.periodo = p?.id ?? null;
   E.periodoNombre = p?.nombre ?? "";
+  E.consultado = p?.consultado ?? "";
 }
 async function cargarPerfil() {
   E.perfil = await api.perfil();
@@ -185,7 +186,7 @@ function vistaRegistro() {
   app.innerHTML = `<section class="auth card hero">
     <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
     <h1>Crea tu cuenta</h1>
-    <p class="muted">Cuenta propia del planificador (para la demo de PAA, una cuenta sintética).
+    <p class="muted">Crea una cuenta propia del planificador.
       No uses tu contraseña institucional.</p>
     <form id="f-reg" class="form" novalidate>
       <label class="field">Usuario<input name="usuario" autocomplete="username" required pattern="[a-z0-9._-]{3,40}">
@@ -339,7 +340,7 @@ async function vistaPanel() {
     </section>
     <section class="card"><div class="row between"><h2>Horarios guardados</h2><a href="#/horarios" class="small">Ver todos</a></div>
       ${horarios.length ? `<ul class="lista">${horarios.slice(0, 3).map((h) => `<li><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC · ${h.origen}</span></li>`).join("")}</ul>`
+        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>`
         : `<p class="muted">Todavía no guardaste horarios.</p>`}
     </section>
     ${E.eleg.avisos.length ? `<div class="notice"><strong>Revisa tu progreso</strong><ul>${E.eleg.avisos.map((a) =>
@@ -436,6 +437,7 @@ async function vistaClases() {
     app.innerHTML = `<div class="grid-2">
       <section>
         <div class="card"><h1>Clases y NRC · ${esc(E.periodoNombre)}</h1>
+          ${E.consultado ? `<p class="muted small">Oferta consultada el ${esc(new Date(E.consultado).toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" }))}. Los cupos pueden cambiar durante la inscripción.</p>` : ""}
           <p class="muted small">Por defecto solo ves las materias que puedes tomar. Al elegir una teoría se añaden sus ejercicios o laboratorios vinculados.</p>
           <div class="row">
             <input class="search" id="buscar" placeholder="Buscar materia" value="${esc(texto)}" aria-label="Buscar materia">
@@ -476,9 +478,9 @@ async function vistaClases() {
         const enSel = elegido?.nrcs.includes(s.nrc);
         const esPrincipal = s.componente === principal;
         return `<tr class="${enSel ? "sel" : ""}"><td class="num"><b>${esc(s.nrc)}</b><span class="small muted"> P${esc(s.paralelo)}</span></td>
-          <td>${esc(s.componente)}</td><td>${esc(horarioTexto(s.reuniones))}${s.lugar ? `<span class="reason info">${esc(s.lugar)}</span>` : ""}</td>
+          <td>${esc(s.componente)}</td><td>${horarioSeccion(s)}</td>
           <td class="${s.docentes.length ? "" : "muted"}">${esc(docentesTexto(s))}</td>
-          <td><span class="seats ${s.disponibles ? "" : "zero"}">${s.disponibles}</span>/${s.cupos}</td>
+          <td>${esc(cuposTexto(s))}</td>
           <td class="small">${s.vinculos.length ? esc(s.vinculos.join(" · ")) : "—"}</td>
           <td>${enSel ? `<span class="tag tag-black">Elegido</span>` : esPrincipal && s.reuniones.length ?
             `<button class="btn btn-sm ${s.disponibles ? "btn-red" : ""}" data-elegir="${esc(s.nrc)}">Elegir</button>` :
@@ -566,13 +568,15 @@ async function vistaClases() {
     return `<div class="card"><h2>Tu selección</h2>
       ${E.seleccion.length ? E.seleccion.map((s) => `<div class="sel-item"><div class="grow"><b>${esc(s.codigo)}</b>
         <span class="small muted">${creditosDe(s.codigo)} cr.</span><br><span class="small">${esc(s.nrcs.join(" + "))}</span>
+        <ul class="small">${(s.secciones || []).map((sec) => `<li><b>NRC ${esc(sec.nrc)} · ${esc(sec.componente)}</b>
+          ${horarioSeccion(sec)}<br>${esc(docentesTexto(sec))} · Cupos ${esc(cuposTexto(sec))}</li>`).join("")}</ul>
         ${s.alternativas?.length ? `<label class="small field">Cambiar componentes<select data-alt="${esc(s.codigo)}">
           <option value="${esc(s.nrcs.join("+"))}">${esc(s.nrcs.join(" + "))} (actual)</option>
           ${s.alternativas.map((a) => `<option value="${esc(a.join("+"))}">${esc(a.join(" + "))}</option>`).join("")}</select></label>` : ""}</div>
         <button class="btn btn-sm btn-ghost" data-quitar="${esc(s.codigo)}" aria-label="Quitar ${esc(s.codigo)}">✕</button></div>`).join("")
         : `<p class="muted small">Elige una teoría en la lista para empezar.</p>`}
       <div class="total"><span>Créditos</span><span class="${creditos > 16 || (creditos && creditos < 12) ? "seats zero" : ""}">${creditos} / 12–16</span></div>
-      ${v ? (v.valido ? `<p class="ok small">✓ Sin cruces, con cupo y vinculaciones correctas.</p>` :
+      ${v ? (v.valido ? `<p class="ok small">✓ Sin cruces y con vinculaciones correctas. ${secciones.some((s) => s.disponibles == null) ? "Cupos por confirmar." : "Cupos según la última consulta."}</p>` :
         `<ul class="problemas small">${v.problemas.map((p) => `<li><b>${esc(p.tipo.replace("_", " "))}:</b> ${esc(p.mensaje)}</li>`).join("")}</ul>`) : ""}
       ${v?.restricciones_sin_verificar?.length ? `<p class="small muted">Sin verificar: ${esc(v.restricciones_sin_verificar.join("; "))}</p>` : ""}
       ${calendario(bloquesDeSecciones(secciones), { compacto: true })}
@@ -597,7 +601,7 @@ async function vistaGenerar() {
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
     <p class="muted small">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.
-      Solo usa materias disponibles, componentes vinculados y NRC con cupo.</p>
+      Usa materias disponibles, componentes vinculados y los cupos de la última consulta. Los cupos sin publicar quedan por confirmar.</p>
     <form id="f-gen">
       <h3>Materias</h3>
       ${disponibles.length ? `<div class="tabla-materias">${disponibles.map((m) => `<label class="check">
@@ -694,7 +698,7 @@ function pintarResultados(res) {
       ${h.profesores_preferidos.length ? `<li>Profesores preferidos: ${esc(h.profesores_preferidos.join(", "))}</li>` : ""}</ul>
     <table class="nrc"><thead><tr><th>Materia</th><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
     ${h.materias.flatMap((m) => m.secciones.map((s, i) => `<tr><td>${i === 0 ? `<b>${esc(m.codigo)}</b> ${esc(m.nombre)}` : `<span class="small muted">↳ ${esc(s.componente)}</span>`}</td>
-      <td class="num">${esc(s.nrc)}</td><td>${esc(horarioTexto(s.reuniones))}</td><td>${esc(docentesTexto(s))}</td><td>${s.disponibles}/${s.cupos}</td></tr>`)).join("")}
+      <td class="num">${esc(s.nrc)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`)).join("")}
     </tbody></table>
     ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
   </article>`).join("")}`;
@@ -720,7 +724,7 @@ async function vistaHorarios() {
   const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
   app.innerHTML = `<div class="grid-2"><section class="card"><h1>Mis horarios</h1>
     ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}"><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>`
+      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>`
       : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
     </section><section id="det">${id ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
   if (!id) return;
@@ -729,12 +733,14 @@ async function vistaHorarios() {
     const d = h.detalle;
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
+      ${h.historico ? `<p class="notice">Histórico. Sus NRC se guardaron con una versión anterior. Por confirmar en la oferta vigente.</p>
+        <p class="small">NRC registrados: ${esc(h.nrcs.join(", "))}</p>` : `
       <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
       ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul></div>`}
       ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-      <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th></tr></thead><tbody>
-      ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${esc(horarioTexto(s.reuniones))}</td><td>${esc(docentesTexto(s))}</td></tr>`).join("")}
-      </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}</div>`;
+      <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
+      ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`).join("")}
+      </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}`}</div>`;
     app.querySelector("#borrar").addEventListener("click", async () => {
       if (!(await confirmar(`¿Eliminar «${h.nombre}»?`, "Eliminar"))) return;
       await api.borrarHorario(h.id);
