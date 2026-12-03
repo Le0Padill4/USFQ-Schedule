@@ -78,3 +78,33 @@ El umbral de CI es 80 %: `--fail-under=80`.
 - **`herramientas.py`:** subió de 70 % a 96 % con `tests/test_i1_mcp_herramientas.py`, los 17 casos de conformidad documentados para el MCP de I2.
 - **`servidor_dev.py`:** la suite HTTP `tests/aceptacion/test_api_http.py` lo ejercita como subproceso, igual que los e2e, así que tampoco se mide. Corre en el job `paa-calidad`.
 - **JavaScript (`public/js`):** no se mide. Está cubierto funcionalmente por las pruebas e2e.
+
+## Actualización 2026-12-02: MCP y aceptación real
+
+| Comprobación | Dónde | Resultado verificado |
+|---|---|---|
+| Linter sobre `servidor_mcp`, `tests/mcp`, `scripts/mcp` y `services/asistente` | `ruff.toml`, `mcp.yml` | All checks passed (local y CI #54) |
+| Protocolo MCP con un cliente real, contra PostgreSQL 16 y el rol de solo lectura | `tests/mcp/test_protocolo_mcp.py` | 14/14 (local y CI #54, este con autenticación por contraseña) |
+| Conformidad de las herramientas | `tests/test_i1_mcp_herramientas.py` | 17 casos OK |
+| Build y humo del contenedor MCP | `servidor_mcp/Dockerfile`, `scripts/mcp/humo_contenedor.py` | OK en CI #54 (no hay Docker local) |
+| Aceptación HTTP contra FastAPI #52 | `tests/aceptacion/test_api_http.py` | 13/13 (ejecutado por I1 el 2026-12-02) |
+| Regresión de la transición de rutas | `tests/e2e/test_transicion_rutas.py` | Falla sin la corrección y pasa con ella (#55) |
+| Suite estricta | `scripts/run_unittest_ci.py` | 235 OK |
+
+El job de cobertura (`paa-calidad`) no mide `servidor_mcp`, porque se ejecuta como subproceso en las pruebas de protocolo, igual que el adaptador en los e2e.
+
+## Actualización 2026-12-02 (cierre): Gastón, concurrencia del MCP y docentes autorizados
+
+| Comprobación | Dónde | Resultado verificado (local) |
+|---|---|---|
+| Suite estricta con Gastón | `scripts/run_unittest_ci.py` en #59 | 262 OK |
+| Cobertura de ramas, igual que en `paa-calidad` | #59 | 83 % en total (umbral 80); `conversacion.py` 100 %, `asistente.py` 80 % |
+| Gastón: unidad | `tests/test_i1_gaston.py` | 25 OK, 60 subpruebas |
+| Gastón: E2E con el adaptador | `tests/e2e/test_gaston.py`, `tests/e2e/test_asistente.py` | OK en 3 ejecuciones seguidas cada uno |
+| Gastón contra el backend real | `test_asistente.py` y `test_web_cuentas.py` contra uvicorn (HTTPS) + PostgreSQL 16 con el catálogo sintético del CI | OK |
+| Recorte de la mascota | `scripts/recursos/recortar_mascota.py --verificar` | Esquinas transparentes, menos del 2 % de halo y cuerpo opaco en los 3 fotogramas |
+| Concurrencia del MCP | `tests/mcp/test_concurrencia_mcp.py` (#54, `aa4cf90`) | 5/5, estable en 5 ejecuciones; protocolo 14/14 contra PostgreSQL |
+| Docentes autorizados | `integration_tests/` contra PostgreSQL 16 (#60) | 24 OK |
+| Linter | `ruff check .` | Sin errores en #54, #59 y #60 |
+
+El estado del CI remoto de cada PR está en el PR correspondiente; este documento solo registra ejecuciones locales.
