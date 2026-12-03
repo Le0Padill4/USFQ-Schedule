@@ -84,6 +84,23 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(c.execute(text('SELECT count(*) FROM catalog_snapshot WHERE term_id=:term'), {'term':self.term}).scalar_one(), 1)
             self.assertGreaterEqual(c.execute(text("SELECT count(*) FROM import_failure WHERE category='storage'")).scalar_one(), 1)
 
+    def test_authorized_teacher_names_only_with_explicit_flag(self):
+        # Nombres inventados: el modo autorizado acepta etiquetas de nombre, nunca correos ni números.
+        named = copy.deepcopy(self.oferta)
+        named['ofertas'][0]['docentes'] = ['Alfa Beta, Ana María', 'Docente Sintético 002']
+        named['ofertas'][0]['docente'] = ' / '.join(named['ofertas'][0]['docentes'])
+        with self.assertRaises(InvalidCatalog) as default:
+            import_catalog(self.engine,self.mallas,named,expected_offerings=2,expected_courses={'1CMP':2})
+        self.assertEqual(str(default.exception), 'DATO_PERSONAL')
+        import_catalog(self.engine,self.mallas,named,expected_offerings=2,expected_courses={'1CMP':2},teacher_names='authorized')
+        self.assertEqual(CatalogRepository(self.engine).instructors(self.term,'001'), ['Alfa Beta, Ana María','Docente Sintético 002'])
+        for label in ('ana@ejemplo.edu', 'Ana 0912345678', '<b>Ana</b>'):
+            leaked = copy.deepcopy(named)
+            leaked['ofertas'][0]['docentes'] = [label]
+            leaked['ofertas'][0]['docente'] = label
+            with self.assertRaises(InvalidCatalog):
+                import_catalog(self.engine,self.mallas,leaked,expected_offerings=2,expected_courses={'1CMP':2},teacher_names='authorized')
+
     def test_concurrent_imports(self):
         barrier = threading.Barrier(2)
         outcomes = []
