@@ -68,6 +68,7 @@ function ir(ruta) {
 }
 
 let revisionRuta = 0;
+let vistaPintada = null; // ruta cuya vista está completa en pantalla (null: cargando o error)
 async function enrutar() {
   const revision = ++revisionRuta;
   const ruta = location.hash.replace(/^#/, "") || "/panel";
@@ -76,6 +77,12 @@ async function enrutar() {
   if (!E.sesion && ((ruta === "/registro" && app.querySelector("#f-reg")) ||
       (ruta === "/entrar" && app.querySelector("#f-entrar")))) return;
   if (!configurada()) return pintarSinBackend();
+  // Si la ruta cambió, la vista anterior se retira YA: mientras se espera a la red no debe aceptar datos que
+  // luego se perderían al pintar la nueva (causa del fallo de U4: el usuario se escribía en el login viejo).
+  if (vistaPintada !== ruta) {
+    vistaPintada = null;
+    app.innerHTML = cargando();
+  }
   try {
     await cargarBase();
     if (!vigente()) return;
@@ -95,6 +102,7 @@ async function enrutar() {
     app.innerHTML = cargando();
     await vista();
     if (!vigente()) return;
+    vistaPintada = ruta;
     app.focus({ preventScroll: true });
   } catch (e) {
     if (!vigente()) return;
