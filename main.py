@@ -1,7 +1,8 @@
 """Entrypoint Vercel; API y frontend se sirven en el mismo origen HTTPS."""
 import os
 
-os.environ['USFQ_SERVE_FRONTEND'] = '1'
+# Vercel sirve public/ desde CDN y no incluye ese directorio en la función.
+os.environ['USFQ_SERVE_FRONTEND'] = '0'
 if os.environ.get('VERCEL_ENV') == 'preview':
     hostname = os.environ.get('VERCEL_URL', '')
     if not hostname.endswith('.vercel.app') or '/' in hostname:
