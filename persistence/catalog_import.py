@@ -9,6 +9,9 @@ class InvalidCatalog(ValueError):
     """Invalid input; errors deliberately omit input values."""
 
 TEACHER = re.compile(r'Docente Sintético [0-9]{3,}')
+# Catálogo funcional autorizado (solicitud del profesor del curso, 2026-12-02): nombres de docentes tal como
+# los publica el catálogo de cursos. Solo letras, espacios y puntuación de nombres; nunca correos ni números.
+TEACHER_AUTHORIZED = re.compile(r"[^\W\d_](?:[^\W\d_]|[ .,'’-]){1,118}[^\W\d_.]?", re.UNICODE)
 DAYS = 'LMXJVSD'
 MROOT = {'source','retrieved','note','careers','names'}
 CROOT = {'career','title','modality','courses'}
@@ -42,7 +45,10 @@ def reject_obvious_personal_data(value):
         for item in value: reject_obvious_personal_data(item)
 
 
-def validate(mallas, oferta):
+def validate(mallas, oferta, *, teacher_names='pseudonyms'):
+    check(teacher_names in ('pseudonyms','authorized'), 'FORMATO')
+    def teacher_ok(label):
+        return bool(TEACHER.fullmatch(label) or (teacher_names=='authorized' and TEACHER_AUTHORIZED.fullmatch(label)))
     reject_obvious_personal_data(mallas)
     reject_obvious_personal_data(oferta)
     mapping(mallas,MROOT,{'source','retrieved','careers','names'})
@@ -69,7 +75,7 @@ def validate(mallas, oferta):
         nrc=row['nrc']; check(string(nrc) and nrc not in seen and string(row['codigo']) and string(row['nombre']), 'NRC')
         seen.add(nrc)
         check(all(type(row[k]) is int and row[k]>=0 for k in ('creditos','cupos','inscritos')), 'CUPOS')
-        teachers=row['docentes']; check(isinstance(teachers,list) and all(isinstance(t,str) and TEACHER.fullmatch(t) for t in teachers), 'DATO_PERSONAL')
+        teachers=row['docentes']; check(isinstance(teachers,list) and all(isinstance(t,str) and teacher_ok(t) for t in teachers), 'DATO_PERSONAL')
         check(row['docente']==' / '.join(teachers), 'DATO_PERSONAL')
         check(isinstance(row['horarios'],list) and isinstance(row['vinculos'],list) and isinstance(row['restricciones'],dict), 'FORMATO')
         check(all(string(x) for x in row['vinculos']) and len(set(row['vinculos']))==len(row['vinculos']), 'VINCULO')
@@ -94,8 +100,8 @@ def minute(value):
     check(minute_part < 60 and hour <= 24, 'HORARIO')
     return hour*60+minute_part
 
-def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
-    validate(mallas,oferta)
+def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms'):
+    validate(mallas,oferta,teacher_names=teacher_names)
     check(type(expected_offerings) is int and expected_offerings > 0 and len(oferta['ofertas']) == expected_offerings, 'CONTEO_OFERTAS')
     check(isinstance(expected_courses,dict) and set(expected_courses) == set(mallas['careers']) and all(type(n) is int and n > 0 and len(mallas['careers'][career]['courses']) == n for career,n in expected_courses.items()), 'CONTEO_MALLAS')
     mraw,oraw=json_text(mallas),json_text(oferta)
@@ -134,10 +140,10 @@ def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
         return sid
 
 
-def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses):
+def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms'):
     """Record only an allowlisted failure category, separately from the import."""
     try:
-        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses)
+        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses,teacher_names=teacher_names)
     except Exception as exc:
         category = 'validation' if isinstance(exc, InvalidCatalog) else 'storage'
         try:
