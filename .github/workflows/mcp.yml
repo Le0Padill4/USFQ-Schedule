@@ -36,6 +36,8 @@ jobs:
         run: python -m ruff check servidor_mcp tests/mcp scripts/mcp services/asistente
       - name: Pruebas unitarias y de conformidad (17 casos de docs/mcp_herramientas_i2.md)
         run: python -m unittest -v tests.test_i1_mcp_herramientas tests.test_i1_asistente 2>&1 | tee mcp-unitarias.txt
+      - name: Regresión de concurrencia tras timeout (cupos contados hasta que termina el hilo)
+        run: python -m unittest -v tests/mcp/test_concurrencia_mcp.py 2>&1 | tee mcp-concurrencia.txt
       - name: Protocolo MCP con archivos sintéticos (stdio y Streamable HTTP)
         run: python -m unittest -v tests/mcp/test_protocolo_mcp.py 2>&1 | tee mcp-protocolo-archivos.txt
       - name: PostgreSQL temporal, catálogo sintético y rol de solo lectura

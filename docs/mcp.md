@@ -19,7 +19,8 @@ servidor_mcp.servidor.ServidorUsfq
   4. perfil sintético vs catálogo      (INVALID_PROFILE)
   5. ejecutar(...) → ServicioAcademico (ErrorServicio → código del motor)
   6. resultado ≤ 512 KiB               (RESULT_TOO_LARGE)
-        │  hilo de trabajo: ≤ 4 llamadas simultáneas, ≤ 2 generaciones, 30 s
+        │  cupos: ≤ 4 trabajos y ≤ 2 generaciones EN EJECUCIÓN (contados hasta que el hilo termina),
+        │  espera de cupo ≤ 10 s y ≤ 16 llamadas en espera; respuesta al cliente en ≤ 30 s
 servidor_mcp.catalogo.OrigenCatalogo
   PostgreSQL: CatalogRepository(engine).service_catalog(periodo), en transacciones de solo lectura
   Archivos:   public/data (solo si USFQ_MCP_FUENTE=archivos)
@@ -149,7 +150,8 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 | Parámetro desconocido, `user_id`, tipo o rango inválido, argumentos de más de 16 KiB | `is_error: true`, `INVALID_TOOL_ARGS: <ruta>: <motivo>` |
 | Perfil no sintético, carrera no publicada o código ajeno a la malla | `INVALID_PROFILE` |
 | Errores del motor (`CAREER_NOT_SUPPORTED`, `UNKNOWN_COURSE`, …) | Su código y mensaje |
-| Más de 30 s | `TIMEOUT` |
+| Más de 30 s | `TIMEOUT` (el trabajo conserva su cupo hasta terminar) |
+| Sin cupo tras 10 s de espera, o más de 16 llamadas esperando | `SERVER_BUSY` |
 | Resultado de más de 512 KiB | `RESULT_TOO_LARGE` |
 | Excepción inesperada | `INTERNAL`. La traza solo queda en stderr del servidor, sin argumentos. |
 
@@ -171,6 +173,25 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
   **No** se debe publicar en el homelab hasta acordar la autenticación con I2: OAuth o token del SDK, y autorización por usuario.
 - **Contenido devuelto:** las instrucciones del servidor y `REGLAS_SISTEMA` piden tratar los resultados como datos, no como instrucciones.
 
+## Concurrencia (corrección de la revisión de I2 en #54)
+
+**Defecto.** Con `anyio.to_thread.run_sync(..., abandon_on_cancel=True)`, al vencer el timeout se liberaban los `CapacityLimiter` aunque el hilo siguiera calculando. Le0Padill4 observó 8 generaciones a la vez con `max_generaciones=2`, y I1 lo reprodujo: 4 tandas de 4 generaciones bloqueadas dieron 16 `TIMEOUT` y 8 activas.
+
+**Corrección** (`servidor_mcp/servidor.py`):
+- `Cupos` cuenta los trabajos **en ejecución**, con un lock de `threading`.
+- `_Trabajo` suelta el cupo **exactamente una vez**: en el `finally` del hilo, o al instante si la llamada se canceló antes de que el hilo empezara. En ese caso el hilo ya no ejecuta nada.
+- La espera de cupo está acotada a 10 s y a 16 llamadas esperando; las demás reciben `SERVER_BUSY`. No hay acumulación ilimitada.
+- El presupuesto de 400 000 nodos del motor acota cuánto puede seguir un hilo abandonado.
+
+**Regresión determinista** (`tests/mcp/test_concurrencia_mcp.py`). El trabajo queda bloqueado con un `threading.Event`, sin depender de tiempos del motor:
+- **Timeouts repetidos:** 4 tandas de 4 dan como máximo **2** generaciones en ejecución, con 2 `TIMEOUT` y 14 `SERVER_BUSY`. Los cupos siguen contados hasta que terminan los hilos, se liberan después y la siguiente llamada da OK.
+- **Sin acumulación:** con 2 llamadas en espera como máximo, otras 12 llamadas se rechazan sin esperar.
+- **Otras herramientas:** las consultas ligeras siguen respondiendo con 2 generaciones bloqueadas.
+- **Errores:** un fallo después del timeout también libera el cupo.
+- **Cancelación previa:** un trabajo cancelado antes de empezar no se ejecuta ni libera el cupo dos veces.
+
+**Resultados** (2026-12-02): 5/5 OK en 5 ejecuciones seguidas. Con el código anterior la reproducción daba 8 activas; con el nuevo, 2.
+
 ## Pruebas y evidencia
 
 | Prueba | Qué demuestra |
@@ -180,10 +201,13 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 | `scripts/mcp/humo_contenedor.py` | Cliente MCP contra la imagen Docker (`--read-only`, `--cap-drop ALL`) conectada a PostgreSQL. |
 | `.github/workflows/mcp.yml` | Linter, unitarias, protocolo con archivos, PostgreSQL 16 temporal con migraciones, importación y rol, protocolo contra PostgreSQL, build y humo del contenedor. Guarda los registros como artefacto. |
 
-**Resultados locales** (2026-12-02):
+**Resultados locales** (2026-12-02, después de la corrección de concurrencia):
 - protocolo con archivos: 12 OK (2 de permisos omitidas, porque requieren PostgreSQL);
 - protocolo contra PostgreSQL 16 con el rol `usfq_mcp_lectura`: 14/14 OK;
-- conformidad: 5/5 pruebas (17 casos).
+- conformidad: 5/5 pruebas (17 casos);
+- concurrencia: 5/5 pruebas, estables en 5 ejecuciones.
+
+**Claude Code como cliente:** se volvió a intentar el 2026-12-02 (`claude -p --mcp-config`) y respondió «Authentication error». **No** se declara verificada la conexión con Claude Code ni con Codex.
 
 **Sin verificar en este entorno:**
 - el build de Docker (no hay Docker aquí), que lo hace el CI;
@@ -200,4 +224,4 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 - Las materias **sin requisitos publicados** en la malla pública (por ejemplo, CMP 5992 o PAS 4000) aparecen habilitadas. El motor no inventa reglas y lo declara en `reglas_desconocidas`.
 - Solo se publica un período por proceso (`USFQ_MCP_PERIODO`).
 - La caché del catálogo se renueva cada 120 s.
-- El tiempo máximo no interrumpe el hilo, solo responde al cliente. El hilo termina por el presupuesto de nodos del generador.
+- El tiempo máximo no interrumpe el hilo, solo responde al cliente. El hilo termina por el presupuesto de nodos del generador, y **mientras tanto sigue ocupando su cupo**.
