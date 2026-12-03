@@ -36,8 +36,14 @@ Las pruebas también tuvieron errores propios: medir durante una animación, el 
 
 **Capturas:** `docs/capturas/01–13`. Las genera la misma prueba, con cuentas sintéticas y docentes seudónimos.
 
+**Actualización 2026-12-02: e2e contra el backend real y una carrera de navegación.**
+- **Backend real:** #51–#53 (I2) ejecutan `test_web_cuentas.py` y `test_asistente.py` contra FastAPI y PostgreSQL por HTTPS (`USFQ_WEB_URL`), en el workflow `browser-postgres`.
+- **Fallo de #52:** se debió a una carrera real. Con `page.goto("#/registro")` solo cambia el hash, y Playwright escribía en el formulario de login mientras el router esperaba `/auth/session`.
+  - `tests/e2e/test_transicion_rutas.py` (#55) la reproduce **de forma determinista**: un `add_init_script` envuelve `fetch` y retrasa esa respuesta 1,5 s. No se resolvió subiendo los tiempos de espera.
+  - Lección de Playwright: el *auto-waiting* espera a que el elemento sea accionable, no a que la aplicación termine de enrutar. Por eso conviene limitar los selectores al formulario esperado (#53) y que la web no deje vistas viejas activas (#55).
+
 ### Limitaciones
-- Las pruebas corren contra el **adaptador de prueba**, no contra la API real de I2; integrarla requiere `USFQ_WEB_URL`.
+- Hasta #50, las pruebas corrían contra el **adaptador de prueba**. Desde #51–#53 también corren contra FastAPI en el CI de I2; localmente requieren `USFQ_WEB_URL`.
 - No hay pruebas visuales por comparación de imagen: las capturas se revisan a mano.
 - No se midió cobertura de JavaScript.
 
@@ -55,6 +61,42 @@ Las pruebas también tuvieron errores propios: medir durante una animación, el 
   - respuestas personalizadas iguales a lo que calcula el motor;
   - aislamiento entre usuarios.
 - **Limitaciones:** el Manual citado es de 2023-2024. No se encontró la tabla de créditos vigente, así que el asistente no da cifras de carga académica. El reconocimiento de preguntas depende de las variantes redactadas.
+
+## Tema complementario: Model Context Protocol con el SDK oficial (2026-12-02)
+
+**Problema.** Exponer el motor a agentes (Claude Code, Codex) sin abrir la base de datos ni duplicar reglas.
+
+**Fuentes oficiales consultadas (2026-12-02):**
+- Repositorio `modelcontextprotocol/python-sdk` (https://github.com/modelcontextprotocol/python-sdk):
+  - la v2 es la línea estable, para la especificación 2026-07-28;
+  - `pip install mcp` instala la 2.x, y para seguir en la v1 hay que fijar `mcp>=1.28,<2`.
+- Documentación del SDK, «Low-level server» (https://py.sdk.modelcontextprotocol.io/advanced/low-level-server/):
+  - los manejadores `on_list_tools` y `on_call_tool` reciben `(ctx, params)`;
+  - **nada valida `arguments` contra `input_schema`**: lo valida el servidor;
+  - `CallToolResult(is_error=True)` permite que el modelo se recupere;
+  - `structured_content` debe coincidir con `output_schema`.
+- PyPI: `mcp` 2.3.0, con licencia MIT y Python ≥ 3.10. Las dependencias se comprobaron con `pip check` en un entorno limpio.
+- Código del paquete instalado (`mcp/server/lowlevel/server.py`, `transport_security.py`, `stdio.py`): `streamable_http_app(host="127.0.0.1")` activa por sí solo la protección contra DNS rebinding. Responde 421 a un `Host` inválido y 403 a un `Origin` inválido.
+
+**Decisiones** (`docs/mcp.md`):
+
+| Decisión | Motivo |
+|---|---|
+| Servidor de **bajo nivel** en vez de `MCPServer` con decoradores | Publica exactamente los esquemas JSON de `HERRAMIENTAS`, con `additionalProperties: false`, sin reescribirlos como firmas de Python. |
+| Validación propia con `jsonschema` antes de `ejecutar` | El SDK no la hace. Así se rechazan parámetros desconocidos y `user_id` con un error legible para el modelo. |
+| Perfil sintético explícito, sin identidad | Todavía no hay autorización por usuario acordada con I2. Un dato que da el agente no es prueba de identidad. |
+| Rol PostgreSQL propio con `SELECT` en 2 tablas, y transacciones de solo lectura | Permisos mínimos verificables con `information_schema` y consultas reales. |
+| stdio por defecto; HTTP solo en loopback con un indicador de pruebas | No hay autenticación remota todavía. |
+
+**Aplicación real:**
+- `tests/mcp/test_protocolo_mcp.py`, con un cliente MCP real por stdio y HTTP: **14/14 contra PostgreSQL 16** con el rol de solo lectura, localmente y en CI (`mcp.yml`, #54).
+- Contenedor `--read-only` y `--cap-drop ALL`, verificado en CI.
+- Demostración: 10 invocaciones reales (`docs/evidencias/mcp/`).
+
+**Limitaciones:**
+- El agente de la demo fue Claude en la sesión de I1, a través del cliente del SDK. El Claude Code anidado no pudo autenticarse.
+- `generate_schedules` no recibe preferencias.
+- Falta la autenticación para el HTTP remoto.
 
 ## Agent Skill propio (bloque avanzado)
 
