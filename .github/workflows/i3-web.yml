@@ -26,6 +26,8 @@ jobs:
         run: python tests/e2e/test_web_cuentas.py /tmp/capturas
       - name: Asistente académico (apertura, GIF, FAQ, motor, seguridad, teclado, móvil, movimiento reducido)
         run: python tests/e2e/test_asistente.py /tmp/capturas
+      - name: Regresión de transición de rutas (causa del fallo U4 de #52)
+        run: python tests/e2e/test_transicion_rutas.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
