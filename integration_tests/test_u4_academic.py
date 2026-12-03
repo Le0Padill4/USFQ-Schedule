@@ -53,6 +53,16 @@ class AcademicHttpTest(unittest.TestCase):
         self.assertEqual(generation.status_code,200,generation.text)
         schedules=generation.json()['horarios']; self.assertTrue(schedules)
         nrcs=schedules[0]['nrcs']; self.assertIn('005',nrcs)
+        from unittest.mock import patch
+        simulated={'tipo':'motor','texto':'resultado sintético','datos':{'generacion':{'periodo':t,'horarios':[dict(schedules[0])]}}}
+        simulated['datos']['generacion']['horarios'][0].pop('comprobante_puntaje')
+        with patch('api.academic.Asistente.responder',return_value=simulated):
+            assistant=self.client.post('/api/v1/assistant/messages',json={'mensaje':'genera un horario'},headers=self.h)
+        self.assertEqual(assistant.status_code,200,assistant.text)
+        assistant_schedule=assistant.json()['respuesta']['datos']['generacion']['horarios'][0]
+        assistant_saved=self.client.post('/api/v1/me/schedules',json={'nombre':'Asistente','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':assistant_schedule['puntaje'],'comprobante_puntaje':assistant_schedule['comprobante_puntaje']},headers=self.h)
+        self.assertEqual(assistant_saved.status_code,201,assistant_saved.text)
+        self.assertEqual(assistant_saved.json()['puntaje'],assistant_schedule['puntaje'])
         proof=schedules[0]['comprobante_puntaje']
         verified=self.client.post('/api/v1/me/schedules',json={'nombre':'Verificado','periodo':t,'nrcs':nrcs,'origen':'generado','puntaje':schedules[0]['puntaje'],'comprobante_puntaje':proof},headers=self.h)
         self.assertEqual(verified.status_code,201,verified.text)
