@@ -278,8 +278,10 @@ export function montarAsistente() {
     let r;
     try {
       r = await enviar(texto);
+      if (!pensando.isConnected) return;
       conexion("ok", "Listo para ayudarte");
     } catch (e) {
+      if (!pensando.isConnected) return;
       const sinRed = e.codigo === "NO_BACKEND" || e.codigo === "NETWORK";
       conexion("error", sinRed ? "Sin conexión con el servidor" : "No pude responder");
       r = { texto: sinRed
@@ -329,6 +331,10 @@ export function montarAsistente() {
     const pasos = Math.min(25, Math.max(1, Math.ceil(total / 12)));
     let i = 0;
     const t = setInterval(() => {
+      if (!fila.isConnected) {
+        clearInterval(t);
+        return;
+      }
       i++;
       cuerpo.textContent = r.texto.slice(0, Math.ceil((total * i) / pasos));
       desplazar();
@@ -391,7 +397,13 @@ export function montarAsistente() {
     msgs.replaceChildren();
     conversacion = null;
     saludado = false;
+    ocupado = false;
+    input.value = "";
+    input.style.height = "auto";
+    contador();
+    $("#asis-enviar").disabled = false;
     sugerir([]);
+    estado("reposo");
     conexion("ok", "Listo para ayudarte");
   }
 
@@ -399,7 +411,7 @@ export function montarAsistente() {
   window.addEventListener("usfq:salir", () => {
     limpiar();
     conSesion = false;
-    if (abierto) cerrar(false);
+    if (abierto) abrir();
   });
   // app.js avisa cuando hay sesión para adaptar la bienvenida y las sugerencias.
   window.addEventListener("usfq:sesion", (e) => { conSesion = Boolean(e.detail?.activa); });
