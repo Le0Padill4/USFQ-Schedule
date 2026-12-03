@@ -1,0 +1,60 @@
+name: MCP de solo lectura (I1)
+
+# Workflow independiente del MCP. No modifica los workflows de backend de I2.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  mcp:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: usfq_admin
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: usfq
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U usfq_admin -d usfq" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      ADMIN_URL: postgresql+psycopg://usfq_admin:synthetic-ci-only@127.0.0.1:5432/usfq
+      MCP_URL: postgresql+psycopg://usfq_mcp_lectura:synthetic-mcp-ci-only@127.0.0.1:5432/usfq
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias (MCP y migraciones de I2, versiones fijas)
+        run: python -m pip install -r requirements-mcp.txt -r requirements-u2.txt ruff==0.14.10 && python -m pip check
+      - name: Linter
+        run: python -m ruff check servidor_mcp tests/mcp scripts/mcp services/asistente
+      - name: Pruebas unitarias y de conformidad (17 casos de docs/mcp_herramientas_i2.md)
+        run: python -m unittest -v tests.test_i1_mcp_herramientas tests.test_i1_asistente 2>&1 | tee mcp-unitarias.txt
+      - name: Protocolo MCP con archivos sintéticos (stdio y Streamable HTTP)
+        run: python -m unittest -v tests/mcp/test_protocolo_mcp.py 2>&1 | tee mcp-protocolo-archivos.txt
+      - name: PostgreSQL temporal, catálogo sintético y rol de solo lectura
+        run: |
+          USFQ_DATABASE_URL="$ADMIN_URL" alembic upgrade head
+          USFQ_DATABASE_URL="$ADMIN_URL" python -m persistence.import_cli --mallas public/data/mallas.json \
+            --oferta public/data/oferta.json --expected-offerings 631 --expected-courses '{"1CMP":54,"1MAC":53}'
+          psql "postgresql://usfq_admin:synthetic-ci-only@127.0.0.1:5432/usfq" -v ON_ERROR_STOP=1 \
+            -v clave=synthetic-mcp-ci-only -f servidor_mcp/sql/rol_lectura.sql
+      - name: Protocolo MCP contra PostgreSQL real (rol de solo lectura y permisos)
+        run: USFQ_MCP_TEST_DATABASE_URL="$MCP_URL" python -m unittest -v tests/mcp/test_protocolo_mcp.py 2>&1 | tee mcp-protocolo-postgres.txt
+      - name: Build del contenedor MCP
+        run: docker build -f servidor_mcp/Dockerfile -t usfq-mcp:ci .
+      - name: Humo del contenedor con un cliente MCP real (stdio, --read-only, sin capacidades)
+        run: python scripts/mcp/humo_contenedor.py usfq-mcp:ci "$MCP_URL" 2>&1 | tee mcp-contenedor.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias-mcp
+          path: |
+            mcp-*.txt
+            docs/evidencias/mcp/*.jsonl
