@@ -322,8 +322,9 @@ def main(argv=None) -> int:
     p.add_argument("archivos", nargs="+", type=Path)
     p.add_argument("--malla", type=Path, help="malla para comprobar que los códigos de la oferta existen")
     p.add_argument("--json", action="store_true", help="salida JSON")
-    p.add_argument("--privado", action="store_true",
-                   help="archivo de importación privada: no exige seudónimos de docentes (sí correos/IDs)")
+    p.add_argument("--privado", "--catalogo-autorizado", dest="privado", action="store_true",
+                   help="catálogo funcional autorizado o importación privada: acepta nombres reales de docentes "
+                        "(sigue rechazando correos, cédulas, IDs Banner y teléfonos)")
     a = p.parse_args(argv)
     h = validar(a.archivos, a.malla, a.privado)
     if a.json:
