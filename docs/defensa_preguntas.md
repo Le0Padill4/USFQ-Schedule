@@ -43,7 +43,13 @@ Cada respuesta remite al código o a una evidencia que existe en el repositorio.
 
 **7. ¿Por qué guardan el catálogo como snapshots?**
 - Un horario guardado referencia el `snapshot_id` con el que se validó, así que una publicación nueva no reinterpreta datos viejos sin avisar.
-- **Efecto observado** (H1 en la revisión de I1 a #52): al publicar una malla nueva, los usuarios existentes reciben 409 `CURRICULUM_MISMATCH` hasta que vuelven a elegir su carrera. La ruta de actualización está **pendiente de decisión**.
+- **Efecto observado** (H1 en la revisión de I1 a #52): al publicar una malla nueva, los usuarios existentes recibían 409 `CURRICULUM_MISMATCH`.
+- **Resuelto en #61 para el catálogo autorizado:**
+  - la elegibilidad usa la malla vigente;
+  - los códigos que ya no están en ella vuelven en `historial` y no se borran;
+  - los horarios de un snapshot anterior se marcan `historico`.
+
+  Lo prueba `integration_tests/test_catalogo_funcional.py`.
 
 **8. ¿Qué pasa si se guardan dos horarios a la vez?**
 - `POST /me/schedules` abre una transacción con un `pg_advisory_xact_lock` por período y bloquea el perfil (`FOR UPDATE`) mientras valida e inserta (`api/academic.py`).
@@ -140,5 +146,40 @@ Cada respuesta remite al código o a una evidencia que existe en el repositorio.
 - **Pero** hubo una exposición en ramas antiguas (#39–#42), documentada sin reproducir los datos (`docs/privacidad_docentes.md`). Su remediación remota (borrar referencias) **espera autorización**.
 
 **19. ¿Con qué licencia publican?**
-- Todavía no hay licencia. La propuesta es MIT para el código propio, excluyendo el logo de la USFQ, la mascota Gastón (el GIF lo entregó el equipo y falta confirmar su autor) y los datos académicos (`docs/licencias_y_procedencia.md`).
-- Necesita la aprobación del propietario y de los autores.
+- `LICENSE` (MIT) y `NOTICE.md` están preparados para el código propio. Excluyen:
+  - el logo y la marca de la USFQ;
+  - los datos académicos institucionales;
+  - la mascota Gastón (el GIF lo entregó el equipo y falta confirmar su autor);
+  - las dependencias, cada una con su licencia.
+- Entran en vigor solo con la aprobación de Le0Padill4, Soaks2112 y josef3883, este último por la parte de Estructuras de Datos.
+
+## Preguntas que ambos integrantes deben poder responder
+
+**20. ¿Cómo lo ejecuta el profesor sin pagar nada?**
+- **Modo desarrollo:** `USFQ_DEV=1 python scripts/dev/servidor_dev.py` usa el adaptador en memoria con el catálogo sintético.
+- **Sistema completo:** `docker compose -f compose.u4.yml up --build --wait` levanta PostgreSQL, las migraciones, el importador, FastAPI, nginx y Caddy en loopback.
+- Instrucciones en el README. El CI arranca ese mismo Compose en cada PR (`u4-e2e-real.yml`).
+
+**21. ¿Por qué el catálogo real no está en el repositorio si la app lo usa?**
+- Tener acceso al catálogo (con una sesión institucional) no autoriza a redistribuirlo.
+- El archivo vive fuera de Git y se importa con `--catalog-mode authorized`, que exige la procedencia oficial.
+- El repositorio tiene fixtures sintéticos para CI. Que la app funcional usara el catálogo sintético fue un error, y #61 lo corrigió.
+
+**22. ¿Cómo saben que FastAPI, Gastón y el MCP responden con los mismos datos?**
+- Los tres eligen el snapshot con `CatalogRepository.published_snapshot(term, source)` y construyen el mismo `ServicioAcademico` con `service_catalog_snapshot(id)`.
+- El MCP tiene una prueba de **equivalencia exacta** con el servicio (`test_03`), y Gastón usa el servicio que le pasa la ruta de la API.
+
+**23. ¿Qué privilegios tiene cada credencial de base de datos?**
+- **Migraciones e importador:** el dueño del esquema.
+- **API:** `usfq_api`, que solo lee el catálogo y escribe en 9 tablas de usuario. Lo prueba `test_rol_api.py` con 10 operaciones prohibidas (`SQLSTATE 42501`).
+- **MCP:** `usfq_mcp_lectura`, con `SELECT` en 2 tablas y solo lectura.
+- **Pendiente (I2):** adoptar `usfq_api` en Compose y en producción.
+
+**24. ¿Qué cambiaron en las dependencias al final y por qué?**
+- `pip-audit` encontró 6 avisos en Starlette 0.50.0. Se actualizó a FastAPI 0.135.4 con Starlette 1.10.0, la última versión de FastAPI sin una dependencia nueva (`opentelemetry-api`).
+- Después se repitieron las 28 pruebas de integración, la aceptación 13/13 y los E2E contra FastAPI + PostgreSQL.
+
+**25. ¿Qué es lo que más les enseñó un error de un agente?**
+- Que una prueba que pasa contra un adaptador no demuestra nada sobre el sistema real: 13/13 contra el adaptador frente a 4/13 contra FastAPI.
+- Que cancelar una tarea asíncrona no detiene un hilo: el MCP llegó a 8 generaciones activas con un límite de 2.
+- Detalle en `docs/retrospectiva.md`.

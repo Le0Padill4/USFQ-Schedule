@@ -11,8 +11,8 @@ Este documento **no** publica una licencia. El propietario del repositorio (Le0P
 | SQLAlchemy | 2.0.44 | MIT | Acceso a PostgreSQL |
 | psycopg, psycopg-binary | 3.2.12 | **LGPL-3.0-only** | Controlador de PostgreSQL, usado como biblioteca **sin modificar**. Si se redistribuye la imagen, se debe permitir reemplazar la biblioteca y conservar su aviso de licencia. |
 | alembic | 1.17.2 | MIT | Migraciones (I2) |
-| fastapi | 0.121.3 | MIT | API (I2) |
-| starlette | 0.50.0 (API) / 1.10.0 (MCP) | BSD-3-Clause | Dependencia transitiva |
+| fastapi | 0.135.4 | MIT | API (I2) |
+| starlette | 1.10.0 | BSD-3-Clause | Dependencia de FastAPI, fijada en v1.0 para corregir los avisos de 0.50.0 |
 | pydantic | 2.14.4 | MIT | Dependencia transitiva |
 | argon2-cffi | 25.1.0 | MIT | Hash de contraseñas (I2) |
 | httpx / httpx2 | 0.28.1 / 2.17.0 | BSD-3-Clause | Pruebas y cliente MCP |
@@ -70,3 +70,4 @@ Las imágenes oficiales traen software de terceros con licencias variadas. Quien
 
   La entrega histórica de Estructuras de Datos no se relicencia retroactivamente sin el acuerdo de sus autores.
 - **Aprobación necesaria:** el propietario del repositorio y los autores. Hasta entonces el repositorio queda **sin licencia**, lo que significa todos los derechos reservados por defecto, y este documento es solo una propuesta.
+- **Archivos preparados para v1.0:** `LICENSE` (MIT, con la nota de alcance y de aprobación) y `NOTICE.md` (autores, exclusiones, dependencias y marcas). Solo entran en vigor cuando los aprueben Le0Padill4, Soaks2112 y josef3883.

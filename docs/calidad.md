@@ -108,3 +108,34 @@ El job de cobertura (`paa-calidad`) no mide `servidor_mcp`, porque se ejecuta co
 | Linter | `ruff check .` | Sin errores en #54, #59 y #60 |
 
 El estado del CI remoto de cada PR está en el PR correspondiente; este documento solo registra ejecuciones locales.
+
+## Verificación final v1.0 (3 de diciembre de 2026, `release/v1.0`)
+
+| Suite | Comando | Resultado local |
+|---|---|---|
+| Suite estricta (motor, servicios, Gastón, skill y contrato) | `python scripts/run_unittest_ci.py` | 263 OK |
+| PostgreSQL (importador, autenticación, API académica, catálogo funcional, rol `usfq_api`) | `python -m unittest discover -s integration_tests`, en una base limpia | 28 OK, también con FastAPI 0.135.4 y Starlette 1.10.0 |
+| Aceptación HTTP contra FastAPI + PostgreSQL | `python -m unittest tests.aceptacion.test_api_http` | 13/13 (modo autorizado y API como `usfq_api`) |
+| E2E con el adaptador | `test_gaston`, `test_asistente`, `test_web_cuentas`, `test_transicion_rutas` | OK |
+| E2E contra FastAPI + PostgreSQL | `test_web_cuentas`, `test_asistente` con `USFQ_WEB_URL` | OK |
+| MCP | conformidad 5/5 (17 casos), concurrencia 5/5 (×3), protocolo 12 + 2 omitidas, protocolo PostgreSQL 14/14 | OK |
+| Linter | `ruff check .` | Sin errores |
+| Dependencias | `pip-audit -r requirements*.txt` | 0 vulnerabilidades conocidas |
+
+### Cobertura medida y exclusiones
+
+| Alcance | Medición | Resultado |
+|---|---|---|
+| `services`, `scripts/dev`, `scripts/oferta`, `scripts/auditoria` y los scripts del skill (igual que `paa-calidad.yml`, sin `__init__.py`) | Cobertura de ramas con `run_unittest_ci.py` | **80,0 %** (2.537 sentencias, 1.064 ramas). Umbral del CI: 80 % |
+| `domain/` | No se mide en `paa-calidad` | Lo cubren las pruebas de Estructuras de Datos (`test_i2_*`, `test_i3_*`, diferenciales) |
+| `api/`, `persistence/` | No se miden con coverage | Las cubren `integration_tests/` (28), la aceptación HTTP (13) y los E2E contra PostgreSQL en `u4-e2e-real.yml` |
+| `servidor_mcp/` | No se mide con coverage | Lo cubren las 5 pruebas de concurrencia, las 14 del protocolo y los 17 casos de conformidad en `mcp.yml` |
+
+**Archivos bajos dentro del alcance:**
+- `scripts/oferta/verificar_publicacion.py` da 0 %, porque solo se ejecuta con el catálogo privado;
+- `scripts/auditoria/auditar_restricciones.py` da 52 %;
+- `evaluar.py` del skill da 58 %;
+- `scripts/dev/servidor_dev.py` da 66 %;
+- `services/asistente/asistente.py` da 76 %.
+
+No se buscó el 100 %.
