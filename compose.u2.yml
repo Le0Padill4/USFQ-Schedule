@@ -1,0 +1,25 @@
+# Optional isolated local database. No host ports or access to other projects.
+name: usfq-schedule-u2
+services:
+  postgres:
+    image: postgres:16.11
+    environment:
+      POSTGRES_USER: usfq
+      POSTGRES_DB: usfq
+      POSTGRES_PASSWORD: ${USFQ_POSTGRES_PASSWORD:?Set a private password outside git}
+    volumes:
+      - usfq_pg_data:/var/lib/postgresql/data
+    networks:
+      - usfq_private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U usfq -d usfq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    mem_limit: 512m
+volumes:
+  usfq_pg_data:
+networks:
+  usfq_private:
+    internal: true

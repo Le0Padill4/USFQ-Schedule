@@ -1,7 +1,30 @@
 # Estado del proyecto
 
-Fecha de arranque: 24 nov 2026. Repositorio creado como `Le0Padill4/USFQ-Schedule`, público. Integrantes invitados: `Soaks2112`, `josef3883`; invitaciones pendientes de aceptación en la última comprobación.
+**Actualizado:** 3 de diciembre de 2026, candidato a la versión **v1.0**, rama `release/v1.0`.
 
-Implementado: repositorio y documentos iniciales de continuidad. Pendiente: código del producto, malla/fuente autorizada, pruebas, benchmarks, CI de continuidad documental implementada en PR; lint/tests/build de la aplicación, MCP ejecutable, revisión de PR, demo y release siguen pendientes. No se ha ejecutado ni medido el motor; no se reportan resultados.
+## Estado
 
-Comandos del producto se añadirán cuando existan. Al momento este README no ofrece un comando de ejecución funcional.
+- **Producto:** completo dentro del alcance congelado de PAA.
+  - Cuentas y progreso persistente en PostgreSQL.
+  - Malla con prerrequisitos.
+  - Oferta real 202620 con docentes, aulas y cupos.
+  - Componentes vinculados, restricciones y materias de 0 créditos.
+  - Generador Top-K y horarios guardados.
+  - Gastón y servidor MCP de solo lectura.
+  - Agent Skill.
+- **Integración:** la rama `release/v1.0` reúne todos los PR de PAA de ambos integrantes; parte de #61 en `1bf66c8`. La propuesta de integración a `main` está en [`entrega/integracion_final.md`](entrega/integracion_final.md).
+- **Producción:** <https://usfq-schedule.vercel.app/>, administrada por I2. I2 está actualizando el despliegue con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
+- **Release v1.0:** preparado, no publicado. Requiere fusionar a `main`, CI en verde en `main` y la aprobación de ambos integrantes. Ver [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
+
+## Comandos disponibles
+
+| Qué | Comando |
+|---|---|
+| Web en modo desarrollo | `USFQ_DEV=1 python scripts/dev/servidor_dev.py --puerto 8780` |
+| Stack completo | `docker compose -f compose.u4.yml up -d --build --wait` (ver README) |
+| Pruebas | `python scripts/run_unittest_ci.py`; `python -m unittest discover -s integration_tests` (requiere `USFQ_TEST_DATABASE_URL`); `python tests/e2e/*.py` |
+| MCP | `USFQ_MCP_DATABASE_URL=... python -m servidor_mcp` |
+| Linter | `ruff check .` |
+
+**Resultados verificados:** [`calidad.md`](calidad.md) y [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
+**Cumplimiento de la rúbrica:** [`entrega/matriz_paa.md`](entrega/matriz_paa.md).
