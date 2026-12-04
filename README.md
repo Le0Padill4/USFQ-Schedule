@@ -1,45 +1,260 @@
-# USFQ-Schedule
+# USFQ Schedule
 
-Planificador académico para explorar una malla de la USFQ, registrar materias aprobadas y construir horarios sin prerrequisitos incumplidos ni cruces.
+Planificador académico para estudiantes de **Ingeniería en Ciencias de la Computación (1CMP)** e **Ingeniería en Matemáticas Aplicadas y Computación (1MAC)** de la Universidad San Francisco de Quito. Se registran las materias aprobadas y la aplicación muestra:
+- qué materias se pueden tomar y por qué otras siguen bloqueadas;
+- qué NRC se ofertan y quién los dicta;
+- los mejores horarios posibles, sin cruces y respetando las vinculaciones teoría-ejercicio-laboratorio.
 
-**Estado:** repositorio inicial. La especificación y los contratos están en preparación; el producto aún no está implementado. No hay resultados de pruebas ni benchmarks publicados.
+Proyecto final de **Programación Asistida de Aplicaciones (CMP 3002, PAA)**, construido sobre el motor de **Estructuras de Datos** del mismo equipo. **No es un sistema oficial de la USFQ:** los NRC, cupos y prerrequisitos deben confirmarse en el sistema de la universidad antes de inscribirse.
 
-## Equipo y alcance
+> **Versión:** v1.0 (en preparación; ver [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md)).
+> **Despliegue público:** <https://usfq-schedule.vercel.app/>. I2 está actualizando la versión definitiva en Vercel con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
 
-Para el entorno funcional, usa el catálogo académico autorizado de 1CMP y 1MAC en PostgreSQL. `compose.u4.yml` requiere un directorio de importación privado y los conteos revisados. Si falta el snapshot del período configurado, la API devuelve `CATALOG_NOT_READY` y la web muestra el error.
+## Problema
 
-- [Fuentes, alcance y cifras](docs/fuentes_academicas.md)
-- [Importación transaccional y ejecución privada](docs/u2_importacion.md)
-- [MCP de solo lectura](docs/mcp.md)
+Para armar un semestre hay que cruzar a mano:
+- la malla, con prerrequisitos Y/O, casillas electivas y una secuencia de inglés de 0 créditos;
+- la oferta del período, con NRC, componentes vinculados por «Agrupado con», restricciones por carrera, aulas y cupos;
+- las preferencias personales: días libres, horas a evitar y docentes.
 
-El snapshot funcional local del período **202620**, Segundo Semestre 2026/2027, se consultó el **3 de diciembre de 2026** y contiene **1.181 NRC de 285 códigos de catálogo**, **352 docentes distintos** y **107 entradas de malla**. La proyección de las dos mallas y las optativas de gestión de proyectos contiene **645 NRC**. El histórico filtrado de 631 NRC permanece preservado.
+Un error se paga en la matrícula: un ejercicio que no corresponde a su teoría, un cruce o una materia sin el requisito cumplido.
 
+## Funcionalidades
 
+| Área | Qué hace |
+|---|---|
+| Cuentas | Registro, inicio y cierre de sesión, cambio de contraseña, sesión con cookie segura y CSRF |
+| Progreso | Carrera, materias aprobadas, nivel de inglés, exoneraciones y equivalencias, guardados en PostgreSQL |
+| Malla | Estado de cada materia (aprobada, habilitada, bloqueada, exonerada) con el motivo del bloqueo |
+| Oferta | NRC reales del período 202620 con docente, horario, campus, edificio, aula y cupos; filtros por materia y docente |
+| Componentes | Teoría con su ejercicio o laboratorio compatible según «Agrupado con» |
+| Restricciones | Restricciones de sección por carrera, publicadas por el catálogo |
+| Materias de 0 créditos | Los niveles de inglés entran al generador sin romper el rango de 12 a 16 créditos |
+| Generador | Top-K horarios sin cruces; días bloqueados, preferencias de horas, huecos y docentes; resultado «óptimo verificado» o «parcial» |
+| Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos |
+| Gastón | Compañero académico conversacional, con respuestas fundamentadas y sin modelo de lenguaje |
+| MCP | Servidor de solo lectura con 8 herramientas académicas para agentes (stdio) |
+| Agent Skill | `usfq-catalog-validator`, que valida ofertas y mallas antes de importarlas |
 
-La pareja de Programación Asistida de Aplicaciones (actualizada el 2026-12-01) es I1 Soaks2112 (web, importación, reglas y generador) e I2 Le0Padill4 (PostgreSQL, FastAPI, autenticación, MCP e infraestructura); ver `docs/DIVISION_TRABAJO.md`. Antes de esa fecha se registraba así: El usuario autoriza que el equipo trabaje como trío; la rúbrica entregada indica parejas, así que la aceptación académica del trío queda pendiente de confirmación docente. El Integrante 3 participa en el motor académico, no en la nota de la aplicación por pareja.
+## Capturas
 
-## Decisiones
+Generadas por las pruebas E2E con cuentas y catálogo **sintéticos**:
 
-- Python/FastAPI para el motor y API.
-- PostgreSQL local en Docker Compose para desarrollo reproducible.
-- Next.js/TypeScript para interfaz.
-- FastMCP local, lectura únicamente.
-- GitHub Actions para validaciones. Vercel y Supabase son opciones de despliegue, no dependencias del entorno de prueba gratuito.
+| | | |
+|---|---|---|
+| ![Inicio de sesión](docs/capturas/01-login.png) | ![Malla con bloqueos](docs/capturas/05-malla-bloqueada.png) | ![Constructor con vínculos](docs/capturas/06-constructor-vinculos.png) |
+| ![Generador](docs/capturas/07-generador.png) | ![Gastón flotante](docs/capturas/14-gaston-flotante.png) | ![Gastón en conversación](docs/capturas/15-gaston-conversacion.png) |
 
-Consulta `docs/ESTADO_PROYECTO.md` para comandos que estén realmente disponibles y `docs/PLAN_MAESTRO.md` para los siguientes hitos.
+Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17).
 
-Trabajo de I1 en PAA:
+## Gastón, tu compañero académico
 
-- interfaz y cuentas: `docs/interfaz_web.md`;
-- asistente: `docs/asistente.md` y `docs/contratos_asistente.md`;
-- contratos para I2: `docs/contratos_paa.md`;
-- privacidad de docentes: `docs/privacidad_docentes.md`;
-- investigación: `docs/investigacion.md`;
-- linter y cobertura: `docs/calidad.md`;
-- guion de defensa: `docs/guion_demo.md`;
-- aceptación contra el backend real: `docs/aceptacion_backend_real.md`;
-- herramientas MCP para I2: `docs/mcp_herramientas_i2.md`;
-- revisión de #47–#49: `docs/revision_i1_pr47_48_49.md`;
-- servidor MCP de solo lectura: `docs/mcp.md` y `docs/evidencias/mcp/`;
-- preguntas técnicas para la defensa: `docs/defensa_preguntas.md`;
-- procedencia y propuesta de licencia: `docs/licencias_y_procedencia.md`.
+Gastón es el cerdito de saco rojo que flota en la esquina inferior derecha.
+- **Conversación:** responde saludos, agradecimientos y despedidas con variantes que no se repiten, y recuerda la última materia de la conversación («¿y qué profesores la dan?»).
+- **Consultas académicas:** salen del mismo `ServicioAcademico` que usa la API: materias disponibles, bloqueadas y faltantes, inglés, prerrequisitos, docentes, NRC y aulas, cruces y generación de horarios.
+- **Sin sesión:** responde lo público e invita a iniciar sesión para lo personal.
+- **Límites:** **no usa un modelo de lenguaje** ni envía datos a terceros, y no guarda nada sin confirmación.
+
+Detalle en [`docs/asistente.md`](docs/asistente.md).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  N[Navegador<br/>HTML, CSS y JS] -->|HTTPS, mismo origen| P[Caddy / Vercel]
+  P -->|estáticos| F[public/]
+  P -->|/api/v1| A[FastAPI · api/]
+  A --> S[ServicioAcademico · services/]
+  A --> G[Gastón · services/asistente]
+  G --> S
+  S --> D[Dominio · domain/<br/>grafo, AVL, CSP, B&B, heap Top-K]
+  A --> R[CatalogRepository · persistence/]
+  R --> DB[(PostgreSQL 16)]
+  M[Servidor MCP · servidor_mcp/<br/>stdio, solo lectura] --> R
+  M --> S
+  I[Importador · persistence/import_cli] --> DB
+```
+
+FastAPI, Gastón y el MCP leen el **mismo snapshot publicado** del catálogo. Las reglas académicas viven en un solo lugar (`domain/` y `services/`), y la web no decide nada por su cuenta. Ver [`docs/arquitectura.md`](docs/arquitectura.md).
+
+## Tecnologías
+
+| Capa | Tecnología |
+|---|---|
+| Frontend | HTML, CSS y JavaScript sin framework ni paso de compilación |
+| API | Python 3.13, FastAPI 0.135, Starlette 1.10, Uvicorn |
+| Persistencia | PostgreSQL 16, SQLAlchemy 2.0, Alembic, psycopg 3 |
+| Autenticación | Argon2id (`argon2-cffi`), cookie `HttpOnly; Secure; SameSite=Lax`, CSRF por sesión |
+| Motor | Python puro: grafo curricular, árbol AVL, índice de NRC, CSP con branch and bound, heap acotado |
+| MCP | SDK oficial `mcp` 2.3 (stdio) y `jsonschema` |
+| Infraestructura | Docker Compose (PostgreSQL, migración, importador, API, nginx, Caddy y MCP), Vercel + Supabase en producción |
+| Calidad | `unittest`, Playwright (Chromium), Ruff, coverage y GitHub Actions (10 workflows) |
+
+## Instalación y ejecución local
+
+Requisitos: Python 3.13 y Git. Docker es opcional.
+
+### A. Modo desarrollo (sin base de datos, en un minuto)
+
+Usa un adaptador en memoria con el **catálogo sintético** del repositorio. Sirve para explorar la interfaz y a Gastón.
+
+```bash
+git clone https://github.com/Le0Padill4/USFQ-Schedule.git && cd USFQ-Schedule
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+USFQ_DEV=1 python scripts/dev/servidor_dev.py --puerto 8780
+# abrir http://127.0.0.1:8780
+```
+
+El adaptador **no** es el backend real: no demuestra seguridad ni persistencia.
+
+### B. Backend real con Docker Compose (PostgreSQL, API, web y proxy HTTPS)
+
+```bash
+cp .env.example .env              # completar los valores privados; .env no se versiona
+python scripts/synthetic_e2e_catalog.py /tmp/catalogo-sintetico   # o el directorio del catálogo autorizado
+# docker compose lee .env automáticamente
+docker compose -f compose.u4.yml up -d --build --wait
+# abrir https://127.0.0.1:18443 (certificado local de Caddy)
+```
+
+- **Encadenamiento:** `compose.u4.yml` ejecuta las migraciones (`alembic upgrade head`) y el importador antes de levantar la API.
+- **Red:** solo el proxy publica un puerto, ligado a `127.0.0.1`.
+- **Catálogo sintético:** usa `USFQ_CATALOG_MODE=synthetic`, `USFQ_EXPECTED_OFFERINGS=7` y `USFQ_EXPECTED_COURSES='{"1CMP":12,"1MAC":10}'`.
+- **Verificación en CI:** el arranque, la aceptación HTTP, los E2E y la persistencia tras reiniciar se comprueban en cada PR (`u4-e2e-real.yml`).
+
+### C. API con un PostgreSQL existente
+
+```bash
+pip install -r requirements-u3.txt
+export USFQ_DATABASE_URL=postgresql+psycopg://<usuario>:<clave>@<host>:5432/<base>
+alembic upgrade head
+python -m persistence.import_cli --catalog-mode synthetic --mallas <mallas.json> --oferta <oferta.json> \
+       --expected-offerings <N> --expected-courses '{"1CMP":<n>,"1MAC":<m>}'
+USFQ_ALLOWED_ORIGIN=https://<origen> USFQ_RATE_SECRET=<32+ bytes> USFQ_SERVE_FRONTEND=1 \
+  uvicorn api.main:app --ssl-keyfile <key.pem> --ssl-certfile <cert.pem>
+```
+
+**Permisos mínimos:** se recomienda que la API use el rol `usfq_api` y no el dueño del esquema (`persistence/sql/rol_api.sql`; ver [`docs/seguridad.md`](docs/seguridad.md)).
+
+### Variables de entorno
+
+| Variable | Uso |
+|---|---|
+| `USFQ_DATABASE_URL` | URL `postgresql+psycopg://` de la API, las migraciones y el importador (obligatoria) |
+| `USFQ_ALLOWED_ORIGIN` | Origen HTTPS exacto que acepta la API (obligatoria) |
+| `USFQ_RATE_SECRET` | Secreto de al menos 32 bytes para los límites de intentos y el puntaje firmado (obligatoria) |
+| `USFQ_CATALOG_MODE` | `authorized` (por defecto) o `synthetic` (CI y pruebas) |
+| `USFQ_ACADEMIC_TERM` | Período publicado; por defecto `202620` |
+| `USFQ_SERVE_FRONTEND` | `1` para que la API sirva `public/` en el mismo origen |
+| `USFQ_MCP_DATABASE_URL` | URL del rol `usfq_mcp_lectura` para el servidor MCP |
+| `USFQ_POSTGRES_PASSWORD`, `USFQ_CATALOG_DIR`, `USFQ_EXPECTED_OFFERINGS`, `USFQ_EXPECTED_COURSES`, `USFQ_HTTPS_PORT` | Solo para `compose.u4.yml` |
+
+La plantilla es [`.env.example`](.env.example). Nunca se versionan secretos ni el `.env`.
+
+## Catálogo académico autorizado
+
+**Datos del entorno funcional.** La aplicación usa el catálogo real del período **202620**, consultado el **3 de diciembre de 2026** por I2 con una sesión institucional, según [`docs/fuentes_academicas.md`](docs/fuentes_academicas.md):
+- **Oferta completa:** 1.181 NRC de 19 áreas, 285 códigos, 352 docentes y 1.182 bloques horarios.
+- **Proyección a las dos mallas:** 645 NRC, con los 631 NRC históricos preservados.
+- **Mallas:** 107 entradas en total (54 de 1CMP y 53 de 1MAC).
+
+Por solicitud del profesor, los docentes aparecen con su nombre real.
+
+**Qué hay en el repositorio.** Por la diferencia entre acceso y autorización para redistribuir, el repositorio **no** incluye ese archivo: `public/data/`, los fixtures, las pruebas y las capturas usan datos sintéticos.
+
+**Cómo se carga** (fuera de Git):
+
+```bash
+python -m persistence.import_cli --catalog-mode authorized \
+  --mallas <mallas oficiales.json> --oferta data/privado/oferta_202620.json \
+  --expected-offerings <N> --expected-courses '{"1CMP":54,"1MAC":53}'
+```
+
+El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` y la malla digital) y rechaza los docentes sintéticos, los correos y los identificadores. Ver [`docs/privacidad_docentes.md`](docs/privacidad_docentes.md) y [`docs/u2_importacion.md`](docs/u2_importacion.md).
+
+## Pruebas
+
+```bash
+pip install -r requirements-u3.txt playwright && python -m playwright install chromium
+python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (263 pruebas)
+USFQ_TEST_DATABASE_URL=postgresql+psycopg://... python -m unittest discover -s integration_tests   # PostgreSQL (28)
+python tests/e2e/test_web_cuentas.py                      # E2E de cuentas, malla, generador y guardado
+python tests/e2e/test_gaston.py && python tests/e2e/test_asistente.py
+ruff check .
+```
+
+**Contra el backend real:** con `USFQ_WEB_URL=https://...` los E2E se ejecutan sobre FastAPI y PostgreSQL (ver [`docs/aceptacion_backend_real.md`](docs/aceptacion_backend_real.md)).
+
+**Resultados verificados del candidato v1.0:** cifras, CI y exclusiones en [`docs/calidad.md`](docs/calidad.md) y [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md). En resumen:
+- suite estricta: 263 pruebas;
+- integración con PostgreSQL: 28/28;
+- aceptación HTTP: 13/13;
+- MCP: 14/14 contra PostgreSQL;
+- cobertura de ramas del alcance medido: 80,0 %.
+
+## Servidor MCP
+
+Servidor de **solo lectura** con 8 herramientas: carreras, malla, prerrequisitos, oferta, materias habilitadas, componentes, validación y generación de horarios.
+- **Transporte:** stdio.
+- **Base de datos:** rol PostgreSQL `usfq_mcp_lectura`, con `SELECT` en 2 tablas del catálogo y transacciones de solo lectura.
+- **Concurrencia:** como máximo 2 generaciones a la vez, también después de un timeout.
+- **HTTP remoto:** deshabilitado.
+
+```json
+{"mcpServers": {"usfq": {"type": "stdio", "command": "python", "args": ["-m", "servidor_mcp"],
+  "env": {"USFQ_MCP_DATABASE_URL": "postgresql+psycopg://usfq_mcp_lectura:<clave>@<host>:5432/<base>"}}}}
+```
+
+Ver [`docs/mcp.md`](docs/mcp.md).
+
+## Agent Skill
+
+[`.claude/skills/usfq-catalog-validator/`](.claude/skills/usfq-catalog-validator/SKILL.md) detecta los defectos de un catálogo antes de importarlo: NRC duplicados, horarios imposibles, «Agrupado con» desconocido, prerrequisitos cíclicos y datos personales.
+
+**Comparación con y sin el skill**, una ejecución por condición:
+
+| Condición | Defectos detectados | Falsos positivos | Tiempo |
+|---|---|---|---|
+| Con el skill | 19 de 19 | 0 | 34,5 s |
+| Sin el skill | 18 de 19 | 2 | 55,3 s |
+
+Al ser una sola ejecución por condición, no es una muestra estadística.
+
+## Investigación
+
+[`docs/investigacion.md`](docs/investigacion.md) documenta, con fuentes, aplicación, resultados y limitaciones:
+- Playwright y la carrera de navegación reproducida de forma determinista;
+- el MCP con el SDK oficial y la concurrencia en anyio;
+- el Agent Skill;
+- Gastón sin modelo de lenguaje;
+- PostgreSQL y la autenticación.
+
+## Integrantes y contribuciones
+
+| Integrante | GitHub | Contribuciones principales en PAA |
+|---|---|---|
+| I1 | [Soaks2112](https://github.com/Soaks2112) | Servicios académicos, importación de la oferta, vinculaciones y restricciones, materias de 0 créditos, web, Gastón, servidor MCP, Agent Skill, aceptación y E2E, rol de mínimo privilegio, documentación de calidad, investigación, defensa y entrega |
+| I2 | [Le0Padill4](https://github.com/Le0Padill4) | PostgreSQL, migraciones e importador transaccional, autenticación y sesiones, API FastAPI, Docker Compose y homelab, despliegue en Vercel y Supabase, restauración del catálogo autorizado, aceptación con el backend real |
+
+**Estructuras de Datos:** el motor histórico (`domain/`) es de **Le0Padill4**, **Soaks2112** y **josef3883** (Jose Francisco Diaz). Su autoría se conserva en el historial de Git y en [`docs/DIVISION_TRABAJO.md`](docs/DIVISION_TRABAJO.md).
+
+**Asistencia de IA:** el uso de IA (Claude, Codex) y los errores reales de los agentes están en [`docs/bitacora_ia.md`](docs/bitacora_ia.md) y [`docs/retrospectiva.md`](docs/retrospectiva.md).
+
+## Limitaciones conocidas
+
+- **Fuente oficial:** no es un sistema oficial; la oferta es un snapshot del 3 de diciembre de 2026 y cambia en la fuente.
+- **Vinculaciones:** «Agrupado con» se interpreta de forma empírica. Correquisitos y equivalencias que no figuran en las fuentes revisadas no se acreditan.
+- **Cotejo histórico:** falta el archivo de 1.164 NRC del 1 de diciembre para cotejarlo por NRC con la consulta actual.
+- **Gastón:** usa reglas, así que no entiende negaciones complejas ni varias consultas en un mismo mensaje.
+- **MCP:** no recibe preferencias en `generate_schedules`; el transporte HTTP remoto está deshabilitado por falta de autenticación.
+- **Límites de peticiones:** detrás de un proxy se comparten por IP del proxy. La purga de sesiones existe (`python -m api.maintenance`), pero no está programada.
+
+Más detalle en [`docs/seguridad.md`](docs/seguridad.md) y en la [retrospectiva](docs/retrospectiva.md).
+
+## Licencia y créditos
+
+- **Código propio:** propuesta MIT en [`LICENSE`](LICENSE), pendiente de aprobación de ambos integrantes.
+- **Terceros:** [`NOTICE.md`](NOTICE.md) lista dependencias, recursos y exclusiones. La marca y el logo de la USFQ, los datos académicos institucionales y el dibujo de la mascota **no** están cubiertos por la licencia del código.
+
+Detalle en [`docs/licencias_y_procedencia.md`](docs/licencias_y_procedencia.md).

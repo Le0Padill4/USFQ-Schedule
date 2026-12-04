@@ -88,7 +88,7 @@ Requiere Pillow, NumPy y SciPy solo para regenerar los recursos; no son dependen
   - las 22 preguntas frecuentes están en un desplegable.
 - **Entrada:** Enter envía y Mayús+Enter agrega una línea. Hay contador de caracteres y el área de texto crece hasta 96 px.
 - **Minimizar** conserva la conversación y deja un aviso rojo en la mascota. **Cerrar** también la conserva en memoria; **Conversación nueva** borra los mensajes y el contexto.
-- **Cerrar sesión** borra la conversación y el contexto ligero (evento `usfq:salir`).
+- **Cerrar sesión** borra la conversación y el contexto ligero (evento `usfq:salir`). Si la ventana estaba abierta, queda abierta con la bienvenida anónima. Una respuesta que llega después del cierre de sesión se descarta: lo corrigió I2 en #61 (`1bf66c8`), porque antes la entrada quedaba bloqueada.
 - **Móvil:** hoja inferior de ancho completo (86 % del alto). La mascota se oculta mientras la ventana está abierta, y una acción que abre otra pantalla minimiza la ventana.
 
 ## Arquitectura

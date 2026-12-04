@@ -1,35 +1,89 @@
-# Arquitectura — USFQ-Schedule
+# Arquitectura — USFQ Schedule v1.0
 
-## Capas
+## Visión general
 
-- `domain`: modelos, grafo, AVL, reglas y generación sin dependencias de web/BD.
-- `services`: `ServicioAcademico`, elegibilidad, consultas y lógica de Gastón.
-- `persistence`: migraciones de PostgreSQL, importador transaccional y lector compartido.
-- `servidor_mcp`: herramientas académicas de lectura sobre el mismo snapshot.
-- `api`: FastAPI REST y autenticación.
-- `public`: frontend JavaScript, estado de pantalla y calendario.
+```mermaid
+flowchart TB
+  subgraph Cliente
+    W[Web: public/<br/>HTML, CSS y JS, módulos ES]
+    GW[Gastón: public/js/asistente.js]
+  end
+  subgraph Borde
+    PX[Caddy en Compose / Vercel en producción<br/>HTTPS, mismo origen]
+  end
+  subgraph Aplicación
+    API[FastAPI: api/app.py y api/academic.py<br/>sesión, CSRF, Origin, límites, validación]
+    SA[ServicioAcademico: services/academico.py<br/>elegibilidad, vínculos, restricciones, generación]
+    AS[Gastón: services/asistente/<br/>reglas, FAQ BM25, contexto ligero]
+    DOM[Dominio: domain/<br/>grafo curricular, AVL, índice NRC, CSP + B&B, heap Top-K]
+    MCP[Servidor MCP: servidor_mcp/<br/>stdio, 8 herramientas de solo lectura]
+  end
+  subgraph Datos
+    REPO[CatalogRepository: persistence/repository.py]
+    IMP[Importador: persistence/catalog_import.py e import_cli]
+    PG[(PostgreSQL 16<br/>snapshots del catálogo y datos de usuario)]
+  end
+  W --> PX --> API
+  GW --> PX
+  API --> SA --> DOM
+  API --> AS --> SA
+  API --> REPO --> PG
+  MCP --> REPO
+  MCP --> SA
+  IMP --> PG
+```
 
-El motor Python es la fuente de reglas de prerrequisitos y generación. La API recibe/devuelve JSON; el frontend presenta resultados. PostgreSQL en Docker Compose permite correr el flujo sin pago ni conexión a Supabase. MCP se ejecuta localmente con consultas de lectura limitada.
+## Capas y responsabilidades
 
-## Tecnología y costo
+| Capa | Carpeta | Responsabilidad | No hace |
+|---|---|---|---|
+| Frontend | `public/` | Pantallas (login, onboarding, malla, clases y NRC, generador, mis horarios), calendario, Gastón; muestra siempre texto plano (`textContent`) | No decide reglas académicas: todo lo calcula la API |
+| API | `api/` | Rutas REST `/api/v1`, autenticación, sesión, CSRF, Origin, límites de intentos y de generación, validación con Pydantic (`extra='forbid'`) y errores uniformes | No contiene reglas de prerrequisitos ni de horarios |
+| Servicios | `services/` | `ServicioAcademico` (elegibilidad, prerrequisitos, oferta, componentes «Agrupado con», restricciones, 0 créditos y generación) y Gastón (`services/asistente/`) | No accede a la base de datos |
+| Dominio | `domain/` | Estructuras y algoritmos de Estructuras de Datos: `curriculum_graph` (DAG y reglas Y/O), `course_index` (AVL e índice de NRC, conflictos) y `scheduling` (CSP, branch and bound, heap Top-K, puntaje) | No depende de web ni de base de datos. No se modificó en PAA. |
+| Repositorios | `persistence/` | Migraciones Alembic, importador transaccional con validación de procedencia y privacidad, `CatalogRepository` (snapshot publicado por fuente y período) | No aplica reglas académicas |
+| Base de datos | PostgreSQL 16 | Snapshots del catálogo (malla y oferta) y datos de usuario (cuentas, sesiones, progreso, preferencias, horarios) | — |
+| MCP | `servidor_mcp/` | Herramientas de lectura con esquemas JSON validados y su propio rol de lectura | No escribe, no ejecuta SQL arbitrario, no conoce usuarios |
 
-FastAPI/Python comparte el lenguaje del motor; PostgreSQL almacena oferta y progreso; JavaScript del navegador cubre la web. Docker asegura versiones entre Windows y macOS. Vercel Hobby y Supabase Free son opciones para demo con límites, no dependencias del entorno reproducible.
+## Cómo se relacionan
 
-## Seguridad
+1. **Lectura del catálogo.** `CatalogRepository.published_snapshot(término, fuente)` elige el snapshot publicado, y `service_catalog_snapshot(id)` construye el `ServicioAcademico` a partir de ese snapshot.
+   - **FastAPI** lo hace por cada petición académica.
+   - **Gastón** usa ese mismo servicio, porque lo crea la ruta del asistente.
+   - **El servidor MCP** repite el procedimiento con el rol `usfq_mcp_lectura`.
 
-Las cuentas de prueba son sintéticas y los docentes del catálogo funcional provienen de la oferta autorizada. Contraseñas con hash robusto, consultas parametrizadas, autorización por usuario, secretos fuera del repositorio y rol de solo lectura para MCP.
+   Así, la API, Gastón y el MCP responden con el **mismo snapshot**.
+2. **Datos personales.** El progreso, las preferencias y los horarios se leen con la identidad de la **sesión**, nunca con un `user_id` del cliente. El contexto de Gastón se arma en el servidor (`contexto_desde_perfil`).
+3. **Escritura.** Solo la API escribe, y solo en las tablas de usuario. El catálogo lo escribe exclusivamente el importador, en una transacción que publica un snapshot nuevo y retira el anterior. Si el conteo esperado no coincide, no se publica nada.
+4. **Generación.** La API valida la entrada y limita la concurrencia (2 generaciones a la vez y 5 por minuto por usuario). `ServicioAcademico` adapta las materias de 0 créditos y los componentes, y el dominio ejecuta el CSP con presupuesto. El puntaje se firma con HMAC para que el cliente no pueda alterarlo al guardar.
 
-> Se usa el nombre en minúsculas exigido por la guía oficial de Programación Asistida para evitar un conflicto de mayúsculas/minúsculas en Windows y macOS.
+## Decisiones técnicas y justificación
 
-## Integración U4 en revisión
+| Decisión | Por qué | Alternativa descartada |
+|---|---|---|
+| Python en la API y en el motor | El motor de Estructuras de Datos ya era Python, así que la API lo reutiliza sin traducir reglas | Un backend en otro lenguaje habría duplicado reglas |
+| FastAPI + Pydantic | Validación declarativa, `extra='forbid'` y tipado | Flask sin validación integrada |
+| Frontend sin framework | Sin paso de compilación y servible por nginx, FastAPI o Vercel. El README histórico mencionaba Next.js/TypeScript, pero **no se usó**. | Next.js: más dependencias sin beneficio para el alcance |
+| PostgreSQL con snapshots inmutables | Una publicación nueva no rompe los horarios guardados (quedan como históricos) y se puede auditar qué catálogo respondió | Sobrescribir la oferta en sitio |
+| Importador como único escritor del catálogo | La procedencia y la privacidad se validan en un solo lugar; la API no puede alterar la oferta | Carga desde la API |
+| Modo `authorized` y `synthetic` | El entorno funcional usa datos reales; el CI y las pruebas, fixtures sintéticos, sin mezclarlos | Un solo catálogo (el error real de usar el sintético en producción se corrigió en #61) |
+| Gastón sin modelo de lenguaje | No envía datos a terceros, no inventa y es comprobable con pruebas deterministas | Un LLM de pago |
+| MCP por stdio con rol propio | Funciona con agentes locales sin abrir puertos; el rol solo lee 2 tablas | HTTP remoto sin autenticación (deshabilitado) |
+| Docker Compose aislado | Todo el sistema se ejecuta gratis y es reproducible; solo el proxy publica un puerto, en loopback | Depender de Vercel o Supabase para probar |
+| Vercel + Supabase en producción | Despliegue gratuito administrado por I2 | Servidor propio expuesto a Internet |
 
-La topología, los límites de snapshot y la evidencia de PostgreSQL, API,
-frontend y proxy están descritos en `docs/u4_integracion_real.md`. La rama no
-constituye despliegue ni aceptación de producción.
+## Despliegue
 
+- **Compose (`compose.u4.yml`):**
+  - servicios: `postgres`, `migrate`, `importer` (montaje de solo lectura), `api`, `frontend` (nginx), `proxy` (Caddy con TLS interno) y `mcp` (perfil opcional);
+  - redes `backend` y `web` internas; PostgreSQL no publica puertos.
+- **Producción:** Vercel ejecuta `api/main.py` (`NullPool`, IP del cliente detrás del proxy de Vercel) contra Supabase PostgreSQL. La configuración y los secretos de producción son responsabilidad de I2.
 
-## Catálogo funcional
+## Referencias
 
-`compose.u4.yml` encadena migraciones, importación desde un montaje privado de solo lectura, API, frontend y proxy HTTPS local. El modo predeterminado `authorized` exige un snapshot autorizado de `USFQ_ACADEMIC_TERM`; CI declara `synthetic`. La publicación de PostgreSQL conserva los snapshots retirados. FastAPI y el MCP seleccionan por período y procedencia, y cargan por identificador de snapshot a través de `CatalogRepository`. Gastón ejecuta sus consultas con el `ServicioAcademico` creado por FastAPI para ese mismo snapshot.
-
-Las cuentas, preferencias y registros de progreso conservan su almacenamiento. Para una cuenta existente de la misma carrera, la elegibilidad reconoce los códigos de la malla vigente y el API de progreso conserva como historial los códigos que requieren revisión. Los horarios siguen vinculados al snapshot original. Si su snapshot no está vigente, la interfaz muestra sus NRC históricos sin mostrar docentes o bloques como oferta vigente.
+- [`api.md`](api.md): rutas REST.
+- [`CONTRATOS_INTEGRACION.md`](CONTRATOS_INTEGRACION.md), [`contratos_paa.md`](contratos_paa.md) y [`contratos_asistente.md`](contratos_asistente.md): contratos.
+- [`u2_importacion.md`](u2_importacion.md): importación.
+- [`u4_integracion_real.md`](u4_integracion_real.md): integración con el backend real.
+- [`mcp.md`](mcp.md), [`asistente.md`](asistente.md) y [`seguridad.md`](seguridad.md).
+- [`motor_operaciones.md`](motor_operaciones.md): estructuras y algoritmos del dominio.

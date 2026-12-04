@@ -210,6 +210,20 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 - conformidad: 5/5 pruebas (17 casos);
 - concurrencia: 5/5 pruebas, estables en 5 ejecuciones.
 
+**Verificación final v1.0** (3 de diciembre de 2026, rama `release/v1.0`, que incluye #61 en `1bf66c8`):
+
+| Comprobación | Resultado |
+|---|---|
+| Conformidad (`tests.test_i1_mcp_herramientas`) | 5/5 pruebas (17 casos) |
+| Concurrencia (`tests/mcp/test_concurrencia_mcp.py`) | 5/5 en 3 ejecuciones seguidas: como máximo 2 generaciones activas con timeouts repetidos; no se acumulan trabajos, porque la cola está acotada en 16 y responde `SERVER_BUSY`; los cupos se liberan al terminar el hilo |
+| Protocolo con archivos | 12 OK, 2 omitidas |
+| Protocolo contra PostgreSQL 16 con `usfq_mcp_lectura` y el catálogo de `public/data` (631 NRC) | 14/14 |
+| Permisos del rol | 7 tablas de usuario y de oferta dan `permission denied`; `default_transaction_read_only=on`; sin superusuario, sin `CREATEDB` ni `CREATEROLE` |
+| Mismo catálogo que FastAPI | Los dos seleccionan con `CatalogRepository.published_snapshot(term, source)` y construyen con `service_catalog_snapshot(id)`. Con `USFQ_CATALOG_MODE` sin definir usan el catálogo `authorized`, y sin snapshot responden `CATALOG_NOT_READY` |
+| Build del contenedor y humo `--read-only` | Job `mcp` del CI en verde en `1bf66c8` (aquí no hay Docker) |
+
+Los presupuestos de búsqueda del generador se conservan y `test_06_resultado_parcial_se_conserva` lo comprueba. Los argumentos sensibles (`user_id`, campos desconocidos) se rechazan con `INVALID_TOOL_ARGS` y no se registran.
+
 **Claude Code como cliente:** se volvió a intentar el 2026-12-02 (`claude -p --mcp-config`) y respondió «Authentication error». **No** se declara verificada la conexión con Claude Code ni con Codex.
 
 **Sin verificar en este entorno:**

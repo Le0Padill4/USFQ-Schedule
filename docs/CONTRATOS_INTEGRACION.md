@@ -1,4 +1,15 @@
-# Contratos de integración — propuesta coordinada v0.3
+# Contratos de integración
+
+> **Estado en v1.0 (3 de diciembre de 2026).** Los contratos vigentes del producto integrado son:
+> - [`api.md`](api.md): rutas REST de FastAPI, con cuerpos, límites y errores;
+> - [`contratos_paa.md`](contratos_paa.md): contrato web/API acordado entre I1 e I2 en PAA;
+> - [`contratos_asistente.md`](contratos_asistente.md): Gastón, incluido el campo `conversacion`;
+> - [`mcp.md`](mcp.md): las 8 herramientas MCP y sus esquemas;
+> - [`u2_importacion.md`](u2_importacion.md): formato y validaciones del importador, y los modos `synthetic` y `authorized`.
+>
+> El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
+
+## Propuesta coordinada v0.3 (Estructuras de Datos, histórico)
 
 **Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador
 #17 y la corrección de período #28, incorporada mediante #19, están en main.
