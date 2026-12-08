@@ -7,7 +7,7 @@ Planificador académico para estudiantes de **Ingeniería en Ciencias de la Comp
 
 Proyecto final de **Programación Asistida de Aplicaciones (CMP 3002, PAA)**, construido sobre el motor de **Estructuras de Datos** del mismo equipo. **No es un sistema oficial de la USFQ:** los NRC, cupos y prerrequisitos deben confirmarse en el sistema de la universidad antes de inscribirse.
 
-> **Versión:** v1.0 (en preparación; ver [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md)).
+> **Versión:** v1.0, fusionada en `main` el 8 de diciembre de 2026 (#62). El tag `v1.0` y el release con su artefacto están pendientes; ver [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md).
 > **Despliegue público:** <https://usfq-schedule.vercel.app/>. I2 está actualizando la versión definitiva en Vercel con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
 
 ## Problema
@@ -45,7 +45,7 @@ Generadas por las pruebas E2E con cuentas y catálogo **sintéticos**:
 | ![Inicio de sesión](docs/capturas/01-login.png) | ![Malla con bloqueos](docs/capturas/05-malla-bloqueada.png) | ![Constructor con vínculos](docs/capturas/06-constructor-vinculos.png) |
 | ![Generador](docs/capturas/07-generador.png) | ![Gastón flotante](docs/capturas/14-gaston-flotante.png) | ![Gastón en conversación](docs/capturas/15-gaston-conversacion.png) |
 
-Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17).
+Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17). Las evidencias que no se ven desde el código (CI, protección de `main`, MCP y skill) están indexadas en [`evidencias/`](evidencias/README.md).
 
 ## Gastón, tu compañero académico
 

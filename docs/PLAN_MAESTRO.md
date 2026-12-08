@@ -1,6 +1,6 @@
 # Plan maestro — PAA (cierre)
 
-Actualizado el 3 de diciembre de 2026. **El alcance está congelado:** no se agregan funcionalidades, pantallas, algoritmos, carreras, modelos de lenguaje ni infraestructura.
+Actualizado el 8 de diciembre de 2026. **El alcance está congelado:** no se agregan funcionalidades, pantallas, algoritmos, carreras, modelos de lenguaje ni infraestructura.
 
 ## Hitos
 
@@ -18,7 +18,9 @@ Actualizado el 3 de diciembre de 2026. **El alcance está congelado:** no se agr
 | Catálogo real autorizado y nombres de docentes | Hecho | #60, #61 |
 | Seguridad final (rol `usfq_api`, dependencias, secretos) | Hecho, adopción del rol pendiente de I2 | `release/v1.0`, `docs/seguridad.md` |
 | Documentación, retrospectiva, matriz PAA, artefacto y notas del release | Hecho | `docs/entrega/` |
-| Fusión a `main` y publicación de v1.0 | **Pendiente de aprobación humana** | [`entrega/integracion_final.md`](entrega/integracion_final.md) |
+| Fusión de `release/v1.0` a `main` | Hecho (8 de diciembre de 2026, aprobada por I2) | #62, `dad7611` |
+| Contraste con el enunciado oficial (`Proyecto_Final.pdf`) | Hecho; pendientes listados en la matriz | [`entrega/matriz_paa.md`](entrega/matriz_paa.md) |
+| Tag `v1.0` y release con el artefacto | **Pendiente de aprobación humana** | [`entrega/release_v1.0.md`](entrega/release_v1.0.md) |
 | Vercel con el catálogo real | **En curso, a cargo de I2** | — |
 
 ## Reglas que siguen vigentes
