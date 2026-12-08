@@ -88,7 +88,7 @@ FastAPI, Gastón y el MCP leen el **mismo snapshot publicado** del catálogo. La
 | Motor | Python puro: grafo curricular, árbol AVL, índice de NRC, CSP con branch and bound, heap acotado |
 | MCP | SDK oficial `mcp` 2.3 (stdio) y `jsonschema` |
 | Infraestructura | Docker Compose (PostgreSQL, migración, importador, API, nginx, Caddy y MCP), Vercel + Supabase en producción |
-| Calidad | `unittest`, Playwright (Chromium), Ruff, coverage y GitHub Actions (10 workflows) |
+| Calidad | `unittest`, Playwright (Chromium), Ruff, coverage y GitHub Actions (11 workflows, incluido `artefacto`, que genera el ZIP del release) |
 
 ## Instalación y ejecución local
 
