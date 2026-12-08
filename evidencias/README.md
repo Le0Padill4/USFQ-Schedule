@@ -36,7 +36,7 @@ Extracto de `gh api repos/Le0Padill4/USFQ-Schedule/branches/main`, consultado el
    "required_status_checks": {"contexts": ["docs"], "enforcement_level": "everyone"}}}
 ```
 
-El único check obligatorio es `docs`. Las reglas de revisión no son visibles sin permisos de administrador.
+El único check obligatorio es `docs`. Además se exige una revisión aprobada: el 8 de diciembre, #63 sin aprobar aparecía con `reviewDecision: REVIEW_REQUIRED` y `mergeStateStatus: BLOCKED`.
 
 ## Otras evidencias del repositorio
 

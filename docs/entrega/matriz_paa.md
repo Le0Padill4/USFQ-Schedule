@@ -19,7 +19,7 @@
 | Ramas pequeñas, PR y sin push a `main` | Todo el trabajo de PAA entró por PR (#38–#61) | Historial de GitHub | #38–#61 | — | `main` no recibió commits directos durante PAA | Cumple |
 | Propuesta de una página | Problema, usuarios, MVP, fuera de alcance, datos, tecnología y equipo | `docs/propuesta.md` | este PR | — | Revisión de su contenido frente a la sección 5 del enunciado | Cumple |
 | Revisiones cruzadas | I1 revisó o aprobó #47–#49, #52, #53, #58 y #61; I2 aprobó #38, #55, #56, #59, #60 y #62, y aprobó #54 tras pedir cambios; también pidió cambios en #41 y #45 | `docs/DIVISION_TRABAJO.md` | — | — | Reviews de GitHub (consultadas el 8 de diciembre) | Cumple |
-| Protección de `main` | La API de GitHub devuelve `protected: true`, con un único check obligatorio: `docs` (workflow `validate`) | — | — | `dad7611` | `gh api repos/Le0Padill4/USFQ-Schedule/branches/main` (ver `evidencias/README.md`) | Parcial: el enunciado pide fusionar solo con el CI en verde, y hoy no se exigen los checks de pruebas. Sin permisos de administrador no se ve si se exige revisión del PR |
+| Protección de `main` | La API de GitHub devuelve `protected: true`, con un único check obligatorio: `docs` (workflow `validate`). Se exige una revisión aprobada: un PR sin aprobar queda en `REVIEW_REQUIRED` y `BLOCKED` (#63) | — | #63 | `dad7611` | `gh api repos/Le0Padill4/USFQ-Schedule/branches/main` y `gh pr view 63 --json reviewDecision,mergeStateStatus` (ver `evidencias/README.md`) | Parcial: el enunciado pide fusionar solo con el CI en verde, y hoy no se exigen los checks de pruebas |
 | Bitácora de IA | 42 entradas con uso de agentes, decisiones y errores | `docs/bitacora_ia.md` | todos | `00e42a0` | Revisión de su contenido | Cumple |
 | Al menos tres errores reales de agentes | Más de 20 documentados con cómo se detectaron y corrigieron (vinculaciones teoría-ejercicio, concurrencia del MCP, normalización de Gastón, E2E, linter y otros) | `docs/bitacora_ia.md`, `docs/retrospectiva.md` | #40, #54, #59 | `aa4cf90` y otros | Cada corrección tiene su prueba de regresión | Cumple |
 | Retrospectiva | Decisiones, problemas, errores, aprendizajes, vibe coding frente a agentic engineering | `docs/retrospectiva.md` | `release/v1.0` | — | — | Cumple; las reflexiones individuales están **pendientes de confirmar** |
@@ -96,7 +96,7 @@
 
 | Ítem | Estado | Nota |
 |---|---|---|
-| Repositorio público (o con acceso del profesor) y `main` protegida | Parcial | Público. `main` protegida, pero solo exige el check `docs` |
+| Repositorio público (o con acceso del profesor) y `main` protegida | Parcial | Público. `main` exige PR con revisión aprobada, pero solo el check `docs` |
 | README con descripción, instalación, ejecución y capturas | Cumple | `README.md` |
 | `spec/` con requisitos, criterios de aceptación y escenarios | Cumple | R1–R27 y 109 escenarios |
 | `docs/arquitectura.md` con diagrama y decisiones | Cumple | Incluye el patrón y la decisión frente a Flutter |
