@@ -1,114 +1,77 @@
-# Interfaz web del planificador (`public/`)
+# Interfaz web (PAA)
 
-Página estática (HTML, CSS y JavaScript sin dependencias) que se despliega en
-Vercel con `vercel.json` (`outputDirectory: public`, sin paso de build).
+La web (`public/`) es una aplicación de una sola página en HTML, CSS y JavaScript sin dependencias. Conserva el diseño USFQ de la entrega: blanco, negro y rojo, con el logo. **No calcula reglas académicas**: elegibilidad, vinculaciones, cruces, restricciones y generación vienen de la API, que llama a `services.ServicioAcademico` (motor Python). Así se eliminó `public/logic.js`, que duplicaba la elegibilidad en JavaScript.
 
-## Flujo
+| Archivo | Qué hace |
+|---|---|
+| `public/index.html`, `styles.css`, `app.css` | Estructura y estilos, responsive desde 390 px. |
+| `public/config.js` | URL de la API (`apiBase`). Con `null` la web avisa que el backend no está configurado. |
+| `public/js/api.js` | Cliente de `docs/contratos_paa.md`. La sesión va en una cookie HttpOnly y el token CSRF en memoria; no guarda contraseñas ni tokens en `localStorage`. |
+| `public/js/ui.js` | Calendario semanal, avisos, confirmaciones dentro de la página, estados de carga, vacío y error. |
+| `public/js/app.js` | Rutas y pantallas. |
 
-1. **Carrera:** 1CMP o 1MAC.
-2. **Materias aprobadas:** el asistente recorre la malla semestre por semestre
-   (incluido el verano) y pregunta qué materias se aprobaron. Al final pide el
-   nivel de inglés exonerado y las equivalencias que no están en la malla
-   (por ejemplo `MAT 1301`). Si una materia marcada tiene su prerrequisito sin
-   marcar, se resalta en rojo.
-3. **Elegir clases:** se muestran las materias habilitadas (no aprobadas y con
-   prerrequisitos cumplidos) y, para cada una, sus NRC con horario, docente y
-   cupos. El botón **Elegir** se desactiva, con el motivo, cuando:
-   - el NRC no tiene cupo disponible;
-   - ya se eligió otro NRC de la misma materia;
-   - se cruza con un NRC ya elegido (se indica el día y la franja del cruce).
-   - la materia haría pasar el horario de **16 créditos**.
-   Si la oferta no trae el dato de cupo, se permite elegir y se avisa.
-   Los créditos se cuentan una vez por materia (con los de la malla), aunque tenga
-   Teoría y Laboratorio. **Mi horario** solo se habilita con **12 a 16 créditos**.
-4. **Mi horario:** cuadrícula semanal, lista de NRC, copiar NRC e imprimir/PDF.
+## Pantallas
 
-El progreso se guarda en `localStorage` del navegador.
+| Ruta | Pantalla |
+|---|---|
+| `#/entrar`, `#/registro` | Inicio de sesión y registro. Avisa que no se use la contraseña institucional. |
+| `#/onboarding` | Carrera; materias aprobadas por semestre; inglés exonerado; nivel de Banner opcional; exoneración por posgrado. |
+| `#/panel` | Avance en créditos; aprobadas, disponibles y bloqueadas; horarios guardados; reglas que no se pueden verificar. |
+| `#/malla` | Malla interactiva con filtros por estado. Cada materia muestra su requisito y el **motivo** si está bloqueada. Desde aquí se marca o quita una aprobada o equivalencia, y la elegibilidad se recalcula al instante. |
+| `#/clases` | Materias disponibles (las bloqueadas, con un filtro) y sus NRC. |
+| `#/generar` | Configuración del generador y resultados. |
+| `#/horarios` | Horarios guardados: se revalidan contra la oferta actual y se pueden eliminar. |
+| `#/perfil` | Nickname, carrera (cambiarla limpia las materias de otra malla), inglés, nivel y posgrado; volver al onboarding. |
 
-## Datos
+### Clases y NRC (`#/clases`)
 
-### Malla (`public/data/mallas.json`)
+- **Filtros:** búsqueda por materia y por profesor.
+- **Datos de cada NRC:** código, materia, docentes (o «Sin docente asignado»), componente, cupos, días y horas, aula y códigos «Agrupado con».
+- **Constructor manual:**
+  - al elegir una teoría, la API selecciona sus ejercicios o laboratorios vinculados;
+  - se pueden cambiar por otra alternativa compatible;
+  - quitar la materia quita también sus componentes;
+  - los motivos de incompatibilidad se muestran al lado.
+- **Validación:** créditos (12–16, una vez por materia) y calendario. Antes de guardar se valida con la API, que rechaza horarios con problemas.
 
-Leída el 1 dic 2026 de la página pública de mallas de la USFQ
-(`wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla`,
-`codigoCarrera=1CMP` y `1MAC`), la misma fuente registrada en
-`docs/fuentes_academicas.md`. Se hizo una única lectura manual desde el navegador:
-dos páginas de malla y la ventana de prerrequisitos de cada materia (sin inicio de
-sesión, sin automatización periódica y sin scraper en el repositorio).
+### Generador (`#/generar`)
 
-Los prerrequisitos se guardan como expresiones: `&` = Y, `|` = O (Y tiene mayor
-precedencia), paréntesis tal como los muestra la página. `ESLEXO>=n` es el nivel de
-inglés exonerado y `GREXO>=1` la exoneración de posgrado. La nota mínima (C, D, P)
-no se modela: marcar una materia como aprobada significa aprobada con la nota que
-exige la malla. Las categorías (HUM, ARTE, CCSS, OPT, ELECTIVA) no tienen código fijo.
-La malla está sujeta a cambios: la universidad es la fuente oficial.
+- **Opciones:**
+  - materias obligatorias u opcionales y NRC fijados;
+  - profesores preferidos y a evitar, con autocompletado;
+  - día libre y días sin clases;
+  - franjas preferidas y a evitar;
+  - menos huecos o menos días;
+  - créditos, cantidad de horarios y algoritmo.
+- **Resultados:**
+  - se marcan como «Óptimos verificados» o «Resultados parciales»;
+  - muestran la puntuación explicada término por término y los profesores preferidos que se cumplieron;
+  - traen un calendario y botones para guardar o editar a mano;
+  - dicen qué materias no tuvieron opciones y por qué (llenas, sin horario, restringidas, vinculación desconocida).
 
-`tests/test_i3_mallas_web.py` carga la malla en el `CourseGraph` de I1 y comprueba
-que es acíclica (orden topológico) y que cada prerrequisito interno aparece antes
-que la materia que lo exige.
+## Desarrollo y pruebas
 
-### Oferta de NRC (`public/data/oferta.json`)
-
-Período **Segundo Semestre 2026/2027 (202620)**, consultado el 1 dic 2026 (07:41,
-hora de Ecuador) en `catalogodecursos.usfq.edu.ec` (Oferta de cursos) con la sesión
-de estudiante de Soaks2112 (I3), a pedido del equipo.
-
-- **Método:** 19 consultas por área (ADM, ARL, CMP, DEP, DIT, ECN, ESL, ESP, FIS, GST,
-  ICV, IEE, IIN, ING, MAC, MAT, PAS, PRC, REL), una cada 2 s, usando la misma búsqueda
-  que ofrece la página. No hay scraper en el repositorio; es una foto de ese momento.
-- **Filtro:** solo las materias de las mallas 1CMP y 1MAC y las optativas de gestión de
-  proyectos de 1CMP (IIN 4011, ADM 4006, REL 4005, DIT 4001, ICV 4080): 631 NRC.
-  `DEP 0010` y `DIT 4001` no tienen secciones con ese código en el período.
-- **Campos:** NRC, código, nombre, componente (Teoría, Ejercicios, Laboratorio…),
-  paralelo, créditos, `cupos` (capacidad máxima de registro), `inscritos` (registrados
-  al momento de la consulta), aula y horario.
-- **Privacidad:** no se guardan nombres, correos ni identificadores de docentes
-  (`AGENTS.md`: sin datos personales reales).
-- **Límites:** los cupos cambian a diario; la universidad es la fuente oficial. Para
-  actualizar, repetir la consulta y reemplazar el archivo.
-
-Teoría y Ejercicios/Laboratorio son NRC distintos de la misma materia: la interfaz
-permite elegir uno de cada componente y avisa si falta alguno.
-
-También se puede cargar otra oferta con el botón **Cargar oferta (CSV o JSON)**.
-
-CSV (coma o punto y coma; una fila por bloque horario, las filas con el mismo
-`periodo` + `nrc` se agrupan):
-
-```
-periodo;nrc;codigo;nombre;paralelo;docente;dias;inicio;fin;cupos;inscritos
+```bash
+USFQ_DEV=1 python scripts/dev/servidor_dev.py --puerto 8780   # adaptador de prueba (solo desarrollo)
+python tests/e2e/test_web_cuentas.py docs/capturas            # Playwright + Chromium
 ```
 
-También se aceptan `disponibles` (cupo libre directo), `lugar`, `creditos` y una
-columna `horario` con texto tipo `LX 07:00-08:20; J 10:00-11:20`. Días: `L M X J V S D`
-(o `W` para miércoles), nombres completos, o letras en inglés `M T W R F`.
+El adaptador sirve `public/` y una API en memoria que sigue el contrato. Usa cuentas sintéticas que se pierden al reiniciar, solo escucha en `127.0.0.1` y exige `USFQ_DEV=1`. **No es el backend del producto**: el backend real lo implementa I2 (FastAPI + PostgreSQL). Para probar contra él, define `USFQ_WEB_URL`.
 
-JSON:
+La prueba e2e comprueba:
+- registro y onboarding (1CMP con Inglés 1–3);
+- Inglés 4 disponible, Inglés 5 bloqueado con su motivo y el filtro de bloqueadas;
+- que la lista de clases no ofrece materias bloqueadas;
+- que la teoría de MAT 1201 añade su ejercicio vinculado;
+- el generador con cinco obligatorias y sin viernes;
+- guardar un horario y recargar la página;
+- cerrar sesión y que otro usuario no ve el horario (responde «no existe»);
+- volver a entrar sin repetir el onboarding;
+- la vista móvil;
+- que no hay errores de consola.
 
-```json
-{"periodo": "...", "ofertas": [{"nrc": "...", "codigo": "CMP 3002", "nombre": "...",
-  "cupos": 30, "inscritos": 12, "horarios": [{"dias": "LX", "inicio": "07:00", "fin": "08:20"}]}]}
-```
+Capturas en `docs/capturas/`.
 
-## Pruebas
+## Oferta y docentes
 
-```
-node --test tests/web/*.test.mjs      # lógica: requisitos Y/O, oferta, cupo y cruces
-python scripts/run_unittest_ci.py     # incluye tests/test_i3_mallas_web.py
-```
-
-Escenarios BDD: `spec/features/i3_interfaz_web.feature`.
-
-## Correr en local
-
-```
-python -m http.server 8000 --directory public
-```
-
-y abrir `http://localhost:8000`. Abrir `index.html` con doble clic no funciona,
-porque el navegador bloquea `fetch` de archivos locales.
-
-## Logo
-
-`public/assets/logo-usfq.png` (proporcionado por el equipo) se muestra en la barra
-superior y en la portada; ver `public/assets/README.md`.
+La oferta y sus campos están en `docs/importacion_oferta.md`; las vinculaciones, en `docs/vinculos_componentes.md`. En el repositorio y la demo los docentes son seudónimos sintéticos (`docs/privacidad_docentes.md`).

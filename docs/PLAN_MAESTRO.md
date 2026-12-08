@@ -1,21 +1,29 @@
-# Plan maestro
+# Plan maestro — PAA (cierre)
 
-## Prioridad y entregas
+Actualizado el 3 de diciembre de 2026. **El alcance está congelado:** no se agregan funcionalidades, pantallas, algoritmos, carreras, modelos de lenguaje ni infraestructura.
 
-1. **Estructuras de Datos — 30 nov 2026, 23:59:** motor en Python, operaciones comparables, dos estructuras propias, invariantes, pruebas diferenciales, benchmarks, CSV, gráficos, informe y ZIP según CMP3002.
-2. **Programación Asistida — 8 dic 2026:** MVP web demostrable, persistencia, flujo de usuario, SDD/BDD/TDD, CI, seguridad, MCP, investigación, bloque avanzado y release v1.0.
+## Hitos
 
-## Fases
+| Hito | Estado | Evidencia |
+|---|---|---|
+| Especificación SDD (R1–R27) y BDD (109 escenarios en 20 archivos `.feature`) | Hecho | `spec/` |
+| Servicios académicos sobre el motor de Estructuras de Datos | Hecho | #38, #48; `services/` |
+| Oferta, vinculaciones «Agrupado con», restricciones y materias de 0 créditos | Hecho | #40, #42; `docs/vinculos_componentes.md`, `docs/generador_cero_creditos.md` |
+| PostgreSQL, importador transaccional y snapshots | Hecho | #48, #52; `docs/u2_importacion.md` |
+| Autenticación y API FastAPI | Hecho | #48, #52, #58 |
+| Flujo E2E contra el backend real y persistencia tras reiniciar | Hecho | #52, #53, #55; `u4-e2e-real.yml` |
+| Gastón | Hecho | #59, #61 |
+| Servidor MCP y su corrección de concurrencia | Hecho | #54 |
+| Agent Skill e investigación | Hecho | #45, #56 |
+| Catálogo real autorizado y nombres de docentes | Hecho | #60, #61 |
+| Seguridad final (rol `usfq_api`, dependencias, secretos) | Hecho, adopción del rol pendiente de I2 | `release/v1.0`, `docs/seguridad.md` |
+| Documentación, retrospectiva, matriz PAA, artefacto y notas del release | Hecho | `docs/entrega/` |
+| Fusión a `main` y publicación de v1.0 | **Pendiente de aprobación humana** | [`entrega/integracion_final.md`](entrega/integracion_final.md) |
+| Vercel con el catálogo real | **En curso, a cargo de I2** | — |
 
-### Fase 1 — Contratos y estructura (24–25 nov)
-Acordar operaciones, escenarios, modelos, API y criterios. Preparar fixtures, versión lenta y esqueleto reproducible. Confirmar con el profesor que CMP3002 acepta trío; autorización indicada por el usuario, falta registrar evidencia si existe.
+## Reglas que siguen vigentes
 
-### Fase 2 — Implementación paralela (25–28 nov)
-Integrante 1: grafo dirigido, prerrequisitos, BFS/DFS/topología y frontend. Integrante 2: AVL, API/BD, autenticación, MCP e importación de oferta autorizada. Integrante 3: generador, poda, ranking y benchmarks. Todos trabajan mediante PRs pequeños y contratos versionados.
-
-### Fase 3 — Integración y entrega (28 nov–8 dic)
-Integrar y validar 10.000 operaciones aleatorias; cerrar benchmarks académicos, CSV, gráficos, informe y ZIP antes del 30 nov. Después completar flujos web, CI/CD, seguridad, investigación, evidencias reales y release `v1.0` antes del 8 dic.
-
-## Límite del MVP
-
-Login de demostración, selección de carrera, malla, materias aprobadas, consulta de oferta, comprobación de prerrequisitos/cruces y generación de horarios. Scraping solo de fuente oficial permitida; si falta autorización, fixture sintético y adaptador pendiente. Planificar futuros semestres después del flujo principal.
+- No hacer push directo a `main`: toda integración pasa por PR con la revisión del otro integrante.
+- No reescribir el historial ni cerrar PR antiguos sin comprobar que sus contribuciones están preservadas y sin autorización.
+- Los fixtures y las cuentas de prueba son sintéticos. El catálogo con docentes reales vive fuera de Git.
+- I1 no modifica la configuración, las variables ni los secretos de Vercel o del homelab; los administra I2.

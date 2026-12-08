@@ -1,4 +1,15 @@
-# Contratos de integración — propuesta coordinada v0.3
+# Contratos de integración
+
+> **Estado en v1.0 (3 de diciembre de 2026).** Los contratos vigentes del producto integrado son:
+> - [`api.md`](api.md): rutas REST de FastAPI, con cuerpos, límites y errores;
+> - [`contratos_paa.md`](contratos_paa.md): contrato web/API acordado entre I1 e I2 en PAA;
+> - [`contratos_asistente.md`](contratos_asistente.md): Gastón, incluido el campo `conversacion`;
+> - [`mcp.md`](mcp.md): las 8 herramientas MCP y sus esquemas;
+> - [`u2_importacion.md`](u2_importacion.md): formato y validaciones del importador, y los modos `synthetic` y `authorized`.
+>
+> El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
+
+## Propuesta coordinada v0.3 (Estructuras de Datos, histórico)
 
 **Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador
 #17 y la corrección de período #28, incorporada mediante #19, están en main.
@@ -145,6 +156,43 @@ horario. El catálogo del llamador no se modifica.
 La implementación y referencia de generación de #19 filtran por período;
 las pruebas del motor completo deben continuar comprobando esta frontera.
 
+## Capa de servicios (propuesta U1, post-entrega)
+
+`services/` es el único punto de entrada para la API, el MCP y la web. No
+reimplementa reglas: llama a `CurriculumRules.report` (I1), `CourseIndex`,
+`NRCIndex`, `prepare_scheduling` y `conflicts` (I2), y a `build_problem`,
+`best_schedules_bnb`, `generate_backtracking` y `top_k_heap` (I3). Las
+respuestas son diccionarios JSON; detalle en `docs/servicios.md`.
+
+Decisiones que tocan los contratos de arriba y que deben revisar sus dueños:
+
+- **Expresiones de la malla pública.** Se convierten a grupos Y de alternativas O
+  por distribución; una prueba compara el resultado con la expresión original.
+  `ESLEXO>=n` y `GREXO>=1` se registran como códigos de condición. Las
+  alternativas de otras carreras (p. ej. `MAT 1301`) entran como cursos con
+  `known=False`, sin inventar sus reglas.
+- **Componentes.** Teoría, Ejercicios y Laboratorio de una misma materia forman
+  una sola `Offering` compuesta con NRC `"4090+4097"`. La oferta pública no
+  indica qué paralelos van juntos, así que se permite cualquier combinación sin
+  cruce (*superado*: ahora se usa «Agrupado con», ver `docs/vinculos_componentes.md`).
+  Los paralelos con el mismo horario se agrupan y se usa el de más cupo;
+  los demás se devuelven como `equivalentes`.
+- **Créditos.** El horario debe sumar entre 12 y 16 créditos. Es una política
+  de USFQ Schedule, no una norma verificada de la USFQ. `EligibleCourse` exige
+  `credits >= 1`; las materias de 0 créditos (niveles de inglés `ESL 000x`) se
+  generan con créditos escalados, sin tocar el dominio. Ver
+  `docs/generador_cero_creditos.md`.
+- **Presupuesto de búsqueda.** El branch and bound no poda empates, que son la
+  regla para el desempate determinista por NRC. Con la oferta real hay muchos
+  empates, y una búsqueda amplia se vuelve lenta. Medido en el entorno de
+  desarrollo:
+  - 6 opcionales sin preferencias: unos 20 s;
+  - 9 opcionales: 340 s.
+
+  Por eso el servicio cuenta los nodos con `Stats` y corta en 400 000 nodos con
+  `SEARCH_LIMIT`, y limita una búsqueda a 8 materias. **Pendiente de I3:**
+  mejorar la cota o el manejo de empates en `domain/scheduling/optimize.py`.
+
 ## Errores y límites entre capas
 
 - I1 usa GraphError con código para progreso inválido, cursos desconocidos,
@@ -161,6 +209,9 @@ restricciones/preferencias, listas, elegibilidad y paralelos fijados.
 Las restricciones duras se validan antes de puntuar preferencias.
 
 ## REST y aceptación de la integración
+
+La propuesta detallada de la web con cuentas (autenticación, perfil, progreso, horarios guardados, componentes vinculados, profesores y esquema PostgreSQL) está en `docs/contratos_paa.md`.
+
 
 Se conservan estas rutas propuestas:
 
@@ -184,3 +235,16 @@ fijado extranjero, pertenencia compartida, desconocidos y reglas OR. El
 diferencial del motor completo debe ejecutar sus >= 10.000 operaciones sin
 omitir la clase por dependencias ausentes. Los tests de fixtures, módulos o
 empaquetado no sustituyen esa validación.
+
+
+## Publicación funcional de la oferta
+
+FastAPI y el MCP leen la versión publicada del período configurado por medio
+de `CatalogRepository`. La ausencia de un snapshot autorizado en el entorno
+funcional devuelve `CATALOG_NOT_READY`. `GET /me/schedules` añade `historico`.
+El detalle de una selección histórica en el entorno funcional conserva sus
+NRC y deja `detalle` en `null`. `GET /me/passed-courses` puede incluir
+`historial` para códigos conservados que requieren revisión en la malla
+vigente. La oferta conserva `codigo_catalogo` cuando difiere del código de
+malla, y publica ubicación por reunión y modalidad cuando existen. Los cupos
+desconocidos se representan con `null`.

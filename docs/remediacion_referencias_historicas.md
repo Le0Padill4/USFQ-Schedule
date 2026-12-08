@@ -1,0 +1,10 @@
+# Procedimiento propuesto para referencias históricas
+
+Estado: **preparación**. No se ha eliminado ninguna referencia, rama, caché o artefacto. Las comprobaciones anteriores no certifican que la historia o los artefactos estén libres de datos personales.
+
+1. Una persona autorizada identifica de forma privada los repositorios, commits, PR, rutas, capturas y artefactos afectados, y su posible alcance. No copiar nombres, tokens ni datos personales al informe público, a los logs o a una incidencia pública. Conservar un registro de identificadores y decisiones en un canal privado aprobado.
+2. Inventariar referencias, clones, forks, releases, cachés y artefactos de CI sin modificarlos. Distinguir los datos presentes en el árbol actual de los presentes únicamente en historia o referencias antiguas. Restringir el acceso al inventario privado.
+3. Preparar una propuesta concreta de remediación con impacto, propietarios, copias que deben preservarse y plan de coordinación; revisar alternativas con el equipo. Reescribir historia, borrar referencias o artefactos, modificar visibilidad o contactar a terceros requiere la autorización correspondiente antes de ejecutarse.
+4. Con autorización explícita, el titular del repositorio abre un caso privado con GitHub Support indicando el repositorio, los identificadores de objetos y referencias y el tipo de dato afectado, sin adjuntar más datos que los necesarios. Solicitar orientación para tratar cachés, vistas de PR y referencias alojadas por GitHub; registrar la respuesta y cualquier limitación. No asumir que una operación local elimina copias remotas o clones.
+5. Si se aprueba un procedimiento, coordinar las actuaciones autorizadas con los propietarios de forks y clones. Verificar por separado referencias remotas, contenido accesible, artefactos y resultados de búsqueda, y conservar evidencia limitada sin volver a difundir los datos.
+6. Documentar qué se verificó, qué queda fuera de control y cualquier retención o referencia pendiente. Ninguna comprobación basada solo en coincidencias exactas u OCR acredita ausencia total.

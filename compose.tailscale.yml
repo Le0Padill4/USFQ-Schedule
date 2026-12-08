@@ -1,0 +1,7 @@
+# Override solo para una futura configuración privada, no activado automáticamente.
+services:
+  proxy:
+    ports:
+      - "127.0.0.1:${USFQ_SERVE_PORT:-18080}:80"
+    volumes:
+      - ./deploy/Caddyfile.tailscale:/etc/caddy/Caddyfile:ro

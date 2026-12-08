@@ -1,0 +1,38 @@
+name: U2 PostgreSQL integration
+on:
+  pull_request:
+  push:
+    branches: [post-entrega]
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: usfq_test
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: usfq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U usfq_test -d usfq_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      USFQ_DATABASE_URL: postgresql+psycopg://usfq_test:synthetic-ci-only@localhost:5432/usfq_test
+      USFQ_TEST_DATABASE_URL: postgresql+psycopg://usfq_test:synthetic-ci-only@localhost:5432/usfq_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-u3.txt
+      - run: alembic upgrade head
+      - run: python -m unittest discover -s integration_tests -v
+      - run: alembic downgrade base && alembic upgrade head
+      - name: Import synthetic data and restart PostgreSQL
+        run: |
+          python -m persistence.import_cli --mallas integration_tests/fixtures/mallas.json --oferta integration_tests/fixtures/oferta.json --expected-offerings 2 --expected-courses '{"1CMP":2}'
+          docker restart ${{ job.services.postgres.id }}
+          for i in $(seq 1 30); do docker exec ${{ job.services.postgres.id }} pg_isready -U usfq_test -d usfq_test && break; sleep 1; done
+          python -c "import os; from sqlalchemy import create_engine; from persistence.repository import CatalogRepository; r=CatalogRepository(create_engine(os.environ['USFQ_DATABASE_URL'])); assert len(r.offerings('SYN-1')) == 2"

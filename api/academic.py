@@ -1,0 +1,263 @@
+"""HTTP adaptation of the academic services; PostgreSQL owns all catalog state."""
+import hashlib
+import hmac
+import json
+import uuid
+import threading
+from typing import Annotated, Literal
+from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import text
+from services import ErrorServicio, ServicioAcademico
+from api.app import TimeRange
+from api.client_ip import client_ip
+from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes
+from persistence.repository import CatalogRepository
+
+class Input(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+class Selection(Input):
+    periodo: str = Field(min_length=1,max_length=40)
+    nrcs: list[Annotated[str,Field(min_length=1,max_length=40)]] = Field(max_length=100)
+class SaveSelection(Selection):
+    nombre: str = Field(min_length=1,max_length=60)
+    origen: Literal['manual','generado']
+    puntaje: int | None = None
+    comprobante_puntaje: str | None = Field(default=None,pattern=r'^[0-9a-f]{64}$')
+class Generation(Input):
+    periodo: str = Field(min_length=1,max_length=40)
+    requeridas: list[str] = Field(default_factory=list,max_length=8)
+    opcionales: list[tuple[str,int]] = Field(default_factory=list,max_length=8)
+    fijados: list[str] = Field(default_factory=list,max_length=30)
+    metodo: Literal['branch_and_bound','backtracking']='branch_and_bound'
+    incluir_llenas: bool=False
+    free_day: int | None=Field(default=None,ge=0,le=6)
+    minimize_days: bool=False
+    minimize_gaps: bool=False
+    preferred_ranges: list[TimeRange] = Field(default_factory=list,max_length=50)
+    avoided_ranges: list[TimeRange] = Field(default_factory=list,max_length=50)
+    dias_bloqueados: list[Annotated[int,Field(ge=0,le=6)]] = Field(default_factory=list,max_length=7)
+    profesores_preferidos: list[str] = Field(default_factory=list,max_length=50)
+    profesores_evitar: list[str] = Field(default_factory=list,max_length=50)
+    creditos_min: int=Field(default=12,ge=12,le=16)
+    creditos_max: int=Field(default=16,ge=12,le=16)
+    k: int=Field(default=10,ge=1,le=50)
+class Message(Input):
+    mensaje: str = Field(min_length=1,max_length=500)
+    # Referencias de la conversación en curso (última materia, profesor, horario); Asistente las valida y descarta lo inválido.
+    conversacion: dict | None = None
+
+    @field_validator('conversacion')
+    @classmethod
+    def conversacion_acotada(cls,v):
+        if v is not None and len(json.dumps(v,default=str))>4000: raise ValueError('conversacion demasiado grande')
+        return v
+
+class ApiFailure(Exception):
+    def __init__(self,code,status=400,details=None): self.code,self.status,self.details=code,status,details
+
+def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False,catalog_source,academic_term):
+    router=APIRouter(prefix='/api/v1'); repo=CatalogRepository(engine)
+    generation_slots=threading.BoundedSemaphore(2)
+    @app.exception_handler(ApiFailure)
+    async def api_failure(request,exc):
+        from api.app import error
+        return error(exc.code,exc.status,details=exc.details)
+    @app.exception_handler(ErrorServicio)
+    async def service_failure(request,exc):
+        return JSONResponse({'error':exc.como_dict()},status_code=exc.estado_http)
+
+    def rate_limit(principal,maximum):
+        key=hmac.new(rate_secret,principal.encode(),hashlib.sha256).hexdigest()
+        with engine.begin() as c:
+            c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key,2))'),{'key':key})
+            count=c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:key AND attempted_at>now()-interval '1 minute'"),{'key':key}).scalar_one()
+            if count>=maximum: raise ApiFailure('TOO_MANY_ATTEMPTS',429)
+            c.execute(text('INSERT INTO login_attempt(scope_hash) VALUES (:key)'),{'key':key})
+
+    def identity(request,write=False):
+        found=session(request)
+        if not found: raise ApiFailure('NO_SESSION',401)
+        if write and not check_csrf(request,found[1]): raise ApiFailure('CSRF',403)
+        return found[1]['user_id']
+
+    def snapshot(term=None,connection=None):
+        if academic_term and term and term != academic_term:
+            raise ApiFailure('UNKNOWN_TERM',404)
+        row=repo.published_snapshot(term or academic_term,catalog_source,connection)
+        if not row:
+            if term and not academic_term and repo.published_snapshot(source=catalog_source,connection=connection):
+                raise ApiFailure('UNKNOWN_TERM',404)
+            raise ApiFailure('CATALOG_NOT_READY',503)
+        return row
+
+    def service(snap):
+        return ServicioAcademico(repo.service_catalog_snapshot(snap['id']))
+
+    def user_state(uid,conn=None,lock=False):
+        def read(c):
+            sql='SELECT p.career_code,p.curriculum_id,p.english_exempt_level,p.postgrad_exemption,p.class_standing,p.nickname,p.onboarding_completed FROM user_profile p WHERE p.user_id=:uid'+(' FOR UPDATE' if lock else ' FOR SHARE')
+            p=c.execute(text(sql),{'uid':uid}).mappings().one()
+            if not p['career_code']: raise ApiFailure('NO_CAREER',409)
+            passed=c.execute(text('SELECT course_code FROM user_passed_course WHERE user_id=:uid ORDER BY course_code'),{'uid':uid}).scalars().all()
+            eq=dict(c.execute(text('SELECT course_code,description FROM user_equivalence WHERE user_id=:uid'),{'uid':uid}).all())
+            prefs=c.execute(text('SELECT data FROM user_preference WHERE user_id=:uid'),{'uid':uid}).scalar_one_or_none() or {}
+            return dict(p),passed,eq,prefs
+        if conn is not None: return read(conn)
+        with engine.begin() as c: return read(c)
+
+    def state_for(uid,snap,conn=None,lock=False):
+        p,passed,eq,prefs=user_state(uid,conn,lock)
+        if p['curriculum_id'] != snap['curriculum_id']:
+            def compatible(connection):
+                curriculum=snap['curriculum_id']
+                if catalog_source != 'authorized' or not repo.curriculum_has_career(connection,curriculum,p['career_code']):
+                    raise ApiFailure('CURRICULUM_MISMATCH',409)
+                return repo.progress_codes(connection,curriculum,p['career_code'])
+            if conn is not None:
+                allowed=compatible(conn)
+            else:
+                with engine.connect() as connection:
+                    allowed=compatible(connection)
+            passed=[code for code in passed if code in allowed]
+            eq={code:description for code,description in eq.items() if code in allowed}
+        return p,passed,eq,prefs
+
+    def score_proof(uid,snap,nrcs,score):
+        data=json.dumps([str(uid),snap['id'],sorted(nrcs),score],separators=(',',':')).encode()
+        return hmac.new(rate_secret,b'schedule-score-v1:'+data,hashlib.sha256).hexdigest()
+
+    def valid(svc,snap,state,nrcs):
+        p,passed,eq,_=state
+        return svc.validar_horario(snap['term_id'],p['career_code'],nrcs,passed,p['english_exempt_level'],p['postgrad_exemption'],eq,p['class_standing'])
+
+    @router.get('/careers')
+    def careers(): return service(snapshot()).carreras()
+    @router.get('/careers/{career}/curriculum')
+    def curriculum(career:str): return service(snapshot()).malla(career)
+    @router.get('/careers/{career}/courses/{code}/prerequisites')
+    def prerequisites(career:str,code:str): return service(snapshot()).prerrequisitos(career,code)
+    @router.get('/offerings')
+    def offerings(term:str|None=None,course_code:str|None=None,career:str|None=None,instructor:str|None=None):
+        snap=snapshot(term); return service(snap).oferta(snap['term_id'],course_code,career,instructor)
+    @router.get('/instructors')
+    def instructors(term:str|None=None,q:str|None=None,course_code:str|None=None):
+        snap=snapshot(term); return service(snap).profesores(snap['term_id'],q,course_code)
+    @router.get('/offerings/{term}/{nrc}/components')
+    def components(term:str,nrc:str,request:Request,career:str='1CMP',selected:str=''):
+        snap=snapshot(term); svc=service(snap); selected_list=[x for x in selected.split(',') if x]
+        if len(selected_list)>100: raise ApiFailure('INVALID_INPUT',422)
+        found=session(request)
+        if not found: return svc.componentes(term,career,nrc,selected_list)
+        p,passed,eq,_=state_for(found[1]['user_id'],snap)
+        return svc.componentes(term,p['career_code'],nrc,selected_list,nivel=p['class_standing'],aprobadas=passed,ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq)
+    @router.get('/me/eligibility')
+    def eligibility(request:Request,term:str|None=None):
+        uid=identity(request); snap=snapshot(term); p,passed,eq,_=state_for(uid,snap)
+        return service(snap).elegibilidad(p['career_code'],passed,p['english_exempt_level'],p['postgrad_exemption'],eq,snap['term_id'])
+    @router.post('/schedules/validate')
+    def validate(body:Selection,request:Request):
+        uid=identity(request,True); snap=snapshot(body.periodo); return valid(service(snap),snap,state_for(uid,snap),body.nrcs)
+    @router.post('/schedules/generate')
+    def generate(body:Generation,request:Request):
+        uid=identity(request,True); snap=snapshot(body.periodo); p,passed,eq,prefs=state_for(uid,snap)
+        values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
+        pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) not in (None,[],False)}
+        rate_limit('generate:'+str(uid),5)
+        if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
+        try:
+            result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'])
+            for result_schedule in result['horarios']:
+                result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
+            return result
+        finally:
+            generation_slots.release()
+
+    def list_schedules(uid):
+        with engine.connect() as c:
+            rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
+                                "(s.status!='published' OR s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term)) AS historical "
+                                "FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
+                                "WHERE h.user_id=:uid ORDER BY h.created_at DESC"),{'uid':uid,'source':catalog_source,'term':academic_term}).mappings().all()
+            out=[]
+            for row in rows:
+                nrcs=c.execute(text('SELECT nrc FROM saved_schedule_offering WHERE schedule_id=:id ORDER BY nrc'),{'id':row['id']}).scalars().all()
+                out.append({'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':nrcs,'origen':row['origin'],'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical']})
+            return out
+    @router.get('/me/schedules')
+    def schedules(request:Request): return list_schedules(identity(request))
+    @router.post('/me/schedules',status_code=201)
+    def save(body:SaveSelection,request:Request):
+        uid=identity(request,True)
+        if not body.nombre.strip(): raise ApiFailure('INVALID_INPUT',422)
+        with engine.begin() as c:
+            c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:term,0))'),{'term':body.periodo})
+            snap=snapshot(body.periodo,connection=c); state=state_for(uid,snap,c,True)
+            outcome=valid(service(snap),snap,state,body.nrcs)
+            if not outcome['valido']: raise ApiFailure('INVALID_SCHEDULE',422,outcome['problemas'])
+            score=None
+            if body.comprobante_puntaje is not None:
+                expected=score_proof(uid,snap,body.nrcs,body.puntaje)
+                if body.origen!='generado' or body.puntaje is None or not hmac.compare_digest(body.comprobante_puntaje,expected): raise ApiFailure('INVALID_INPUT',422)
+                score=body.puntaje
+            schedule_id=uuid.uuid4()
+            c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,:score)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen,'score':score})
+            for nrc in body.nrcs: c.execute(text('INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:sid,:nrc)'),{'id':schedule_id,'sid':snap['id'],'nrc':nrc})
+        return next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
+    @router.get('/me/schedules/{schedule_id}')
+    def get_schedule(schedule_id:uuid.UUID,request:Request):
+        uid=identity(request)
+        with engine.connect() as c:
+            sid=c.execute(text('SELECT snapshot_id FROM saved_schedule WHERE id=:id AND user_id=:uid'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
+        if sid is None: raise ApiFailure('NOT_FOUND',404)
+        item=next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
+        active=repo.published_snapshot(item['periodo'],catalog_source)
+        item['historico']=item['historico'] or active is None or active['id'] != sid
+        if item['historico']:
+            item['detalle']=None
+            if catalog_source == 'synthetic':
+                with engine.connect() as connection:
+                    archived=connection.execute(text(
+                        "SELECT id,term_id,curriculum_id FROM catalog_snapshot WHERE id=:id AND source='synthetic'"
+                    ), {'id':sid}).mappings().first()
+                if archived:
+                    item['detalle']=valid(service(archived),archived,state_for(uid,archived),item['nrcs'])
+        else:
+            item['detalle']=valid(service(active),active,state_for(uid,active),item['nrcs'])
+        return item
+    @router.delete('/me/schedules/{schedule_id}',status_code=204)
+    def delete_schedule(schedule_id:uuid.UUID,request:Request):
+        uid=identity(request,True)
+        with engine.begin() as c:
+            deleted=c.execute(text('DELETE FROM saved_schedule WHERE id=:id AND user_id=:uid RETURNING id'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
+        if deleted is None: raise ApiFailure('NOT_FOUND',404)
+        return Response(status_code=204)
+
+    @router.get('/assistant/faq')
+    def faq(): return {'preguntas':preguntas_frecuentes()}
+    @router.post('/assistant/messages')
+    def assistant(body:Message,request:Request):
+        found=session(request)
+        if found and not check_csrf(request,found[1]): raise ApiFailure('CSRF',403)
+        principal=('user:'+str(found[1]['user_id'])) if found else ('ip:'+client_ip(request,vercel=vercel_proxy))
+        rate_limit('assistant:'+principal,30)
+        snap=snapshot(); svc=service(snap); ctx=None
+        if found:
+            try:
+                p,passed,eq,prefs=state_for(found[1]['user_id'],snap)
+                profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing'],'nickname':p['nickname']}
+                ctx=contexto_desde_perfil(profile,passed,eq,prefs,[h for h in list_schedules(found[1]['user_id']) if not h['historico'] and h['periodo']==snap['term_id']],snap['term_id'])
+            except ApiFailure as exc:
+                if exc.code!='NO_CAREER': raise
+        if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
+        try:
+            answer=Asistente(svc).responder(body.mensaje,ctx,body.conversacion)
+            generation=(answer.get('datos') or {}).get('generacion')
+            if found and generation and generation.get('periodo')==snap['term_id']:
+                for schedule in generation.get('horarios',[]):
+                    schedule['comprobante_puntaje']=score_proof(found[1]['user_id'],snap,schedule['nrcs'],schedule['puntaje'])
+            return {'respuesta':answer}
+        finally:
+            generation_slots.release()
+    app.include_router(router)

@@ -1,4 +1,4 @@
-name: I3 interfaz web
+name: Web con cuentas (e2e)
 
 on:
   pull_request:
@@ -9,12 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  web-logic:
+  web-e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-python@v5
         with:
-          node-version: '22'
-      - name: Pruebas de la lógica del planificador (node:test, sin dependencias)
-        run: node --test tests/web/*.test.mjs
+          python-version: '3.13'
+      - name: Sintaxis de los módulos de la web
+        run: for f in public/js/*.js; do node --check "$f"; done
+      - name: Playwright (solo para CI; Apache-2.0)
+        run: |
+          python -m pip install playwright==1.63.0
+          python -m playwright install --with-deps chromium
+      - name: Registro, onboarding, malla, vínculos, generador, guardado, aislamiento y móvil
+        run: python tests/e2e/test_web_cuentas.py /tmp/capturas
+      - name: Asistente académico (apertura, GIF, FAQ, motor, seguridad, teclado, móvil, movimiento reducido)
+        run: python tests/e2e/test_asistente.py /tmp/capturas
+      - name: Gastón (mascota flotante, estados, globos, minimizar, ocultar, contexto, móvil, movimiento reducido)
+        run: python tests/e2e/test_gaston.py /tmp/capturas
+      - name: Regresión de transición de rutas (causa del fallo U4 de #52)
+        run: python tests/e2e/test_transicion_rutas.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-web
+          path: /tmp/capturas

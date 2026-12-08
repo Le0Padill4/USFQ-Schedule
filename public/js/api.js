@@ -1,0 +1,96 @@
+// Cliente de la API (docs/contratos_paa.md). La sesión es una cookie HttpOnly de la API:
+// esta capa nunca ve ni guarda contraseñas o tokens. Solo conserva el token CSRF en memoria.
+
+const CONFIG = window.USFQ_CONFIG || { apiBase: null };
+let csrf = null;
+
+export class ErrorApi extends Error {
+  constructor(estado, codigo, mensaje, extra = {}) {
+    super(mensaje);
+    this.estado = estado;
+    this.codigo = codigo;
+    this.extra = extra;
+  }
+}
+
+export const configurada = () => CONFIG.apiBase !== null && CONFIG.apiBase !== undefined;
+export const modo = () => CONFIG.modo || "produccion";
+
+async function pedir(metodo, ruta, cuerpo) {
+  if (!configurada()) throw new ErrorApi(0, "NO_BACKEND", "El backend todavía no está configurado.");
+  const opciones = { method: metodo, credentials: "include", headers: { Accept: "application/json" } };
+  if (cuerpo !== undefined) {
+    opciones.headers["Content-Type"] = "application/json";
+    opciones.body = JSON.stringify(cuerpo);
+  }
+  if (metodo !== "GET" && csrf) opciones.headers["X-CSRF-Token"] = csrf;
+  let r;
+  try {
+    r = await fetch(CONFIG.apiBase + ruta, opciones);
+  } catch {
+    throw new ErrorApi(0, "NETWORK", "No se pudo conectar con el servidor.");
+  }
+  if (r.status === 204) return null;
+  let datos = null;
+  try { datos = await r.json(); } catch { /* respuesta vacía o no JSON */ }
+  if (!r.ok) {
+    const e = (datos && datos.error) || {};
+    const { codigo, mensaje, ...extra } = e;
+    throw new ErrorApi(r.status, codigo || "HTTP_" + r.status, mensaje || "Error del servidor", extra);
+  }
+  return datos;
+}
+
+const q = (params) => {
+  const s = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") s.set(k, v);
+  const t = s.toString();
+  return t ? "?" + t : "";
+};
+
+export const api = {
+  async sesion() {
+    try {
+      const s = await pedir("GET", "/api/v1/auth/session");
+      csrf = s.csrf;
+      return s;
+    } catch (e) {
+      if (e.estado === 401) { csrf = null; return null; }
+      throw e;
+    }
+  },
+  async registrar(usuario, password, nickname) {
+    await pedir("POST", "/api/v1/auth/register", { usuario, password, nickname });
+    return api.sesion();
+  },
+  async entrar(usuario, password) {
+    await pedir("POST", "/api/v1/auth/login", { usuario, password });
+    return api.sesion();
+  },
+  async salir() { await pedir("POST", "/api/v1/auth/logout"); csrf = null; },
+  perfil: () => pedir("GET", "/api/v1/me/profile"),
+  guardarPerfil: (cambios) => pedir("PATCH", "/api/v1/me/profile", cambios),
+  aprobadas: () => pedir("GET", "/api/v1/me/passed-courses"),
+  guardarAprobadas: (aprobadas, equivalencias = {}) =>
+    pedir("PUT", "/api/v1/me/passed-courses", { aprobadas, equivalencias }),
+  elegibilidad: (term) => pedir("GET", "/api/v1/me/eligibility" + q({ term })),
+  preferencias: () => pedir("GET", "/api/v1/me/preferences"),
+  guardarPreferencias: (p) => pedir("PUT", "/api/v1/me/preferences", p),
+  horarios: () => pedir("GET", "/api/v1/me/schedules"),
+  horario: (id) => pedir("GET", "/api/v1/me/schedules/" + encodeURIComponent(id)),
+  guardarHorario: (h) => pedir("POST", "/api/v1/me/schedules", h),
+  borrarHorario: (id) => pedir("DELETE", "/api/v1/me/schedules/" + encodeURIComponent(id)),
+  carreras: () => pedir("GET", "/api/v1/careers"),
+  malla: (id) => pedir("GET", `/api/v1/careers/${encodeURIComponent(id)}/curriculum`),
+  oferta: (term, extra = {}) => pedir("GET", "/api/v1/offerings" + q({ term, ...extra })),
+  profesores: (term, texto) => pedir("GET", "/api/v1/instructors" + q({ term, q: texto })),
+  componentes: (term, nrc, career, seleccion) =>
+    pedir("GET", `/api/v1/offerings/${encodeURIComponent(term)}/${encodeURIComponent(nrc)}/components` +
+      q({ career, selected: seleccion.join(",") })),
+  preguntasAsistente: () => pedir("GET", "/api/v1/assistant/faq"),
+  // «conversacion» lleva solo referencias de la charla (última materia, profesor, horario); el servidor la valida.
+  preguntarAsistente: (mensaje, conversacion) =>
+    pedir("POST", "/api/v1/assistant/messages", conversacion ? { mensaje, conversacion } : { mensaje }),
+  validar: (periodo, nrcs) => pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs }),
+  generar: (solicitud) => pedir("POST", "/api/v1/schedules/generate", solicitud),
+};
