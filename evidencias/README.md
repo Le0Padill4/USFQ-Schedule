@@ -14,7 +14,11 @@ Consultado el 8 de diciembre de 2026 con `gh run list --branch main --commit dad
 | Web con cuentas (e2e) | success | <https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48113988072> |
 | Python tests for all contributors | success | <https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48113987902> |
 
-Los demás workflows (`I1 contract documentation`, `I1 period boundary`, `I2 Python tests`, `U2 PostgreSQL integration` y `U4 real backend E2E`) se ejecutan en los PR.
+Los demás workflows (`Artefacto de la aplicación`, `I1 contract documentation`, `I1 period boundary`, `I2 Python tests`, `U2 PostgreSQL integration` y `U4 real backend E2E`) se ejecutan en los PR.
+
+## Artefacto de la aplicación
+
+El workflow `artefacto.yml` corrió en verde en #64 ([run 48122811268](https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48122811268)). Generó el artefacto `usfq-schedule-v1.0-db611c822cf0` (4.896.917 bytes, con expiración el 7 de enero de 2027). El job que lo adjunta al release se omitió, como corresponde a un PR.
 
 ## Checks del PR definitivo (#62)
 
