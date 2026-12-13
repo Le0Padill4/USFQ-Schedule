@@ -7,7 +7,7 @@ Planificador académico para estudiantes de grado de la Universidad San Francisc
 
 Proyecto final de **Programación Asistida de Aplicaciones (CMP 3002, PAA)**, construido sobre el motor de **Estructuras de Datos** del mismo equipo. **No es un sistema oficial de la USFQ:** los NRC, cupos y prerrequisitos deben confirmarse en el sistema de la universidad antes de inscribirse.
 
-> **Versión:** v1.0 (en preparación; ver [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md)).
+> **Versión:** v1.0, fusionada en `main` el 8 de diciembre de 2026 (#62). El tag `v1.0` y el release con su artefacto están pendientes; ver [`docs/entrega/release_v1.0.md`](docs/entrega/release_v1.0.md).
 > **Despliegue público:** <https://usfq-schedule.vercel.app/>. I2 está actualizando la versión definitiva en Vercel con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
 
 ## Problema
@@ -48,7 +48,7 @@ Generadas por las pruebas E2E con cuentas y catálogo **sintéticos**:
 | ![Generador](docs/capturas/07-generador.png) | ![Gastón flotante](docs/capturas/14-gaston-flotante.png) | ![Gastón en conversación](docs/capturas/15-gaston-conversacion.png) |
 | ![Onboarding: búsqueda de carrera](docs/capturas/b5-01-onboarding-busqueda.png) | ![Panel con avance por semestre](docs/capturas/b5-03-panel.png) | ![Ficha de un docente con su calendario](docs/capturas/b5-04-docente.png) |
 
-Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17).
+Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17). Las evidencias que no se ven desde el código (CI, protección de `main`, MCP y skill) están indexadas en [`evidencias/`](evidencias/README.md).
 
 ## Gastón, tu compañero académico
 

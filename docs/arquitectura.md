@@ -45,6 +45,23 @@ flowchart TB
 | Base de datos | PostgreSQL 16 | Snapshots del catálogo (malla y oferta) y datos de usuario (cuentas, sesiones, progreso, preferencias, horarios) | — |
 | MCP | `servidor_mcp/` | Herramientas de lectura con esquemas JSON validados y su propio rol de lectura | No escribe, no ejecuta SQL arbitrario, no conoce usuarios |
 
+## Patrón de diseño
+
+**Backend: arquitectura en capas con Service Layer y Repository.**
+- **Service Layer:** `ServicioAcademico` (`services/academico.py`) es la única puerta a las reglas académicas. La API, Gastón y el MCP lo usan, así que ninguno repite reglas ni algoritmos.
+- **Repository:** `CatalogRepository` (`persistence/repository.py`) encapsula el SQL del catálogo. Los servicios no acceden a la base de datos.
+- **Dependencias hacia el dominio:** `domain/` no depende de la web, de la API ni de la base de datos, como en una arquitectura limpia. Los modelos de entrada y salida de la API son de Pydantic y no se filtran al dominio.
+
+**Frontend: equivalente a MVVM sin framework.**
+
+| Rol de MVVM | Dónde está | Qué hace |
+|---|---|---|
+| Modelo (acceso a datos) | `public/js/api.js` | Es el único módulo que llama a `fetch` contra `/api/v1`, con la cookie de sesión y el token CSRF |
+| ViewModel (estado de la vista) | Objeto `E` y funciones `cargarBase`, `cargarPerfil` y `cargarOferta` de `public/js/app.js` | Pide los datos a la API y los deja listos para las vistas, sin calcular reglas académicas |
+| Vista | Funciones `vista*` de `app.js` (`vistaMalla`, `vistaClases`, `vistaGenerar`, etc.) y utilidades de `public/js/ui.js` | Pintan el estado con `textContent` y envían las acciones del usuario |
+
+El enrutador (`RUTAS` y el evento `hashchange`) elige la vista. A diferencia de un MVVM con framework, no hay enlace de datos automático: cada vista se vuelve a pintar al cambiar de ruta o tras una acción.
+
 ## Cómo se relacionan
 
 1. **Lectura del catálogo.** `CatalogRepository.published_snapshot(término, fuente)` elige el snapshot publicado, y `service_catalog_snapshot(id)` construye el `ServicioAcademico` a partir de ese snapshot.
@@ -61,6 +78,7 @@ flowchart TB
 
 | Decisión | Por qué | Alternativa descartada |
 |---|---|---|
+| Web app en lugar de Flutter | El enunciado recomienda Flutter por continuidad, pero acepta otra pila justificada. El motor y las reglas ya estaban en Python. Ya existía una interfaz web en HTML y JavaScript (`31dfc45`). El estudiante la usa desde el navegador, sin instalar nada. Playwright la verifica de extremo a extremo en el CI (`u4-e2e-real.yml` y `i3-web.yml`). | Flutter, web o móvil: habría que reescribir la interfaz en Dart y añadir otra cadena de herramientas y un paso de compilación. El backend en Python habría seguido igual. |
 | Python en la API y en el motor | El motor de Estructuras de Datos ya era Python, así que la API lo reutiliza sin traducir reglas | Un backend en otro lenguaje habría duplicado reglas |
 | FastAPI + Pydantic | Validación declarativa, `extra='forbid'` y tipado | Flask sin validación integrada |
 | Frontend sin framework | Sin paso de compilación y servible por nginx, FastAPI o Vercel. El README histórico mencionaba Next.js/TypeScript, pero **no se usó**. | Next.js: más dependencias sin beneficio para el alcance |

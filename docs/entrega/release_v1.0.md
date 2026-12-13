@@ -1,11 +1,11 @@
 # USFQ Schedule v1.0 — notas del release (borrador preparado)
 
-**Estado: preparado, NO publicado.** Para publicarlo hacen falta:
-1. fusionar `release/v1.0` en `main`, con la revisión de I2;
-2. CI en verde en `main`;
-3. la aprobación de ambos integrantes.
+**Estado: preparado, NO publicado** (8 de diciembre de 2026). Pasos para publicarlo:
+1. ~~fusionar `release/v1.0` en `main`, con la revisión de I2~~: **hecho** en #62 (`dad7611`), aprobado por Le0Padill4;
+2. ~~CI en verde en `main`~~: **hecho**, con los 5 workflows de `main` en verde sobre `dad7611` (ver [`../../evidencias/README.md`](../../evidencias/README.md));
+3. la aprobación de ambos integrantes para crear el tag y el release: **pendiente**.
 
-**Tag propuesto:** `v1.0` sobre el commit de fusión en `main`. No se etiqueta `release/v1.0` antes de la fusión.
+**Tag propuesto:** `v1.0` sobre el commit de `main` que se publique; si se fusionan más PR de documentación antes, se etiqueta el último, con el CI en verde. El enunciado pide publicar el release «con el artefacto de la aplicación» (sección 7).
 
 ## Resumen
 
@@ -42,7 +42,7 @@ USFQ Schedule es un planificador académico para 1CMP y 1MAC de la USFQ, con el 
 | Cobertura de ramas (alcance de `paa-calidad`) | 80,0 % |
 | Ruff | Sin errores |
 | `pip-audit` | 0 vulnerabilidades conocidas |
-| CI del PR definitivo | Ver el PR `release/v1.0` → `main` |
+| CI del PR definitivo (#62) | 13/13 checks en verde, incluidos `U2 PostgreSQL integration`, `U4 real backend E2E` y `Web con cuentas (e2e)` |
 
 ## Artefacto
 
@@ -54,7 +54,9 @@ Se genera con `bash scripts/entrega/empaquetar.sh <commit>`.
 |---|---|---|
 | `usfq-schedule-v1.0-<sha>.zip` | Candidato: ver la sección «Artefacto del candidato» | Se registra al generarlo |
 
-**Se regenera** sobre el commit de fusión en `main` antes de adjuntarlo al release.
+**Se regenera** sobre el commit etiquetado de `main` antes de adjuntarlo al release.
+
+**Brecha frente al enunciado.** La sección 4.1 (semana 9) pide que el pipeline entregue el artefacto (APK o build web). Hoy el ZIP se genera a mano con este script, y ningún workflow lo produce: los `upload-artifact` actuales solo suben capturas, cobertura y registros. La web no tiene paso de compilación, así que el build web son los archivos versionados.
 
 **Instrucciones.**
 - **Instalación:** las del `README.md` (modo desarrollo, Docker Compose o API con un PostgreSQL existente).

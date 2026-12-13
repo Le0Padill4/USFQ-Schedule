@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 3 de diciembre de 2026, candidato a la versión **v1.0**, rama `release/v1.0`.
+**Actualizado:** 8 de diciembre de 2026. La versión **v1.0** está fusionada en `main` (`dad7611`, #62).
 
 ## Estado
 
@@ -12,9 +12,10 @@
   - Generador Top-K y horarios guardados.
   - Gastón y servidor MCP de solo lectura.
   - Agent Skill.
-- **Integración:** la rama `release/v1.0` reúne todos los PR de PAA de ambos integrantes; parte de #61 en `1bf66c8`. La propuesta de integración a `main` está en [`entrega/integracion_final.md`](entrega/integracion_final.md).
+- **Integración:** #62 fusionó `release/v1.0` en `main` el 8 de diciembre de 2026, con la aprobación de Le0Padill4. Los 13 checks del PR terminaron en verde, y también los 5 workflows que se ejecutan con cada push a `main`. Ver [`../evidencias/README.md`](../evidencias/README.md).
+- **Requisitos del enunciado:** contrastados con el PDF oficial `Proyecto_Final.pdf` en [`entrega/matriz_paa.md`](entrega/matriz_paa.md), que incluye la lista de comprobación de la sección 11.
 - **Producción:** <https://usfq-schedule.vercel.app/>, administrada por I2. I2 está actualizando el despliegue con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
-- **Release v1.0:** preparado, no publicado. Requiere fusionar a `main`, CI en verde en `main` y la aprobación de ambos integrantes. Ver [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
+- **Release v1.0:** el tag `v1.0` y el release con su artefacto **no están publicados**. Requieren la aprobación de ambos integrantes. Ver [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
 
 ## Comandos disponibles
 
