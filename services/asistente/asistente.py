@@ -33,6 +33,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from domain.carreras import VERIFICADAS_V1
 from services import ErrorServicio, ServicioAcademico
 from services.asistente.conversacion import (
     INTENCIONES_CONOCIDAS,
@@ -377,6 +378,20 @@ class Asistente:
     def _periodo(self, ctx: Contexto | None) -> str:
         return ctx.periodo if ctx else max(self.s.catalogo.periodos)
 
+    def _carrera_publica(self, codigo: str) -> str:
+        """Malla pública que se cita sin sesión: una que contenga la materia, prefiriendo las verificadas.
+
+        Las mallas extraídas automáticamente pueden tener reglas desconocidas; las verificadas a mano
+        (v1.0) se citan primero. Nunca se cruza información entre carreras: solo se elige cuál citar.
+        """
+        mallas = self.s.catalogo.mallas
+        if hasattr(mallas, "carreras_con"):
+            candidatas = mallas.carreras_con(codigo)
+        else:
+            candidatas = [c for c, m in mallas.items() if codigo in {x.codigo for x in m.materias}]
+        verificadas = [c for c in VERIFICADAS_V1 if c in candidatas]
+        return (verificadas or candidatas or list(mallas))[0]
+
     def _mallas(self, ctx: Contexto | None) -> list:
         return [self.s.catalogo.mallas[ctx.carrera]] if ctx else list(self.s.catalogo.mallas.values())
 
@@ -551,7 +566,7 @@ class Asistente:
     def _requisito_publico(self, codigo: str, conv: Conversacion, personal: bool = False) -> Respuesta:
         """Requisito según la malla pública (sin progreso del usuario)."""
         conv.ultima_materia = codigo
-        carrera = next(c for c, malla in self.s.catalogo.mallas.items() if codigo in {m.codigo for m in malla.materias})
+        carrera = self._carrera_publica(codigo)
         p = self.s.prerrequisitos(carrera, codigo)
         texto = f"Según la malla pública ({carrera}), {codigo} {p['nombre']} {requisito_legible(p)}."
         if personal:
@@ -630,7 +645,8 @@ class Asistente:
             return Respuesta("Dime el NRC de la teoría y te "
                              "muestro los componentes compatibles.", "conversacion", "componentes",
                              animo="conversacion")
-        carrera = ctx.carrera if ctx else next(iter(self.s.catalogo.mallas))
+        base = next(x.codigo for x in self.s.catalogo.periodos[periodo].secciones if x.nrc == nrcs[0])
+        carrera = ctx.carrera if ctx else self._carrera_publica(base)
         r = self.s.componentes(periodo, carrera, nrcs[0], nivel=ctx.nivel if ctx else None,
                                aprobadas=ctx.aprobadas if ctx else None,
                                ingles_exonerado=ctx.ingles_exonerado if ctx else 0,

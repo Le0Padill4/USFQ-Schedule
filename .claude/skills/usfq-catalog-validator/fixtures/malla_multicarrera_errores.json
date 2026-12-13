@@ -1,0 +1,28 @@
+{
+ "source": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla",
+ "retrieved": "2026-12-13T00:00:00Z",
+ "careers": {
+  "CMPX": {
+   "career": "CMPX", "title": "Carrera Sintética X", "modality": "",
+   "courses": [{"code": "SYN 1101", "name": "A", "credits": 3, "sem": 1, "req": ""}]
+  },
+  "9SYA": {
+   "career": "9SYA", "title": "Carrera Sintética A", "modality": "", "verificacion": "extraida_automaticamente",
+   "courses": [
+    {"code": "SYN 2101", "name": "A", "credits": 3, "sem": 1, "req": "", "estado_requisito": "sin_requisitos"},
+    {"code": "SYN 2102", "name": "B", "credits": 3, "sem": 0, "req": "SYN 2101", "estado_requisito": "publicado"}
+   ]
+  },
+  "9SYB": {
+   "career": "9SYB", "title": "Carrera Sintética B", "modality": "", "verificacion": "extraida_automaticamente",
+   "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=9SYB",
+   "consultado": "2026-12-13T00:00:00Z",
+   "courses": [
+    {"code": "SYN 3101", "name": "A", "credits": 3, "sem": 1, "req": "", "estado_requisito": "adivinado"},
+    {"code": "SYN 3102", "name": "B", "credits": 3, "sem": 2, "req": "", "estado_requisito": "publicado"},
+    {"code": "SYN 3103", "name": "C", "credits": 3, "sem": 3, "req": "SYN 3101", "estado_requisito": "no_interpretable"}
+   ]
+  }
+ },
+ "names": {}
+}

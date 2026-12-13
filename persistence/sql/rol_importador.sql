@@ -6,7 +6,7 @@
 --
 -- Puede: leer y escribir el catálogo (snapshots, mallas, oferta, importaciones y fallos de importación).
 -- No puede: DDL, TRUNCATE, leer o escribir usuarios, sesiones, progreso, preferencias u horarios guardados,
--- ni tocar alembic_version.
+-- ni tocar alembic_version. De los perfiles solo lee la columna career_code (qué carreras están en uso).
 
 SELECT format('CREATE ROLE usfq_importador LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION',
               :'clave')
@@ -27,6 +27,9 @@ GRANT SELECT, INSERT, UPDATE ON TABLE academic_term, career, catalog_snapshot, c
     offering_relation, offering_restriction, requirement_alternative, requirement_group, import_run
     TO usfq_importador;
 GRANT INSERT ON TABLE import_failure TO usfq_importador;
+-- Solo la columna career_code (sin user_id ni otros datos): el importador rechaza un catálogo que
+-- quite una carrera elegida por algún usuario (CARRERA_EN_USO). Sin este permiso la importación falla.
+GRANT SELECT (career_code) ON TABLE user_profile TO usfq_importador;
 -- Las columnas identity usan secuencias propias de cada tabla del catálogo.
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO usfq_importador;
 REVOKE USAGE ON SEQUENCE login_attempt_id_seq FROM usfq_importador;

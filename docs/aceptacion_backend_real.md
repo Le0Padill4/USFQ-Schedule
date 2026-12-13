@@ -35,7 +35,7 @@ Los 13 escenarios de `test_api_http.py`:
 - Catálogo 202620 sintético importado:
 
   ```bash
-  python -m persistence.import_cli --mallas public/data/mallas.json --oferta public/data/oferta.json --expected-offerings 631 --expected-courses '{"1CMP":54,"1MAC":53}'
+  python -m persistence.import_cli --mallas public/data/mallas.json --oferta public/data/oferta.json --expected-offerings 631 --expected-courses @data/mallas/conteos.json
   ```
 - Para los e2e, la web y la API deben servirse desde el **mismo origen HTTPS**, porque la cookie es `Secure; SameSite=Lax`. Además, `public/config.js` debe apuntar a la API (`apiBase: ""` si comparten origen).
 

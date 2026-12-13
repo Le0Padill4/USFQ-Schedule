@@ -141,10 +141,16 @@ class ElegibilidadTest(unittest.TestCase):
                 nivel = rnd.randint(0, 7)
                 r = s.elegibilidad(carrera, aprobadas, ingles_exonerado=nivel)
                 cumplidos = set(aprobadas) | {f"ESLEXO>={n}" for n in range(1, nivel + 1)}
+                ajustadas = malla.info.get("ajustes_reglas", {})
                 for item in r["materias"]:
                     materia = malla.materia(item["codigo"])
                     if item["codigo"] in cumplidos:
                         esperado = "aprobada"
+                    elif not materia.requisito_conocido:
+                        esperado = "desconocida"  # regla desconocida, no ausente
+                    elif item["codigo"] in ajustadas:  # ciclo de la fuente: alternativa omitida (más estricta)
+                        cumple = all(any(c in cumplidos for c in g) for g in materia.grupos)
+                        esperado = "habilitada" if cumple else "bloqueada"
                     else:
                         esperado = "habilitada" if evaluar(materia.arbol, cumplidos) else "bloqueada"
                     if item["estado"] == "exonerada" and esperado == "habilitada":

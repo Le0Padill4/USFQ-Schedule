@@ -98,7 +98,7 @@ def _make_invalid(rng, req, eligible):
     elif kind == "bad_max_results":
         return replace(req, max_results=rng.choice((0, -3))), eligible
     elif kind == "bad_career":
-        return replace(req, career_id="1XXX"), eligible
+        return replace(req, career_id="1-XX"), eligible  # código mal formado
     elif kind == "dup_nrc":
         offs = [(i, o) for i, e in enumerate(eligible) for o in e.offerings]
         if len(offs) >= 2:

@@ -800,7 +800,9 @@ async function vistaPerfil() {
       E.seleccion = [];
       E.generados = null;
       await cargarPerfil();
-      toast(r.ignoradas?.length ? `Guardado. Se quitaron ${r.ignoradas.length} materias de la otra malla.` : "Perfil guardado");
+      toast(r.ignoradas?.length
+        ? `Guardado. ${r.ignoradas.length} materias aprobadas no son de esta malla: se conservan en tu historial.`
+        : "Perfil guardado");
       montarAsistente();
 enrutar();
     } catch (e) { f.querySelector(".form-error").textContent = e.message; }

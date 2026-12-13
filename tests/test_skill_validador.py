@@ -28,15 +28,29 @@ class SkillTest(unittest.TestCase):
     def test_fixtures_todos_los_defectos_sin_falsos_positivos(self):
         archivos = sorted(p for p in FX.iterdir() if p.suffix in (".json", ".csv") and p.name != "esperado.json")
         r = evaluador.evaluar(validador.validar(archivos).items)
-        self.assertEqual((r["verdaderos_positivos"], r["falsos_negativos"], r["falsos_positivos"]), (19, 0, 0))
+        self.assertEqual((r["verdaderos_positivos"], r["falsos_negativos"], r["falsos_positivos"]), (25, 0, 0))
 
     def test_archivos_limpios(self):
-        for nombre in ("oferta_valida.json", "malla_valida.json"):
+        for nombre in ("oferta_valida.json", "malla_valida.json", "malla_multicarrera_valida.json"):
             self.assertEqual(validador.validar([FX / nombre]).errores, [], nombre)
 
     def test_datos_del_repositorio_sin_errores(self):
         h = validador.validar([RAIZ / "public/data/oferta.json", RAIZ / "public/data/mallas.json"],
                               RAIZ / "public/data/mallas.json")
+        self.assertEqual(h.errores, [])
+
+    def test_multicarrera_referencias_entre_carreras_y_ciclos_de_alternativas(self):
+        h = validador.validar([FX / "malla_multicarrera_valida.json"])
+        self.assertEqual(h.errores, [])
+        codigos = {x["codigo"] for x in h.items}
+        self.assertIn("PRERREQUISITO", codigos)  # el ciclo de alternativas queda como advertencia
+        self.assertIn("ORDEN", codigos)
+
+    def test_comparar_versiones(self):
+        h = validador.validar([FX / "malla_multicarrera_valida.json"], comparar=FX / "malla_valida.json")
+        detalles = [x["detalle"] for x in h.items if x["codigo"] == "VERSION"]
+        self.assertTrue(any("carrera nueva" in d for d in detalles))
+        self.assertTrue(any("solo en la versión anterior" in d for d in detalles))
         self.assertEqual(h.errores, [])
 
     def test_no_reproduce_valores_personales(self):

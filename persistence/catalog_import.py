@@ -18,8 +18,20 @@ OFFICIAL_OFFERING_URL = 'https://catalogodecursos.usfq.edu.ec'
 OFFICIAL_CURRICULUM_URL = 'https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/'
 DAYS = 'LMXJVSD'
 MROOT = {'source','retrieved','note','careers','names'}
-CROOT = {'career','title','modality','courses'}
-COURSE = {'code','name','credits','sem','req','placeholder'}
+# Metadatos opcionales de procedencia por carrera (scripts/mallas): no cambian las reglas.
+CROOT_INFO = {'colegio','nombre_banner','titulos_otorgados','titulo_publicado','creditos_totales_publicados',
+              'guia_especializacion','fuente','consultado','verificacion','avisos'}
+CROOT = {'career','title','modality','courses'} | CROOT_INFO
+COURSE_INFO = {'name_en','anio','estado_requisito','req_original','notas_minimas','creditos_publicados','estado_creditos'}
+# Filas originales de la tabla de prerrequisitos de la malla digital (scripts/mallas/parsear.py): sus 7 columnas.
+REQ_ORIGINAL_COLS = {'abre','conector','materia','curso','descripcion','nota','cierra'}
+COURSE = {'code','name','credits','sem','req','placeholder'} | COURSE_INFO
+CAREER_CODE = re.compile(r'[0-9][A-Z0-9]{2,5}')
+REQ_STATES = {'verificado','publicado','sin_requisitos','casilla','no_interpretable','no_consultado'}
+VERIFICATION = {'verificada_manualmente','extraida_automaticamente'}
+# Carreras verificadas en v1.0: un catálogo autorizado nunca las pierde.
+# Límite de tamaño de una expresión: acota la conversión a forma Y-de-O (CNF).
+REQ_MAX_LEN, REQ_MAX_OPERATORS, REQ_MAX_GROUPS, REQ_MAX_ALTERNATIVES = 512, 40, 24, 40
 OROOT = {'periodo','periodo_nombre','docentes','fuente','consultado','metodo','campos','ofertas'}
 OFFER = {'codigo','codigo_catalogo','creditos','cupos','docente','docentes','horarios','inscritos','liga','lugar','nombre','nrc','paralelo','restricciones','tipo','vinculos','ubicaciones','campus','modalidad','sesion','bloques_publicados','cupos_desglose'}
 
@@ -49,6 +61,48 @@ def reject_obvious_personal_data(value):
         for item in value: reject_obvious_personal_data(item)
 
 
+def short_text(value, limit=500):
+    return string(value) and len(value) <= limit and '<' not in value and '>' not in value
+
+
+def validate_career_info(v):
+    for key in ('colegio','nombre_banner','titulo_publicado','fuente','consultado'):
+        check(key not in v or short_text(v[key]), 'CARRERA_INFO')
+    check('fuente' not in v or v['fuente'].startswith(OFFICIAL_CURRICULUM_URL), 'PROCEDENCIA')
+    check('verificacion' not in v or v['verificacion'] in VERIFICATION, 'CARRERA_INFO')
+    check('creditos_totales_publicados' not in v or v['creditos_totales_publicados'] is None
+          or (type(v['creditos_totales_publicados']) is int and v['creditos_totales_publicados'] >= 0), 'CARRERA_INFO')
+    for key in ('titulos_otorgados','guia_especializacion','avisos'):
+        check(key not in v or (isinstance(v[key],list) and len(v[key]) <= 200
+                               and all(short_text(x, 1000) for x in v[key])), 'CARRERA_INFO')
+
+
+def validate_course_info(course):
+    check('estado_requisito' not in course or course['estado_requisito'] in REQ_STATES, 'MATERIA_INFO')
+    unknown = course.get('estado_requisito') in ('no_interpretable','no_consultado')
+    check(not unknown or course['req'] == '', 'MATERIA_INFO')  # nunca se mezclan reglas y desconocimiento
+    check('name_en' not in course or short_text(course['name_en']), 'MATERIA_INFO')
+    check('anio' not in course or (type(course['anio']) is int and 1 <= course['anio'] <= 10), 'MATERIA_INFO')
+    check('creditos_publicados' not in course or short_text(course['creditos_publicados'], 20), 'MATERIA_INFO')
+    check('estado_creditos' not in course or course['estado_creditos'] == 'no_entero', 'MATERIA_INFO')
+    if 'notas_minimas' in course:
+        grades = course['notas_minimas']
+        check(isinstance(grades,dict) and len(grades) <= 40
+              and all(short_text(k, 40) and short_text(x, 10) for k,x in grades.items()), 'MATERIA_INFO')
+    if 'req_original' in course:
+        rows = course['req_original']
+        check(isinstance(rows,list) and len(rows) <= 60 and all(isinstance(r,dict) and set(r) <= REQ_ORIGINAL_COLS
+              and all(isinstance(x,str) and len(x) <= 200 and '<' not in x for x in r.values()) for r in rows),
+              'MATERIA_INFO')
+
+
+def validate_requirement(req):
+    check(len(req) <= REQ_MAX_LEN and req.count('|') + req.count('&') <= REQ_MAX_OPERATORS, 'PRERREQUISITO_LIMITE')
+    try: groups = a_grupos(analizar(req))
+    except RequisitoInvalido: raise InvalidCatalog('PRERREQUISITO') from None
+    check(len(groups) <= REQ_MAX_GROUPS and all(len(g) <= REQ_MAX_ALTERNATIVES for g in groups), 'PRERREQUISITO_LIMITE')
+
+
 def validate(mallas, oferta, *, teacher_names='pseudonyms'):
     check(teacher_names in ('pseudonyms','authorized'), 'FORMATO')
     def teacher_ok(label):
@@ -59,16 +113,17 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
     check(isinstance(mallas['careers'],dict) and mallas['careers'] and isinstance(mallas['names'],dict), 'MALLAS')
     for car, v in mallas['careers'].items():
         mapping(v,CROOT,{'career','title','modality','courses'})
-        check(string(car) and v['career']==car and isinstance(v['courses'],list) and v['courses'], 'CARRERA')
+        check(string(car) and CAREER_CODE.fullmatch(car) is not None and v['career']==car
+              and isinstance(v['courses'],list) and v['courses'], 'CARRERA')
+        validate_career_info(v)
         seen=set()
         for course in v['courses']:
             mapping(course,COURSE,{'code','name','credits','sem','req'})
             code=course['code']; check(string(code) and code not in seen and string(course['name']), 'MATERIA')
             check(type(course['credits']) is int and course['credits'] >= 0 and isinstance(course['req'],str), 'MATERIA')
             check(type(course['sem']) in (str,int) and type(course.get('placeholder',False)) is bool, 'MATERIA')
-            check(len(course['req']) <= 256 and course['req'].count('|') <= 8 and course['req'].count('&') <= 8, 'PRERREQUISITO_LIMITE')
-            try: a_grupos(analizar(course['req']))
-            except RequisitoInvalido: raise InvalidCatalog('PRERREQUISITO') from None
+            validate_requirement(course['req'])
+            validate_course_info(course)
             seen.add(code)
     mapping(oferta,OROOT,{'periodo','fuente','consultado','ofertas'})
     check(string(oferta['periodo']) and string(oferta['fuente']) and string(oferta['consultado']), 'PROCEDENCIA')
@@ -130,20 +185,68 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
     try: json_text(mallas); json_text(oferta)
     except (TypeError,ValueError): raise InvalidCatalog('FORMATO') from None
 
+def insert_offerings(c, sid, term, oferta):
+    """Oferta normalizada en lotes (executemany con pipeline de psycopg)."""
+    offerings, instructors, links, restrictions, meetings = [], [], [], [], []
+    for row in oferta['ofertas']:
+        nrc=row['nrc']
+        offerings.append({'sid':sid,'term':term,'nrc':nrc,'code':row['codigo'],'raw':json_text(row),'credits':row['creditos'],
+                          'capacity':row['cupos'],'enrolled':row['inscritos'],'component':row['tipo'],'link':row['liga'],
+                          'state':'known' if row['horarios'] else 'unknown',
+                          'restriction_state':'known' if row['restricciones'] else 'unknown'})
+        instructors.extend({'sid':sid,'nrc':nrc,'pos':pos,'label':t} for pos,t in enumerate(row['docentes'],1))
+        links.extend({'sid':sid,'nrc':nrc,'pos':pos,'code':link} for pos,link in enumerate(row['vinculos'],1))
+        for kind,values in row['restricciones'].items():
+            restrictions.extend({'sid':sid,'nrc':nrc,'kind':kind,'pos':pos,'value':v} for pos,v in enumerate(values,1))
+        for meeting in row['horarios']:
+            meetings.extend({'sid':sid,'nrc':nrc,'day':DAYS.index(day),'start':minute(meeting['inicio']),'end':minute(meeting['fin'])}
+                            for day in meeting['dias'])
+    statements=(
+        ('INSERT INTO offering(snapshot_id,term_id,nrc,course_code,raw,credits,capacity,enrolled,component,link_raw,meeting_state,restriction_state) VALUES (:sid,:term,:nrc,:code,CAST(:raw AS jsonb),:credits,:capacity,:enrolled,:component,:link,:state,:restriction_state)',offerings),
+        ('INSERT INTO offering_instructor(snapshot_id,nrc,position,label) VALUES (:sid,:nrc,:pos,:label)',instructors),
+        ('INSERT INTO offering_link(snapshot_id,nrc,position,code) VALUES (:sid,:nrc,:pos,:code)',links),
+        ('INSERT INTO offering_restriction(snapshot_id,nrc,kind,position,value) VALUES (:sid,:nrc,:kind,:pos,:value)',restrictions),
+        ('INSERT INTO meeting(snapshot_id,nrc,day,start_minute,end_minute) VALUES (:sid,:nrc,:day,:start,:end)',meetings),
+    )
+    for sql,rows in statements:
+        if rows: c.execute(text(sql),rows)
+
+
+def insert_curriculum(c, mid, mallas):
+    """Filas normalizadas de la malla en lotes (executemany): ~70 carreras en pocas idas a la base."""
+    careers, courses, groups, alternatives = [], [], [], []
+    for car,v in mallas['careers'].items():
+        careers.append({'id':mid,'code':car,'title':v['title'],'modality':v['modality']})
+        for course in v['courses']:
+            courses.append({'id':mid,'career':car,'code':course['code'],'name':course['name'],'credits':course['credits'],
+                            'semester':str(course['sem']),'requirement':course['req'],'placeholder':course.get('placeholder',False)})
+            for group_pos, group in enumerate(a_grupos(analizar(course['req'])),1):
+                params={'id':mid,'career':car,'course':course['code'],'group':group_pos}
+                groups.append(params)
+                alternatives.extend(dict(params,position=pos,code=code) for pos,code in enumerate(group,1))
+    statements=(
+        ('INSERT INTO career(snapshot_id,code,title,modality) VALUES (:id,:code,:title,:modality) ON CONFLICT DO NOTHING',careers),
+        ('INSERT INTO curriculum_course(snapshot_id,career_code,code,name,credits,semester,requirement,placeholder) VALUES (:id,:career,:code,:name,:credits,:semester,:requirement,:placeholder) ON CONFLICT DO NOTHING',courses),
+        ('INSERT INTO requirement_group(snapshot_id,career_code,course_code,position) VALUES (:id,:career,:course,:group) ON CONFLICT DO NOTHING',groups),
+        ('INSERT INTO requirement_alternative(snapshot_id,career_code,course_code,group_position,position,code) VALUES (:id,:career,:course,:group,:position,:code) ON CONFLICT DO NOTHING',alternatives),
+    )
+    for sql,rows in statements:
+        if rows: c.execute(text(sql),rows)
+
+
 def minute(value):
     check(isinstance(value,str) and re.fullmatch(r'\d{1,2}:\d{2}',value) is not None, 'HORARIO')
     hour, minute_part=map(int,value.split(':'))
     check(minute_part < 60 and hour <= 24, 'HORARIO')
     return hour*60+minute_part
 
-def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms',catalog_source='synthetic'):
+def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms',catalog_source='synthetic',base_snapshot=None):
     check(catalog_source in CATALOG_SOURCES, 'PROCEDENCIA')
     validate(mallas,oferta,teacher_names=teacher_names)
     if catalog_source == 'authorized':
         check(teacher_names == 'authorized', 'PROCEDENCIA')
         check(oferta['fuente'].split()[0].rstrip('/') == OFFICIAL_OFFERING_URL, 'PROCEDENCIA')
         check(mallas['source'].startswith(OFFICIAL_CURRICULUM_URL) and string(mallas['retrieved']), 'PROCEDENCIA')
-        check(set(mallas['careers']) == {'1CMP', '1MAC'}, 'CARRERA')
         check(not any(TEACHER.fullmatch(name) for row in oferta['ofertas'] for name in row['docentes']),
               'DOCENTE_SINTETICO')
     check(type(expected_offerings) is int and expected_offerings > 0 and len(oferta['ofertas']) == expected_offerings, 'CONTEO_OFERTAS')
@@ -155,28 +258,20 @@ def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,t
     with engine.begin() as c:
         c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:term, 0))'),{'term':term})
         c.execute(text('INSERT INTO academic_term(id) VALUES (:term) ON CONFLICT DO NOTHING'),{'term':term})
-        mid=c.execute(text('INSERT INTO curriculum_snapshot(digest,raw) VALUES (:digest,CAST(:raw AS jsonb)) ON CONFLICT (digest) DO UPDATE SET digest=EXCLUDED.digest RETURNING id'),{'digest':mh,'raw':mraw}).scalar_one()
-        for car,v in mallas['careers'].items():
-            c.execute(text('INSERT INTO career(snapshot_id,code,title,modality) VALUES (:id,:code,:title,:modality) ON CONFLICT DO NOTHING'),{'id':mid,'code':car,'title':v['title'],'modality':v['modality']})
-            for course in v['courses']:
-                c.execute(text('INSERT INTO curriculum_course(snapshot_id,career_code,code,name,credits,semester,requirement,placeholder) VALUES (:id,:career,:code,:name,:credits,:semester,:requirement,:placeholder) ON CONFLICT DO NOTHING'),{'id':mid,'career':car,'code':course['code'],'name':course['name'],'credits':course['credits'],'semester':str(course['sem']),'requirement':course['req'],'placeholder':course.get('placeholder',False)})
-                for group_pos, group in enumerate(a_grupos(analizar(course['req'])),1):
-                    params={'id':mid,'career':car,'course':course['code'],'group':group_pos}
-                    c.execute(text('INSERT INTO requirement_group(snapshot_id,career_code,course_code,position) VALUES (:id,:career,:course,:group) ON CONFLICT DO NOTHING'),params)
-                    for pos,code in enumerate(group,1):
-                        c.execute(text('INSERT INTO requirement_alternative(snapshot_id,career_code,course_code,group_position,position,code) VALUES (:id,:career,:course,:group,:position,:code) ON CONFLICT DO NOTHING'),dict(params,position=pos,code=code))
+        if base_snapshot is not None:  # republicación de mallas: la oferta publicada no cambió mientras tanto
+            current=c.execute(text("SELECT id FROM catalog_snapshot WHERE term_id=:term AND source=:source AND status='published'"),
+                              {'term':term,'source':catalog_source}).scalar_one_or_none()
+            check(current == base_snapshot, 'CATALOGO_CAMBIO')
+        # Ninguna carrera elegida por un usuario puede desaparecer del catálogo (antes: 1CMP y 1MAC fijas).
+        in_use=set(c.execute(text('SELECT DISTINCT career_code FROM user_profile WHERE career_code IS NOT NULL')).scalars())
+        check(in_use <= set(mallas['careers']), 'CARRERA_EN_USO')
+        mid,created=c.execute(text('INSERT INTO curriculum_snapshot(digest,raw) VALUES (:digest,CAST(:raw AS jsonb)) ON CONFLICT (digest) DO UPDATE SET digest=EXCLUDED.digest RETURNING id, (xmax = 0) AS created'),{'digest':mh,'raw':mraw}).one()
+        if created:  # una malla ya importada (mismo digest) no se vuelve a escribir: idempotente
+            insert_curriculum(c,mid,mallas)
         existing=c.execute(text("SELECT id FROM catalog_snapshot WHERE term_id=:term AND source=:source AND digest=:digest"),{'term':term,'source':catalog_source,'digest':digest}).scalar_one_or_none()
         if existing is None:
             sid=c.execute(text("INSERT INTO catalog_snapshot(term_id,source,digest,curriculum_id,raw) VALUES (:term,:source,:digest,:mid,CAST(:raw AS jsonb)) RETURNING id"),{'term':term,'source':catalog_source,'digest':digest,'mid':mid,'raw':oraw}).scalar_one()
-            for row in oferta['ofertas']:
-                params={'sid':sid,'term':term,'nrc':row['nrc'],'code':row['codigo'],'raw':json_text(row),'credits':row['creditos'],'capacity':row['cupos'],'enrolled':row['inscritos'],'component':row['tipo'],'link':row['liga'],'state':'known' if row['horarios'] else 'unknown','restriction_state':'known' if row['restricciones'] else 'unknown'}
-                c.execute(text('INSERT INTO offering(snapshot_id,term_id,nrc,course_code,raw,credits,capacity,enrolled,component,link_raw,meeting_state,restriction_state) VALUES (:sid,:term,:nrc,:code,CAST(:raw AS jsonb),:credits,:capacity,:enrolled,:component,:link,:state,:restriction_state)'),params)
-                for pos,teacher in enumerate(row['docentes'],1): c.execute(text('INSERT INTO offering_instructor(snapshot_id,nrc,position,label) VALUES (:sid,:nrc,:pos,:label)'),{'sid':sid,'nrc':row['nrc'],'pos':pos,'label':teacher})
-                for pos,link in enumerate(row['vinculos'],1): c.execute(text('INSERT INTO offering_link(snapshot_id,nrc,position,code) VALUES (:sid,:nrc,:pos,:code)'),{'sid':sid,'nrc':row['nrc'],'pos':pos,'code':link})
-                for kind,values in row['restricciones'].items():
-                    for pos,value in enumerate(values,1): c.execute(text('INSERT INTO offering_restriction(snapshot_id,nrc,kind,position,value) VALUES (:sid,:nrc,:kind,:pos,:value)'),{'sid':sid,'nrc':row['nrc'],'kind':kind,'pos':pos,'value':value})
-                for meeting in row['horarios']:
-                    for day in meeting['dias']: c.execute(text('INSERT INTO meeting(snapshot_id,nrc,day,start_minute,end_minute) VALUES (:sid,:nrc,:day,:start,:end)'),{'sid':sid,'nrc':row['nrc'],'day':DAYS.index(day),'start':minute(meeting['inicio']),'end':minute(meeting['fin'])})
+            insert_offerings(c,sid,term,oferta)
             c.execute(text('INSERT INTO import_run(snapshot_id,source,offering_count) VALUES (:id,:source,:count)'),{'id':sid,'source':oferta['fuente'],'count':len(oferta['ofertas'])})
         else: sid=existing
         if catalog_source == 'synthetic':
@@ -189,10 +284,35 @@ def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,t
         return sid
 
 
-def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms',catalog_source='synthetic'):
+def published_offer(engine, term, catalog_source):
+    """Oferta (raw) del snapshot publicado de ``term``; ``(None, None)`` si no hay."""
+    with engine.connect() as c:
+        row=c.execute(text("SELECT id, raw FROM catalog_snapshot WHERE term_id=:term AND source=:source AND status='published'"),
+                      {'term':term,'source':catalog_source}).mappings().first()
+    return (row['id'], row['raw']) if row else (None, None)
+
+
+def republish_curriculum(engine, mallas, *, term, expected_courses, catalog_source='authorized', expected_offerings=None):
+    """Publica mallas nuevas reutilizando la oferta ya publicada del período.
+
+    No vuelve a leer la oferta de ninguna fuente externa ni de archivos privados:
+    copia la del snapshot publicado. Si la oferta publicada cambia durante la
+    operación, se rechaza (``CATALOGO_CAMBIO``) y no se publica nada.
+    """
+    check(catalog_source in CATALOG_SOURCES, 'PROCEDENCIA')
+    base, oferta = published_offer(engine, term, catalog_source)
+    check(base is not None, 'SIN_OFERTA_PUBLICADA')
+    count = len(oferta['ofertas']) if expected_offerings is None else expected_offerings
+    sid = import_catalog(engine, mallas, oferta, expected_offerings=count, expected_courses=expected_courses,
+                         teacher_names='authorized' if catalog_source == 'authorized' else 'pseudonyms',
+                         catalog_source=catalog_source, base_snapshot=base)
+    return sid, base, len(oferta['ofertas'])
+
+
+def import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,teacher_names='pseudonyms',catalog_source='synthetic',base_snapshot=None):
     """Record only an allowlisted failure category, separately from the import."""
     try:
-        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses,teacher_names=teacher_names,catalog_source=catalog_source)
+        return _import_catalog(engine,mallas,oferta,expected_offerings=expected_offerings,expected_courses=expected_courses,teacher_names=teacher_names,catalog_source=catalog_source,base_snapshot=base_snapshot)
     except Exception as exc:
         category = 'validation' if isinstance(exc, InvalidCatalog) else 'storage'
         try:

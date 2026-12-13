@@ -94,10 +94,41 @@
    "archivo": "roto.json",
    "codigo": "FORMATO",
    "clave": "JSON"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "CARRERA",
+   "clave": "CMPX"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "CARRERA",
+   "clave": "9SYA: carrera extraída sin fuente"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "SEMESTRE",
+   "clave": "SYN 2102"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "ESTADO_REQUISITO",
+   "clave": "SYN 3101"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "ESTADO_REQUISITO",
+   "clave": "SYN 3102"
+  },
+  {
+   "archivo": "malla_multicarrera_errores.json",
+   "codigo": "ESTADO_REQUISITO",
+   "clave": "SYN 3103"
   }
  ],
  "archivos_limpios": [
   "oferta_valida.json",
-  "malla_valida.json"
+  "malla_valida.json",
+  "malla_multicarrera_valida.json"
  ]
 }

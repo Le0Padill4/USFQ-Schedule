@@ -9,6 +9,23 @@
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
 
+## Cambios del bloque 2: mallas multicarrera (propuesta, 2026-12-13)
+
+Compatibles hacia atrás. Las firmas no cambian; solo se amplía el conjunto de carreras válidas.
+
+| Interfaz | Antes (v1.0) | Ahora |
+|---|---|---|
+| Código de carrera (`career_id`, `CourseRule.careers`, `CourseData.careers`) | Solo `1CMP` o `1MAC` (constantes `CAREERS` / `SUPPORTED_CAREERS`) | Formato `^[0-9][A-Z0-9]{2,5}$` (`domain/carreras.py::es_codigo_carrera`). La **pertenencia** la decide el catálogo cargado: `CurriculumRules.careers` es la unión de las carreras de sus registros y `for_career` rechaza las ajenas con `CAREER_NOT_SUPPORTED` |
+| `build_problem(request, eligible)` | Validaba contra `SUPPORTED_CAREERS` | `build_problem(request, eligible, careers=None)`: valida el formato y, si se pasa `careers`, la pertenencia. `SUPPORTED_CAREERS` queda como alias de `VERIFICADAS_V1` solo por compatibilidad |
+| `SyntheticCatalog` | 1CMP/1MAC implícitas | `careers()` devuelve las carreras de sus entradas; `eligible_courses` valida contra ellas |
+| `GET /api/v1/careers` | `id, titulo, modalidad, materias, semestres, version` | + `colegio`, `verificacion` (`verificada_manualmente` \| `extraida_automaticamente`), `reglas_desconocidas` |
+| `GET /api/v1/careers/{id}/curriculum` | materias con `requisito` | + `colegio`, `fuente`, `consultado`, `verificacion`, `creditos_totales_publicados`, `guia_especializacion`, `avisos`; cada materia + `estado_requisito`, `notas_minimas`, `creditos_publicados`, `ajuste_regla` |
+| `GET /api/v1/me/eligibility` | estados `aprobada/habilitada/bloqueada` | + estado `desconocida` (regla publicada no interpretable o no consultada: **nunca** se trata como «sin requisitos») con `motivo`; `notas_minimas` y `ajuste_regla` cuando existen |
+| `PATCH /api/v1/me/profile` (cambio de carrera, modo authorized) | Borraba las aprobadas ajenas a la nueva malla | Las **conserva**; `ignoradas` lista las que no aplican y `GET /me/passed-courses` las devuelve en `historial`. No se infieren equivalencias. Volver a la carrera anterior las recupera |
+| `GET /offerings/{term}/{nrc}/components` sin sesión | `career` opcional, por defecto `1CMP` | `career` obligatorio sin sesión (`422 UNKNOWN_CAREER`); con sesión se usa la del perfil |
+| Restricciones «carreras incluidas/excluidas» | Nombres Banner fijos de 1CMP/1MAC | `nombre_banner` de la malla. Solo excluye si el nombre está confirmado (aparece en alguna restricción del período o es v1.0); si no, la restricción queda en `sin_verificar` |
+| Importador | Exigía 1CMP y 1MAC en modo authorized | Exige que **ninguna carrera en uso** por un perfil desaparezca (`CARRERA_EN_USO`); `--reutilizar-oferta-publicada` republica solo las mallas |
+
 ## Propuesta coordinada v0.3 (Estructuras de Datos, histórico)
 
 **Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador
@@ -27,7 +44,7 @@ Las firmas se contrastaron con el código de scheduling de #18/#19.
 - El llamador conserva período, carrera y versión curricular coherentes en
   toda la consulta. La versión no es un campo de ScheduleRequest ni de CourseData.
 
-Solo se admiten 1CMP y 1MAC. Una materia puede pertenecer a ambas, incluidos
+Solo se admiten 1CMP y 1MAC (v0.3; ampliado en el bloque 2, ver arriba). Una materia puede pertenecer a ambas, incluidos
 Colegio General, inglés, laboratorios, ejercicios, optativas y electivas cuando
 su pertenencia esté verificada. Los fixtures SYN son sintéticos y no acreditan
 reglas institucionales.
@@ -109,7 +126,7 @@ ScheduleRequest contiene:
 | Campo | Tipo / valor por defecto |
 | --- | --- |
 | term | str exacto del período |
-| career_id | str: 1CMP o 1MAC |
+| career_id | str: código de carrera del catálogo (v0.3: 1CMP o 1MAC) |
 | required_courses | tuple[str, ...] = () |
 | optional_courses | tuple[tuple[str, int], ...] = (); prioridad entera >= 1 |
 | pinned | tuple[tuple[str, str], ...] = (); (materia, NRC) |

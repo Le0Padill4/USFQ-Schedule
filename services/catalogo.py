@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass, field
+import threading
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from domain.curriculum_graph.rules import CourseRule, CurriculumRules
@@ -34,6 +36,16 @@ class Materia:
     arbol: Nodo | None
     grupos: tuple[tuple[str, ...], ...]
     marcador: bool = False  # casilla genérica de la malla (p. ej. "HUM"), sin NRC propio
+    # Estado del requisito según la fuente: "verificado" (v1.0, revisado a mano), "publicado"
+    # (leído de la malla digital), "sin_requisitos", "casilla", "no_interpretable" o "no_consultado".
+    # Los dos últimos son reglas DESCONOCIDAS, no ausentes.
+    estado_requisito: str = "verificado"
+    notas_minimas: tuple[tuple[str, str], ...] = ()  # (código o prueba, nota mínima publicada)
+    creditos_publicados: str = ""  # texto original cuando no es un entero (p. ej. "1,5")
+
+    @property
+    def requisito_conocido(self) -> bool:
+        return self.estado_requisito not in ESTADOS_DESCONOCIDOS
 
     @property
     def orden(self) -> int:
@@ -49,9 +61,72 @@ class Malla:
     materias: tuple[Materia, ...]
     reglas: CurriculumRules
     condiciones: frozenset[str]
+    colegio: str = ""
+    # Procedencia y verificación (fuente, consultado, verificacion, nombre_banner, ...).
+    info: Mapping = field(default_factory=dict, compare=False, hash=False, repr=False)
 
     def materia(self, codigo: str) -> Materia | None:
         return next((m for m in self.materias if m.codigo == codigo), None)
+
+
+ESTADOS_DESCONOCIDOS = frozenset({"no_interpretable", "no_consultado"})
+INFO_CARRERA = ("nombre_banner", "titulos_otorgados", "titulo_publicado", "creditos_totales_publicados",
+                "guia_especializacion", "fuente", "consultado", "verificacion", "avisos")
+
+
+def resumen_carrera(carrera: str, datos: dict, version: str) -> dict:
+    """Datos de la carrera calculables sin construir sus reglas (listados, búsqueda por colegio)."""
+    cursos = datos.get("courses", [])
+    return {"id": carrera, "titulo": datos.get("title", carrera), "modalidad": datos.get("modality", ""),
+            "colegio": datos.get("colegio", ""), "materias": len(cursos),
+            "semestres": len({str(c.get("sem")) for c in cursos}), "version": version,
+            "verificacion": datos.get("verificacion", "verificada_manualmente"),
+            "reglas_desconocidas": sum(1 for c in cursos if c.get("estado_requisito") in ESTADOS_DESCONOCIDOS)}
+
+
+class MallasPerezosas(Mapping):
+    """Mallas por carrera construidas al primer uso.
+
+    Con ~70 carreras, construir todas las reglas en cada arranque en frío no es
+    necesario: la mayoría de solicitudes usa una sola carrera. Es seguro entre
+    hilos y conserva la interfaz de ``dict`` (``in``, ``[]``, ``values``).
+    """
+
+    def __init__(self, datos: dict[str, dict], version: str):
+        self._datos = dict(datos)
+        self._version = version
+        self._hechas: dict[str, Malla] = {}
+        self._lock = threading.Lock()
+
+    def __getitem__(self, carrera: str) -> Malla:
+        hecha = self._hechas.get(carrera)
+        if hecha is not None:
+            return hecha
+        datos = self._datos[carrera]
+        with self._lock:
+            if carrera not in self._hechas:
+                self._hechas[carrera] = construir_malla(carrera, datos, self._version)
+            return self._hechas[carrera]
+
+    def __contains__(self, carrera: object) -> bool:
+        return carrera in self._datos
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._datos)
+
+    def __len__(self) -> int:
+        return len(self._datos)
+
+    @property
+    def construidas(self) -> int:
+        return len(self._hechas)
+
+    def resumen(self, carrera: str) -> dict:
+        return resumen_carrera(carrera, self._datos[carrera], self._version)
+
+    def carreras_con(self, codigo: str) -> list[str]:
+        """Carreras cuya malla incluye ``codigo``, sin construir reglas."""
+        return [car for car, d in self._datos.items() if any(c.get("code") == codigo for c in d.get("courses", ()))]
 
 
 @dataclass(frozen=True)
@@ -119,10 +194,13 @@ class Periodo:
 
 @dataclass
 class Catalogo:
-    mallas: dict[str, Malla]
+    mallas: Mapping[str, Malla]
     nombres: dict[str, str]
     periodos: dict[str, Periodo]
     fuentes: dict[str, str] = field(default_factory=dict)
+    # Datos derivados e inmutables del catálogo (p. ej. nombres de carrera vistos en restricciones).
+    # El catálogo se cachea por snapshot, así que se calculan una vez por instancia del servidor.
+    derivados: dict = field(default_factory=dict, compare=False, repr=False)
 
 
 def _hora(texto: str) -> int:
@@ -143,12 +221,88 @@ def reuniones_de(horarios: list[dict]) -> tuple[Meeting, ...]:
     return tuple(sorted(salida))
 
 
+def _ciclo(aristas: dict[str, set[str]]) -> list[str] | None:
+    """Un ciclo dirigido (lista de nodos, el primero repetido al final) o ``None``."""
+    color: dict[str, int] = {}
+    for inicio in sorted(aristas):
+        if color.get(inicio):
+            continue
+        pila = [(inicio, iter(sorted(aristas.get(inicio, ()))))]
+        camino = [inicio]
+        color[inicio] = 1
+        while pila:
+            nodo, hijos = pila[-1]
+            siguiente = next(hijos, None)
+            if siguiente is None:
+                color[nodo] = 2
+                pila.pop()
+                camino.pop()
+            elif color.get(siguiente) == 1:
+                return camino[camino.index(siguiente):] + [siguiente]
+            elif not color.get(siguiente):
+                color[siguiente] = 1
+                camino.append(siguiente)
+                pila.append((siguiente, iter(sorted(aristas.get(siguiente, ())))))
+    return None
+
+
+def romper_ciclos(grupos: dict[str, tuple[tuple[str, ...], ...]],
+                  semestre: dict[str, str]) -> tuple[dict[str, tuple[tuple[str, ...], ...]], dict[str, str]]:
+    """Quita alternativas que cierran un ciclo de requisitos, solo si su grupo conserva otra.
+
+    Ej. real (2026-12): ADM 2003 acepta MAK 3002 como una de siete alternativas y
+    MAK 3002 exige ADM 2003. Las reglas de I1 rechazan cualquier ciclo en la unión de
+    alternativas. Quitar una alternativa de un O hace la regla MÁS estricta, nunca
+    más permisiva; cada ajuste se informa. Se prefiere la alternativa que está en un
+    semestre igual o posterior al de la materia que la exige. Si un ciclo no se puede
+    romper así, se devuelve con esas materias marcadas para tratarse como desconocidas.
+    """
+    grupos = {c: tuple(tuple(g) for g in gs) for c, gs in grupos.items()}
+    ajustes: dict[str, str] = {}
+
+    def orden(codigo: str) -> int:
+        s = semestre.get(codigo, "")
+        return int(s) if s.isdigit() else 99
+
+    for _ in range(sum(len(g) for gs in grupos.values() for g in gs) + 1):
+        aristas: dict[str, set[str]] = {}
+        for curso, gs in grupos.items():
+            for g in gs:
+                for alt in g:
+                    aristas.setdefault(alt, set()).add(curso)
+        ciclo = _ciclo(aristas)
+        if ciclo is None:
+            return grupos, ajustes
+        candidatas = []
+        for alt, curso in zip(ciclo, ciclo[1:], strict=False):
+            for i, g in enumerate(grupos.get(curso, ())):
+                if alt in g and len(g) > 1:
+                    candidatas.append((orden(alt) < orden(curso), -orden(alt), curso, alt, i))
+        if not candidatas:
+            for curso in ciclo:
+                if curso in grupos:
+                    ajustes[curso] = "requisitos circulares en la fuente: regla desconocida"
+                    grupos[curso] = ()
+            continue
+        _, _, curso, alt, i = min(candidatas)
+        g = grupos[curso][i]
+        grupos[curso] = grupos[curso][:i] + (tuple(x for x in g if x != alt),) + grupos[curso][i + 1:]
+        previo = ajustes.get(curso, "")
+        texto = (f"no se considera {alt} como alternativa porque {alt} depende, directa o indirectamente, "
+                 f"de {curso} (ciclo en la malla publicada); la regla queda más estricta")
+        ajustes[curso] = f"{previo}; {texto}" if previo else texto
+    raise ValueError("no se pudieron resolver los ciclos de requisitos")
+
+
 def construir_malla(carrera: str, datos: dict, version: str) -> Malla:
     materias = []
     for c in datos["courses"]:
         arbol = analizar(c.get("req", ""))
+        notas = tuple((str(k), str(v)) for k, v in sorted((c.get("notas_minimas") or {}).items()))
         materias.append(Materia(c["code"], c["name"], int(c["credits"]), str(c["sem"]),
-                                c.get("req", ""), arbol, a_grupos(arbol), bool(c.get("placeholder"))))
+                                c.get("req", ""), arbol, a_grupos(arbol), bool(c.get("placeholder")),
+                                c.get("estado_requisito", "verificado"), notas,
+                                str(c.get("creditos_publicados", ""))))
     propios = {m.codigo for m in materias}
     externos: dict[str, None] = {}
     for m in materias:
@@ -156,14 +310,36 @@ def construir_malla(carrera: str, datos: dict, version: str) -> Malla:
             if codigo not in propios:
                 externos.setdefault(codigo)
     carreras = frozenset({carrera})
-    registros = [CourseRule(m.codigo, carreras, m.grupos, known=True) for m in materias]
+    grupos, ajustes = romper_ciclos({m.codigo: m.grupos for m in materias}, {m.codigo: m.semestre for m in materias})
+    if ajustes:
+        materias = [replace(m, grupos=grupos[m.codigo],
+                            estado_requisito="no_interpretable" if not grupos[m.codigo] and m.grupos
+                            else m.estado_requisito)
+                    if m.codigo in ajustes else m for m in materias]
+    # Un requisito no interpretable o no consultado es DESCONOCIDO: la materia queda
+    # "desconocida", nunca habilitada por omisión.
+    registros = [CourseRule(m.codigo, carreras, m.grupos, known=m.requisito_conocido) for m in materias]
     # Alternativas fuera de la malla (p. ej. MAT 1301) y condiciones (ESLEXO>=n):
     # se registran para que el grafo valide los códigos, sin inventar sus reglas.
     for codigo in externos:
         registros.append(CourseRule(codigo, carreras, (), known=es_condicion(codigo)))
     reglas = CurriculumRules(version, registros)
+    info = {k: datos[k] for k in INFO_CARRERA if k in datos}
+    if ajustes:
+        info["ajustes_reglas"] = dict(sorted(ajustes.items()))
     return Malla(carrera, datos.get("title", carrera), datos.get("modality", ""), tuple(materias), reglas,
-                 frozenset(c for c in externos if es_condicion(c)))
+                 frozenset(c for c in externos if es_condicion(c)), datos.get("colegio", ""), info)
+
+
+def catalogo_de_mallas(mallas_json: dict, periodos: dict[str, Periodo]) -> Catalogo:
+    """Catálogo con mallas perezosas; los nombres salen del JSON sin construir reglas."""
+    version = f"malla-publica@{mallas_json.get('retrieved', 'sin-fecha')}"
+    nombres = dict(mallas_json.get("names", {}))
+    for datos in mallas_json["careers"].values():
+        for c in datos.get("courses", ()):
+            nombres.setdefault(c["code"], c["name"])
+    fuentes = {"mallas": mallas_json.get("source", ""), "mallas_consultadas": mallas_json.get("retrieved", "")}
+    return Catalogo(MallasPerezosas(mallas_json["careers"], version), nombres, periodos, fuentes)
 
 
 def _docentes(o: dict) -> tuple[str, ...]:
@@ -203,15 +379,8 @@ def cargar_json(ruta_mallas: Path | str | None = None, rutas_oferta: list[Path |
     rutas_oferta = rutas_oferta or ([Path(x) for x in privada.split(os.pathsep) if x] if privada
                                     else [RAIZ / "public/data/oferta.json"])
     mallas_json = json.loads(Path(ruta_mallas).read_text(encoding="utf-8"))
-    version = f"malla-publica@{mallas_json.get('retrieved', 'sin-fecha')}"
-    mallas = {car: construir_malla(car, d, version) for car, d in mallas_json["careers"].items()}
-    nombres = dict(mallas_json.get("names", {}))
-    for malla in mallas.values():
-        for m in malla.materias:
-            nombres.setdefault(m.codigo, m.nombre)
     periodos = {}
     for ruta in rutas_oferta:
         p = construir_periodo(json.loads(Path(ruta).read_text(encoding="utf-8")))
         periodos[p.codigo] = p
-    fuentes = {"mallas": mallas_json.get("source", ""), "mallas_consultadas": mallas_json.get("retrieved", "")}
-    return Catalogo(mallas, nombres, periodos, fuentes)
+    return catalogo_de_mallas(mallas_json, periodos)

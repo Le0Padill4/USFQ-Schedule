@@ -52,7 +52,7 @@ que una herramienta no encuentre fallos no prueba que no existan.
 | Uso | Rol | Puede | No puede |
 |---|---|---|---|
 | Migraciones (`alembic`) | Dueño del esquema (`postgres` en Supabase) | DDL | — (se usa solo al migrar) |
-| Importador académico | **`usfq_importador`** (`persistence/sql/rol_importador.sql`, nuevo) | Leer y escribir el catálogo, registrar importaciones y fallos | Usuarios, sesiones, progreso, DDL, `TRUNCATE` |
+| Importador académico | **`usfq_importador`** (`persistence/sql/rol_importador.sql`, nuevo) | Leer y escribir el catálogo, registrar importaciones y fallos; leer **solo** la columna `user_profile.career_code` (bloque 2: rechaza catálogos que quiten una carrera en uso) | Usuarios, sesiones, progreso, otras columnas del perfil, DDL, `TRUNCATE` |
 | FastAPI | **`usfq_api`** (`persistence/sql/rol_api.sql`) | Leer el catálogo; DML en las 9 tablas de usuario | DDL, `TRUNCATE`, catálogo, importaciones, `alembic_version` |
 | MCP | `usfq_mcp_lectura` (`servidor_mcp/sql/rol_lectura.sql`) | `SELECT` en `catalog_snapshot` y `curriculum_snapshot`, solo lectura | Todo lo demás |
 | Data API de Supabase | `anon`, `authenticated` | **Nada** tras `0005_rls_supabase` | — |

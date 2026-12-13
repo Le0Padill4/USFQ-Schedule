@@ -10,12 +10,18 @@ NOT_ELIGIBLE, paralelos fijados.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
+
+from domain.carreras import VERIFICADAS_V1, es_codigo_carrera
 
 from .errors import ErrorCode, ScheduleError
 from .models import DAYS_PER_WEEK, EligibleCourse, Meeting, Offering
 
-SUPPORTED_CAREERS = ("1CMP", "1MAC")
+# Compatibilidad: carreras verificadas en v1.0. Ya no limita las carreras
+# aceptadas; ``build_problem`` valida el formato y, si recibe ``careers``, la
+# pertenencia al catálogo en uso.
+SUPPORTED_CAREERS = VERIFICADAS_V1
 
 
 @dataclass(frozen=True)
@@ -90,8 +96,10 @@ def _validate_day(day: object, what: str) -> None:
         raise _bad(f"{what} fuera de 0..6: {day!r}")
 
 
-def build_problem(request: ScheduleRequest, eligible: list[EligibleCourse]) -> Problem:
-    if request.career_id not in SUPPORTED_CAREERS:
+def build_problem(request: ScheduleRequest, eligible: list[EligibleCourse],
+                  careers: Collection[str] | None = None) -> Problem:
+    """``careers``: carreras del catálogo en uso; ``None`` valida solo el formato."""
+    if not es_codigo_carrera(request.career_id) or (careers is not None and request.career_id not in careers):
         raise _bad(f"carrera no soportada: {request.career_id!r}", ErrorCode.CAREER_NOT_SUPPORTED)
     if not _is_int(request.max_results) or request.max_results < 1:
         raise _bad(f"max_results invalido: {request.max_results!r}")

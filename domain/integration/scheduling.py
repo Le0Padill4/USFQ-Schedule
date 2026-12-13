@@ -7,13 +7,11 @@ from dataclasses import dataclass
 from itertools import combinations
 from typing import Iterable
 
+from domain.carreras import es_codigo_carrera
 from domain.course_index.nrc_index import NRCIndex
 from domain.course_index.conflicts import Interval, conflicts, overlaps
 from domain.integration.eligibility import eligible_course_records
 from domain.scheduling import EligibleCourse, Meeting, Offering, ScheduleRequest, generate_schedules
-
-SUPPORTED_CAREERS = frozenset({'1CMP', '1MAC'})
-
 
 @dataclass(frozen=True)
 class CourseData:
@@ -23,8 +21,9 @@ class CourseData:
     def __post_init__(self):
         if isinstance(self.credits, bool) or not isinstance(self.credits, int) or self.credits < 1:
             raise ValueError('credits must be a positive integer')
-        if not isinstance(self.careers, frozenset) or not self.careers or not self.careers <= SUPPORTED_CAREERS:
-            raise ValueError('careers must be a nonempty frozenset of supported programs')
+        if (not isinstance(self.careers, frozenset) or not self.careers
+                or not all(es_codigo_carrera(c) for c in self.careers)):
+            raise ValueError('careers must be a nonempty frozenset of career codes')
 
 
 def prepare_scheduling(graph, course_index, passed_codes: Iterable[str],
@@ -38,7 +37,7 @@ def prepare_scheduling(graph, course_index, passed_codes: Iterable[str],
     """
     if not isinstance(request.term, str) or not request.term or request.term != request.term.strip():
         raise ValueError('term must be a nonempty exact string')
-    if request.career_id not in SUPPORTED_CAREERS:
+    if not es_codigo_carrera(request.career_id):
         raise ValueError('unsupported academic program')
     by_nrc = NRCIndex()
     by_course: dict[str, list[tuple[str, str]]] = {}

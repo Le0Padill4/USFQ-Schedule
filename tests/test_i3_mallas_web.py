@@ -1,9 +1,14 @@
 """Coherencia de public/data/mallas.json con el grafo curricular de I1.
 
 La malla que usa la interfaz web se carga en ``CourseGraph`` (I1) con una arista
-por cada alternativa que pertenece a la misma malla. Se comprueba que el grafo
-es acíclico (orden topológico de Kahn) y que todo prerrequisito dentro de la
-malla aparece antes que la materia que lo exige.
+por cada alternativa que pertenece a la misma malla. Para las carreras
+verificadas a mano en v1.0 (1CMP y 1MAC) se exige un grafo acíclico y que todo
+prerrequisito dentro de la malla aparezca antes que la materia que lo exige.
+
+Desde el bloque 2 el archivo incluye todas las carreras de grado con malla
+publicada. Las extraídas automáticamente pueden traer inconsistencias de la
+fuente (ciclos entre alternativas, prerrequisitos en el mismo semestre); para
+ellas se exige que el servicio las cargue y que cada ajuste quede informado.
 """
 
 import json
@@ -11,7 +16,9 @@ import re
 import unittest
 from pathlib import Path
 
+from domain.carreras import VERIFICADAS_V1, es_codigo_carrera
 from domain.curriculum_graph import CourseGraph
+from services.catalogo import construir_malla
 
 MALLAS = Path(__file__).resolve().parents[1] / "public" / "data" / "mallas.json"
 TOKEN = re.compile(r"\s*(\(|\)|&|\||[A-Z]+>=\d+|[A-Z]{2,6} \d{3,4}[A-Z]?)")
@@ -39,18 +46,36 @@ class MallasWebTest(unittest.TestCase):
         cls.data = json.loads(MALLAS.read_text(encoding="utf-8"))
 
     def test_carreras_soportadas(self):
-        self.assertEqual(set(self.data["careers"]), {"1CMP", "1MAC"})
+        self.assertLessEqual(set(VERIFICADAS_V1), set(self.data["careers"]))
+        self.assertTrue(all(es_codigo_carrera(c) for c in self.data["careers"]))
+        for codigo in VERIFICADAS_V1:
+            self.assertEqual(self.data["careers"][codigo]["verificacion"], "verificada_manualmente")
+
+    def test_todas_las_carreras_se_cargan_y_los_ajustes_se_informan(self):
+        for career, malla in self.data["careers"].items():
+            with self.subTest(career=career):
+                construida = construir_malla(career, malla, "prueba")
+                ajustes = construida.info.get("ajustes_reglas", {})
+                originales = {c["code"]: c["req"] for c in malla["courses"]}
+                for m in construida.materias:
+                    if m.codigo not in ajustes:
+                        continue
+                    self.assertTrue(originales[m.codigo])  # solo se ajusta una regla publicada
+                    self.assertIn("ciclo", ajustes[m.codigo])
+                self.assertEqual(len(construida.reglas.topological_order()) >= len(malla["courses"]), True)
 
     def test_codigos_unicos_y_creditos_validos(self):
         for career, malla in self.data["careers"].items():
             codes = [c["code"] for c in malla["courses"]]
             self.assertEqual(len(codes), len(set(codes)), career)
+            maximo = 9 if career in VERIFICADAS_V1 else 14  # Medicina publica 12 semestres
             for course in malla["courses"]:
                 self.assertGreaterEqual(course["credits"], 0)
-                self.assertTrue(course["sem"] == "V" or 1 <= course["sem"] <= 9)
+                self.assertTrue(course["sem"] == "V" or 1 <= course["sem"] <= maximo, (career, course["code"]))
 
     def test_grafo_aciclico_y_orden_de_la_malla(self):
-        for career, malla in self.data["careers"].items():
+        for career in VERIFICADAS_V1:
+            malla = self.data["careers"][career]
             courses = malla["courses"]
             position = {c["code"]: i for i, c in enumerate(courses)}
             graph = CourseGraph()
@@ -71,15 +96,24 @@ class MallasWebTest(unittest.TestCase):
 
     def test_nombres_para_alternativas_fuera_de_malla(self):
         names = self.data["names"]
+        en_alguna_malla = {c["code"] for m in self.data["careers"].values() for c in m["courses"]}
+        sin_nombre = set()
         for career, malla in self.data["careers"].items():
             own = {c["code"] for c in malla["courses"]}
             for course in malla["courses"]:
                 for code in course_codes(course["req"]):
-                    if code not in own:
+                    if code in own:
+                        continue
+                    if career in VERIFICADAS_V1:
                         self.assertIn(code, names, f"{career}: falta nombre de {code}")
+                    elif code not in names and code not in en_alguna_malla:
+                        sin_nombre.add(code)
+        # La fuente publica algunas variantes en inglés (sufijo E) sin descripción: no se inventa su
+        # nombre (la interfaz muestra el código). Cualquier otro faltante es una regresión del extractor.
+        self.assertTrue(all(code.endswith("E") for code in sin_nombre), sorted(sin_nombre))
 
     def test_estructuras_de_datos_requiere_programacion_avanzada(self):
-        for malla in self.data["careers"].values():
+        for malla in (self.data["careers"][c] for c in VERIFICADAS_V1):
             cmp3002 = next(c for c in malla["courses"] if c["code"] == "CMP 3002")
             self.assertEqual(cmp3002["req"], "CMP 2102")
 

@@ -65,15 +65,37 @@ def ingles(s: ServicioAcademico) -> list[str]:
     return filas
 
 
-def invariantes(s: ServicioAcademico, n: int, semilla: int = 20261201) -> tuple[list[str], dict]:
+def estado_esperado(malla, mat, cumplidos: set[str]) -> str:
+    """Estado calculado de forma independiente del servicio (no usa sus reglas de I1)."""
+    if mat.codigo in cumplidos:
+        return "aprobada"
+    if not mat.requisito_conocido:
+        return "desconocida"  # regla no interpretable o no consultada: nunca habilitada por omisión
+    if mat.codigo in malla.info.get("ajustes_reglas", {}):
+        cumple = all(any(c in cumplidos for c in g) for g in mat.grupos)  # regla ajustada (más estricta)
+    else:
+        cumple = evaluar(mat.arbol, cumplidos)
+    return "habilitada" if cumple else "bloqueada"
+
+
+def carreras_con_oferta(s: ServicioAcademico, periodo: str) -> list[str]:
+    """Carreras con al menos una materia de su malla en la oferta cargada del período."""
+    ofertadas = {x.codigo for x in s.catalogo.periodos[periodo].secciones}
+    return sorted(c for c in s.catalogo.mallas if s.catalogo.mallas[c].materias
+                  and any(m.codigo in ofertadas for m in s.catalogo.mallas[c].materias))
+
+
+def invariantes(s: ServicioAcademico, n: int, semilla: int = 20261201,
+                carreras: list[str] | None = None) -> tuple[list[str], dict]:
     rnd = random.Random(semilla)
     periodo = next(iter(s.catalogo.periodos))
     secciones = s.catalogo.periodos[periodo].secciones
+    carreras = sorted(carreras) if carreras else carreras_con_oferta(s, periodo)
     cont = {"estudiantes": 0, "materias_revisadas": 0, "bloqueadas_vistas": 0, "generaciones": 0,
             "horarios_generados": 0, "rechazos_generador": 0, "rechazos_validar": 0, "rechazos_componentes": 0,
             "fallos": []}
     for i in range(n):
-        car = rnd.choice(sorted(s.catalogo.mallas))
+        car = rnd.choice(carreras)
         malla = s.catalogo.mallas[car]
         codigos = [m.codigo for m in malla.materias if not m.marcador]
         aprobadas = [c for c in codigos if rnd.random() < rnd.choice([0.1, 0.3, 0.6])]
@@ -85,8 +107,7 @@ def invariantes(s: ServicioAcademico, n: int, semilla: int = 20261201) -> tuple[
         for m in e["materias"]:
             cont["materias_revisadas"] += 1
             mat = malla.materia(m["codigo"])
-            esperado = ("aprobada" if m["codigo"] in cumplidos else
-                        "habilitada" if evaluar(mat.arbol, cumplidos) else "bloqueada")
+            esperado = estado_esperado(malla, mat, cumplidos)
             if m["estado"] == "exonerada" and esperado == "habilitada":
                 esperado = "exonerada"  # cubierta por ESLEXO según la propia malla
             if m["estado"] != esperado:

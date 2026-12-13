@@ -13,7 +13,7 @@
 | Método | Ruta | Respuesta |
 |---|---|---|
 | GET | `/health` | Proceso vivo |
-| GET | `/ready` | 200 si hay un snapshot publicado para la fuente y el período; 503 `CATALOG_NOT_READY` si no |
+| GET | `/ready` | 200 si hay un snapshot publicado para la fuente y el período; 503 `CATALOG_NOT_READY` si no, `SCHEMA_NOT_READY` si falta una migración que el código necesita (p. ej. `0006`) |
 
 ## Autenticación
 
@@ -29,11 +29,11 @@
 
 | Método | Ruta | Respuesta |
 |---|---|---|
-| GET | `/careers` | Carreras |
-| GET | `/careers/{career}/curriculum` | Malla con semestres, créditos y requisitos |
+| GET | `/careers` | Carreras de todas las mallas cargadas (66 en el catálogo del repositorio), ordenadas por colegio y título, con `colegio`, `verificacion` y `reglas_desconocidas` |
+| GET | `/careers/{career}/curriculum` | Malla con semestres, créditos y requisitos; procedencia (`fuente`, `consultado`, `verificacion`) y, por materia, `estado_requisito` (`verificado`, `publicado`, `sin_requisitos`, `casilla`, `no_interpretable`, `no_consultado`), `notas_minimas` y `ajuste_regla` |
 | GET | `/careers/{career}/courses/{code}/prerequisites` | Grupos Y/O del requisito |
 | GET | `/offerings?term=&course_code=&career=&instructor=` | Secciones con horario, lugar, docentes, cupos y vínculos |
-| GET | `/offerings/{term}/{nrc}/components` | Componentes compatibles según «Agrupado con» |
+| GET | `/offerings/{term}/{nrc}/components` | Componentes compatibles según «Agrupado con». Sin sesión exige `career` (422 `UNKNOWN_CAREER`); con sesión usa la carrera del perfil |
 | GET | `/instructors?term=&q=&course_code=` | Docentes de la oferta y sus NRC |
 
 ## Perfil y progreso (con sesión)
@@ -41,7 +41,7 @@
 | Método | Ruta | Cuerpo y respuesta |
 |---|---|---|
 | GET / PATCH | `/me/profile` | `carrera`, `nickname`, `ingles_exonerado`, `exoneracion_posgrado`, `nivel` |
-| GET / PUT | `/me/passed-courses` | `aprobadas` (≤ 300) y `equivalencias`. Con un catálogo nuevo, los códigos fuera de la malla vigente vuelven en `historial` y no se borran |
+| GET / PUT | `/me/passed-courses` | `aprobadas` (≤ 300) y `equivalencias`. Con un catálogo nuevo **o al cambiar de carrera**, los códigos fuera de la malla vigente vuelven en `historial` y no se borran (no se infieren equivalencias) |
 | GET / PUT | `/me/preferences` | Día libre, créditos, rangos preferidos y a evitar, días bloqueados, docentes preferidos y a evitar |
 | GET | `/me/eligibility` | Estado de cada materia con su motivo |
 

@@ -193,7 +193,9 @@ class Api:
                                                aprobadas=u["aprobadas"], ingles_exonerado=p["ingles_exonerado"],
                                                exoneracion_posgrado=p["exoneracion_posgrado"],
                                                equivalencias=u["equivalencias"]), None
-            return 200, self.s.componentes(m.group(1), q.get("career", "1CMP"), m.group(2), sel), None
+            if not q.get("career"):  # sin sesión la carrera es obligatoria (no se asume 1CMP)
+                raise ErrorApi(422, "UNKNOWN_CAREER", "indica la carrera")
+            return 200, self.s.componentes(m.group(1), q["career"], m.group(2), sel), None
 
         # Asistente: las preguntas frecuentes funcionan sin sesión; con sesión usa el perfil.
         if ruta == "/api/v1/assistant/faq" and metodo == "GET":
@@ -228,14 +230,16 @@ class Api:
                 ignoradas = []
                 if "carrera" in cambios and cambios["carrera"] is None:
                     cambios["version_malla"] = None
+                    ignoradas = sorted({*u["aprobadas"], *u["equivalencias"]})
+                    u["aprobadas"], u["equivalencias"] = [], {}
+                    cambios["onboarding_completo"] = False
                 elif "carrera" in cambios:
                     carrera = cambios["carrera"]
                     malla = self.s.malla(carrera)  # valida la carrera
                     cambios["version_malla"] = malla["version"]
                     codigos = {x["codigo"] for x in malla["materias"]}
-                    ignoradas = [c for c in u["aprobadas"] if c not in codigos]
-                    u["aprobadas"] = [c for c in u["aprobadas"] if c in codigos]
-                    u["equivalencias"] = {k: v for k, v in u["equivalencias"].items() if k in codigos}
+                    # Igual que la API real: lo que no aplica a la nueva malla se conserva como historial.
+                    ignoradas = sorted({c for c in [*u["aprobadas"], *u["equivalencias"]] if c not in codigos})
                 for k in ("nickname", "carrera", "version_malla", "ingles_exonerado", "exoneracion_posgrado",
                           "nivel", "onboarding_completo"):
                     if k in cambios:
@@ -244,18 +248,30 @@ class Api:
                     raise ErrorApi(400, "INVALID_PROFILE", "ingles_exonerado debe estar entre 0 y 7")
                 return 200, dict(perfil, ignoradas=ignoradas), None
         if ruta == "/api/v1/me/passed-courses":
+            codigos = ({x["codigo"] for x in self.s.malla(perfil["carrera"])["materias"]}
+                       if perfil["carrera"] else None)
             if metodo == "GET":
-                return 200, {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]}, None
+                if codigos is None:
+                    return 200, {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]}, None
+                respuesta = {"aprobadas": [c for c in u["aprobadas"] if c in codigos],
+                             "equivalencias": {k: v for k, v in u["equivalencias"].items() if k in codigos}}
+                historial = {"aprobadas": [c for c in u["aprobadas"] if c not in codigos],
+                             "equivalencias": {k: v for k, v in u["equivalencias"].items() if k not in codigos}}
+                if historial["aprobadas"] or historial["equivalencias"]:
+                    respuesta["historial"] = historial
+                return 200, respuesta, None
             if metodo == "PUT":
                 if not perfil["carrera"]:
                     raise ErrorApi(409, "NO_CAREER", "elige tu carrera primero")
-                codigos = {x["codigo"] for x in self.s.malla(perfil["carrera"])["materias"]}
                 aprobadas = list(dict.fromkeys((cuerpo or {}).get("aprobadas", [])))
                 equivalencias = dict((cuerpo or {}).get("equivalencias", {}))
                 malos = [c for c in aprobadas + list(equivalencias) if c not in codigos]
                 if malos:
                     raise ErrorApi(400, "UNKNOWN_COURSE", f"no están en la malla: {', '.join(malos)}")
-                u["aprobadas"], u["equivalencias"] = aprobadas, equivalencias
+                # Solo se reemplaza lo de la malla actual; el historial de otra carrera se conserva.
+                u["aprobadas"] = aprobadas + [c for c in u["aprobadas"] if c not in codigos]
+                u["equivalencias"] = {**{k: v for k, v in u["equivalencias"].items() if k not in codigos},
+                                      **equivalencias}
                 return 200, {"aprobadas": aprobadas, "equivalencias": equivalencias}, None
         if ruta == "/api/v1/me/eligibility" and metodo == "GET":
             self._requiere_carrera(perfil)

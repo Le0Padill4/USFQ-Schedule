@@ -1,0 +1,575 @@
+{
+ "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/MallaCurricular/ObtenerCarreras?selectedValue=UG",
+ "consultado": "2026-12-13T15:11:05Z",
+ "filas_publicadas": 74,
+ "carreras": [
+  {
+   "codigo": "1ADG",
+   "nombre_banner": "ADMINISTRACIÓN DE EMPRESAS",
+   "titulos_otorgados": [
+    "Licenciado en Administración de Empresas"
+   ],
+   "estado_extraccion": "error_consulta",
+   "detalle": "sin caché para https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1ADG"
+  },
+  {
+   "codigo": "1ADM",
+   "nombre_banner": "ADMINISTRACIÓN DE EMPRESAS PR",
+   "titulos_otorgados": [
+    "Licenciado en Administración de Empresas"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1AGE",
+   "nombre_banner": "INGENIERÍA EN AGROEMPRESA",
+   "titulos_otorgados": [
+    "Ingeniero en Agroempresa"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1AGR",
+   "nombre_banner": "INGENIERÍA EN AGRONOMÍA",
+   "titulos_otorgados": [
+    "Ingeniero Agrónomo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ALI",
+   "nombre_banner": "INGENIERÍA EN ALIMENTOS",
+   "titulos_otorgados": [
+    "Ingeniero en Alimentos"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1AND",
+   "nombre_banner": "ANIMACIÓN DIGITAL",
+   "titulos_otorgados": [
+    "Licenciado en Animación Digital"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ANT",
+   "nombre_banner": "ANTROPOLOGÍA",
+   "titulos_otorgados": [
+    "Licenciado en Antropología"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1AQQ",
+   "nombre_banner": "ARQUITECTURA",
+   "titulos_otorgados": [
+    "Arquitecto"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ARF",
+   "nombre_banner": "ARTES VISUALES FOTOGRAFÍA",
+   "titulos_otorgados": [
+    "Licenciado en Artes Visuales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ARL",
+   "nombre_banner": "ARTES LIBERALES",
+   "titulos_otorgados": [
+    "Licenciado en Artes Liberales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ARM",
+   "nombre_banner": "ARTES VISUALES CONC. DIS. MODA",
+   "titulos_otorgados": [
+    "Licenciado en Artes Visuales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ARQ",
+   "nombre_banner": "ARQUITECTURA",
+   "titulos_otorgados": [
+    "Arquitecto"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ARV",
+   "nombre_banner": "ARTES VISUALES",
+   "titulos_otorgados": [
+    "Licenciado en Artes Visuales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1BIG",
+   "nombre_banner": "BIOLOGÍA",
+   "titulos_otorgados": [
+    "Biólogo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1BIO",
+   "nombre_banner": "BIOLOGÍA",
+   "titulos_otorgados": [
+    "Biólogo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1BTC",
+   "nombre_banner": "BIOTECNOLOGÍA",
+   "titulos_otorgados": [
+    "Ingeniero Biotecnólogo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1CIN",
+   "nombre_banner": "CINE",
+   "titulos_otorgados": [
+    "Licenciado en Cine"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1CMC",
+   "nombre_banner": "COMPOSICIÓN MEDIOS CONTEMPORÁN",
+   "titulos_otorgados": [
+    "Licenciado en Composición para Medios Contemporáneos"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1CMP",
+   "nombre_banner": "COMPUTACIÓN",
+   "titulos_otorgados": [
+    "Ingeniero en Ciencias de la Computación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1COM",
+   "nombre_banner": "COMUNICACIÓN PR",
+   "titulos_otorgados": [
+    "Licenciado en Comunicación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1DIC",
+   "nombre_banner": "DISEÑO GRÁFICO COMUNICACIONAL",
+   "titulos_otorgados": [
+    "Licenciado en Diseño Gráfico"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1DIM",
+   "nombre_banner": "DISEÑO GRÁFICO MEDIOS INTERACT",
+   "titulos_otorgados": [
+    "Licenciado en Diseño Gráfico"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1DIT",
+   "nombre_banner": "DISEÑO DE INTERIORES",
+   "titulos_otorgados": [
+    "Licenciado en Diseño Interior",
+    "Licenciado en Diseño de Interiores"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1DMI",
+   "nombre_banner": "DISEÑO DE MEDIOS INTERACTIVOS",
+   "titulos_otorgados": [
+    "Licenciado en Diseño de Medios Interactivos"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ECN",
+   "nombre_banner": "ECONOMÍA AD",
+   "titulos_otorgados": [
+    "Economista"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ECO",
+   "nombre_banner": "ECONOMÍA",
+   "titulos_otorgados": [
+    "Economista"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1EDU",
+   "nombre_banner": "EDUCACIÓN PR",
+   "titulos_otorgados": [
+    "Licenciado en Ciencias de la Educación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1EMC",
+   "nombre_banner": "EJECUCIÓN MÚSICA CONTEMPORÁNEA",
+   "titulos_otorgados": [
+    "Licenciado en Ejecución de Música Contemporánea"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1FIN",
+   "nombre_banner": "FINANZAS",
+   "titulos_otorgados": [
+    "Licenciado en Finanzas"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1FIS",
+   "nombre_banner": "FISICA",
+   "titulos_otorgados": [
+    "Físico"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1GST",
+   "nombre_banner": "GASTRONOMÍA",
+   "titulos_otorgados": [
+    "Licenciado en Gastronomía"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1HSP",
+   "nombre_banner": "HOSPITALIDAD Y HOTELERÍA PR",
+   "titulos_otorgados": [
+    "Licenciado en Hospitalidad y Hotelería"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ICV",
+   "nombre_banner": "INGENIERÍA CIVIL",
+   "titulos_otorgados": [
+    "Ingeniero Civil"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1IEL",
+   "nombre_banner": "ING. ELECTRÓNICA Y AUTOMATIZA.",
+   "titulos_otorgados": [
+    "Ingeniero en Electrónica"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1IIN",
+   "nombre_banner": "INGENIERÍA INDUSTRIAL",
+   "titulos_otorgados": [
+    "Ingeniero Industrial"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1IME",
+   "nombre_banner": "INGENIERÍA MECÁNICA",
+   "titulos_otorgados": [
+    "Ingeniero Mecánico"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1INA",
+   "nombre_banner": "INGENIERÍA AMBIENTAL",
+   "titulos_otorgados": [
+    "Ingeniero Ambiental"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1INQ",
+   "nombre_banner": "INGENIERÍA QUÍMICA",
+   "titulos_otorgados": [
+    "Ingeniero Químico"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1JUR",
+   "nombre_banner": "DERECHO",
+   "titulos_otorgados": [
+    "Abogado"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1LIT",
+   "nombre_banner": "LITERATURA",
+   "titulos_otorgados": [
+    "Licenciado en Literatura"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MAC",
+   "nombre_banner": "ING MAT APLICADA Y COMPUTACIÓN",
+   "titulos_otorgados": [
+    "Ingeniero en Matemáticas Aplicadas y Computación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MAK",
+   "nombre_banner": "MERCADOTECNIA PR",
+   "titulos_otorgados": [
+    "Licenciado en Marketing",
+    "Licenciado en Mercadotecnia"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MAT",
+   "nombre_banner": "MATEMÁTICA",
+   "titulos_otorgados": [
+    "Matemático"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MED",
+   "nombre_banner": "MEDICINA",
+   "titulos_otorgados": [
+    "Médico",
+    "Médico General"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MMC",
+   "nombre_banner": "ARTES MUSICALES COMPOSICIÓN MC",
+   "titulos_otorgados": [
+    "Licenciado en Artes Musicales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MPS",
+   "nombre_banner": "PRODUCCIÓN MUSICAL Y SONORA",
+   "titulos_otorgados": [
+    "Licenciado en Producción Musical y Sonora"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1MUS",
+   "nombre_banner": "ARTES MUSICALES EJECUCIÓN MC",
+   "titulos_otorgados": [
+    "Licenciado en Artes Musicales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1NIT",
+   "nombre_banner": "NEGOCIOS INTERNACIONALES",
+   "titulos_otorgados": [
+    "Licenciado en Negocios Internacionales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1NUD",
+   "nombre_banner": "NUTRICIÓN Y DIETÉTICA",
+   "titulos_otorgados": [
+    "Licenciado en Nutrición y Dietética"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1NUT",
+   "nombre_banner": "NUTRICIÓN Y DIETÉTICA",
+   "titulos_otorgados": [
+    "Licenciado en Nutrición y Dietética"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1ODT",
+   "nombre_banner": "ODONTOLOGÍA",
+   "titulos_otorgados": [
+    "Odontólogo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PCA",
+   "nombre_banner": "PRODUCCIÓN COMUNICACIÓN AMBIEN",
+   "titulos_otorgados": [
+    "Licenciado en Producción para Medios de Comunicación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PER",
+   "nombre_banner": "PERIODISMO PR",
+   "titulos_otorgados": [
+    "Licenciado en Periodismo"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PMC",
+   "nombre_banner": "PRODUCCIÓN MEDIOS COMUNICACIÓN",
+   "titulos_otorgados": [
+    "Licenciado en Producción para Medios de Comunicación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PMP",
+   "nombre_banner": "PRODUCCIÓN MEDIOS COM. P.",
+   "titulos_otorgados": [
+    "Licenciado en Producción para Medios de Comunicación"
+   ],
+   "estado_extraccion": "error_consulta",
+   "detalle": "sin caché para https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1PMP"
+  },
+  {
+   "codigo": "1POL",
+   "nombre_banner": "CIENCIAS POLÍTICAS",
+   "titulos_otorgados": [
+    "Licenciado en Ciencias Políticas"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PSC",
+   "nombre_banner": "PSICOLOGÍA CLÍNICA",
+   "titulos_otorgados": [
+    "Licenciado en Psicología Clínica"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PSI",
+   "nombre_banner": "PSICOLOGÍA PR",
+   "titulos_otorgados": [
+    "Licenciado en Psicología"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1PUB",
+   "nombre_banner": "PUBLICIDAD",
+   "titulos_otorgados": [
+    "Licenciado en Publicidad"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1REL",
+   "nombre_banner": "RELACIONES INTERNACIONALES",
+   "titulos_otorgados": [
+    "Licenciado en Relaciones Internacionales"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "1VET",
+   "nombre_banner": "MEDICINA VETERINARIA",
+   "titulos_otorgados": [
+    "Médico Veterinario"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "2ADM",
+   "nombre_banner": "ADMINISTRACIÓN DE EMPRESAS EL",
+   "titulos_otorgados": [
+    "Licenciado en Administración de Empresas"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "2COM",
+   "nombre_banner": "COMUNICACIÓN EL",
+   "titulos_otorgados": [
+    "Licenciado en Comunicación"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "2EDU",
+   "nombre_banner": "EDUCACIÓN EL",
+   "titulos_otorgados": [
+    "Licenciado en Ciencias de la Educación"
+   ],
+   "estado_extraccion": "error_consulta",
+   "detalle": "sin caché para https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=2EDU"
+  },
+  {
+   "codigo": "2HSP",
+   "nombre_banner": "HOSPITALIDAD Y HOTELERÍA EL",
+   "titulos_otorgados": [
+    "Licenciado en Hospitalidad y Hotelería"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "2MAK",
+   "nombre_banner": "MERCADOTECNIA EL",
+   "titulos_otorgados": [
+    "Licenciado en Mercadotecnia",
+    "Licenciado en Marketing"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "2PER",
+   "nombre_banner": "PERIODISMO EL",
+   "titulos_otorgados": [
+    "Licenciado en Periodismo"
+   ],
+   "estado_extraccion": "error_consulta",
+   "detalle": "sin caché para https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=2PER"
+  },
+  {
+   "codigo": "2PSI",
+   "nombre_banner": "PSICOLOGÍA EL",
+   "titulos_otorgados": [
+    "Licenciado en Psicología"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "3ADM",
+   "nombre_banner": "ADMINISTRACIÓN DE EMPRESAS SP",
+   "titulos_otorgados": [
+    "Licenciado en Administración de Empresas"
+   ],
+   "estado_extraccion": "extraida"
+  },
+  {
+   "codigo": "3GAM",
+   "nombre_banner": "GESTIÓN AMBIENTAL SP",
+   "titulos_otorgados": [
+    "Licenciado en Gestión Ambiental"
+   ],
+   "estado_extraccion": "extraida"
+  }
+ ]
+}

@@ -4,9 +4,8 @@ The original CourseGraph AND API is unchanged. Corequisites are retained and
 blocked, pending an agreed concurrent-enrolment contract with scheduling.
 """
 from dataclasses import dataclass
+from domain.carreras import es_codigo_carrera
 from .graph import CourseGraph, GraphError
-
-CAREERS=frozenset({'1CMP','1MAC'})
 
 
 def exact(value):
@@ -24,8 +23,9 @@ class CourseRule:
 
     def __post_init__(self):
         exact(self.code)
-        if not isinstance(self.careers,frozenset) or not self.careers or not self.careers<=CAREERS:
-            raise GraphError('INVALID_MEMBERSHIP','Use explicit membership in 1CMP/1MAC.')
+        if (not isinstance(self.careers,frozenset) or not self.careers
+                or not all(es_codigo_carrera(c) for c in self.careers)):
+            raise GraphError('INVALID_MEMBERSHIP','Use explicit membership with career codes.')
         if type(self.known) is not bool:
             raise GraphError('INVALID_FLAG','known must be a boolean.')
         if not isinstance(self.groups,tuple):
@@ -74,16 +74,20 @@ class CurriculumRules:
             for group in record.groups:
                 for alternative in group:self._graph.add_prerequisite(alternative,record.code)
         self._records=tuple(sorted(self._records,key=lambda r:r.code))
+        self._careers=frozenset(c for r in self._records for c in r.careers)
         self.check_invariants()
 
     @property
     def version(self):return self._version
 
+    @property
+    def careers(self):return self._careers
+
     def snapshot(self):return self.version,self._records,self._graph.snapshot()
 
     def for_career(self,career_id):
-        if not isinstance(career_id,str) or career_id not in CAREERS:
-            raise GraphError('CAREER_NOT_SUPPORTED','Only 1CMP and 1MAC are supported.')
+        if not es_codigo_carrera(career_id) or career_id not in self._careers:
+            raise GraphError('CAREER_NOT_SUPPORTED','Career is not part of these rules.')
         return CareerView(self,career_id)
 
     def report(self,career_id,passed_codes):

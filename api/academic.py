@@ -164,11 +164,14 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     def instructors(term:str|None=None,q:str|None=None,course_code:str|None=None):
         snap=snapshot(term); return service(snap).profesores(snap['term_id'],q,course_code)
     @router.get('/offerings/{term}/{nrc}/components')
-    def components(term:str,nrc:str,request:Request,career:str='1CMP',selected:str=''):
+    def components(term:str,nrc:str,request:Request,career:str|None=None,selected:str=''):
         snap=snapshot(term); svc=service(snap); selected_list=[x for x in selected.split(',') if x]
         if len(selected_list)>100: raise ApiFailure('INVALID_INPUT',422)
         found=session(request)
-        if not found: return svc.componentes(term,career,nrc,selected_list)
+        if not found:
+            # Sin sesión la carrera es obligatoria: antes se asumía 1CMP para cualquier visitante.
+            if not career: raise ApiFailure('UNKNOWN_CAREER',422)
+            return svc.componentes(term,career,nrc,selected_list)
         p,passed,eq,_=state_for(found[1]['user_id'],snap)
         return svc.componentes(term,p['career_code'],nrc,selected_list,nivel=p['class_standing'],aprobadas=passed,ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq)
     @router.get('/me/eligibility')
@@ -205,7 +208,11 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         # Una sola consulta (sin N+1): los NRC de cada horario se agregan en PostgreSQL.
         with engine.connect() as c:
             rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
-                                "(s.status!='published' OR s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term)) AS historical, "
+                                # Histórico solo si su oferta ya no es la publicada: republicar las mallas con la
+                                # misma oferta (offer_digest igual) no vuelve históricos los horarios guardados.
+                                "(s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term) OR NOT EXISTS ("
+                                "SELECT 1 FROM catalog_snapshot p WHERE p.status='published' AND p.source=s.source "
+                                "AND p.term_id=s.term_id AND (p.id=s.id OR p.offer_digest=s.offer_digest))) AS historical, "
                                 "COALESCE(array_agg(o.nrc ORDER BY o.nrc) FILTER (WHERE o.nrc IS NOT NULL), CAST(ARRAY[] AS text[])) AS nrcs "
                                 "FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
                                 "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id "
@@ -242,7 +249,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         if sid is None: raise ApiFailure('NOT_FOUND',404)
         item=list_schedules(uid,schedule_id)[0]
         active=repo.published_snapshot(item['periodo'],catalog_source)
-        item['historico']=item['historico'] or active is None or active['id'] != sid
+        item['historico']=item['historico'] or active is None
         if item['historico']:
             item['detalle']=None
             if catalog_source == 'synthetic':

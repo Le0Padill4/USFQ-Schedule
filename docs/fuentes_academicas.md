@@ -1,5 +1,41 @@
 # Fuentes académicas y oferta — investigación inicial I2
 
+## Mallas de todas las carreras de grado — 13 de diciembre de 2026 (bloque 2)
+
+Decisión definitiva: el scraping se limita a las **mallas curriculares públicas**. La oferta (NRC,
+docentes, aulas, horarios, lugares, cupos) **no** se vuelve a extraer; se reutiliza la ya importada.
+
+| Aspecto | Detalle |
+|---|---|
+| Fuente | Malla digital oficial, `https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/`: inventario `ObtenerCarreras` (tipo UG, grado), `DetalleMalla?codigoCarrera=…` y la consulta pública de prerrequisitos por materia. Mismo origen que las mallas v1.0 de 1CMP y 1MAC |
+| Acceso | Sin autenticación, sin cookies ni formularios. Peticiones **secuenciales** con espera ≥ 1 s (1,5 s en la corrida), reintentos con espera exponencial y caché local (`data/cache/mallas`, fuera de Git) para no repetir consultas. El sitio no publica `robots.txt` (404 el 2026-12-13). No se elude ningún control |
+| Corrida | 2026-12-13: 966 peticiones de red; 74 filas de inventario = 70 códigos distintos; 66 mallas extraídas; 4 carreras (1ADG, 1PMP, 2EDU, 2PER) responden HTTP 500 y quedan **sin malla** (no se inventa nada) |
+| Herramientas | `scripts/mallas/extraer_mallas.py` (descarga y normaliza), `scripts/mallas/parsear.py` (HTML → materias y requisitos), `scripts/mallas/construir_catalogo.py` (combina con v1.0, conteos e informe) |
+| Procedencia | `data/mallas/inventario_carreras.json`, `mallas_extraidas.json`, `procedencia.json` (URL, fecha y SHA-256 de cada respuesta) y `conteos.json` |
+| Informe | [mallas_importacion.md](mallas_importacion.md): carreras por colegio, estado de verificación, avisos, diferencias de versión con v1.0 y cobertura de oferta |
+
+Validación del extractor: las mallas 1CMP y 1MAC extraídas el 2026-12-13 coinciden **sin diferencias de
+contenido** con las verificadas a mano en v1.0 (códigos, nombres, créditos, semestres y requisitos).
+Las otras 64 carreras se marcan `extraida_automaticamente`: no se revisaron a mano.
+
+Reglas de interpretación:
+
+- Una regla desconocida **no** es ausencia de restricción. `estado_requisito` distingue `verificado`,
+  `publicado`, `sin_requisitos`, `casilla`, `no_interpretable` y `no_consultado`; los dos últimos hacen
+  que la materia aparezca como `desconocida` en la elegibilidad, nunca como habilitada.
+- 18 entradas (13 expresiones) mezclan Y/O sin paréntesis; la precedencia que usa Banner no es
+  verificable desde la fuente, así que quedan `no_interpretable`.
+- Los requisitos de la fuente son globales por materia. Cuando las alternativas de una materia forman un
+  ciclo dentro de una malla (p. ej. ADM 2003 ↔ MAK 3002 en 1MAK, 2ADM y 2MAK), el servicio omite la
+  alternativa que cierra el ciclo **solo si el grupo conserva otra**, deja la regla más estricta y lo
+  informa en `ajuste_regla`.
+- Notas mínimas («C-», «C») se conservan en `notas_minimas`; la aplicación no registra notas, así que
+  se muestran como aviso y no se usan para habilitar.
+- Las casillas repetidas (p. ej. ocho «CPRIVADAS») se numeran (`CODE 2`…) para que los créditos sumen como
+  en la fuente. 1ARF suma 146 de 149 créditos publicados porque la página lista DIC 1101 dos veces.
+- Cambio de carrera: las materias aprobadas que no están en la nueva malla se conservan en `historial`; no
+  se asumen equivalencias que la fuente no publica.
+
 ## Catálogo funcional recuperado — 3 de diciembre de 2026
 
 | Conjunto | Fuente, fecha y alcance |

@@ -1,6 +1,6 @@
 # USFQ Schedule
 
-Planificador académico para estudiantes de **Ingeniería en Ciencias de la Computación (1CMP)** e **Ingeniería en Matemáticas Aplicadas y Computación (1MAC)** de la Universidad San Francisco de Quito. Se registran las materias aprobadas y la aplicación muestra:
+Planificador académico para estudiantes de grado de la Universidad San Francisco de Quito. Nació para **Ingeniería en Ciencias de la Computación (1CMP)** e **Ingeniería en Matemáticas Aplicadas y Computación (1MAC)**, cuyas mallas están verificadas a mano. Desde el bloque 2 (2026-12-13) incluye las mallas públicas de **66 carreras**; las otras 64 se extrajeron automáticamente de la malla digital oficial y se marcan como tales (ver [`docs/mallas_importacion.md`](docs/mallas_importacion.md)). La oferta cargada conserva su alcance de 19 áreas: que una materia no tenga NRC no significa que no se ofrezca. Se registran las materias aprobadas y la aplicación muestra:
 - qué materias se pueden tomar y por qué otras siguen bloqueadas;
 - qué NRC se ofertan y quién los dicta;
 - los mejores horarios posibles, sin cruces y respetando las vinculaciones teoría-ejercicio-laboratorio.
@@ -157,7 +157,7 @@ La plantilla es [`.env.example`](.env.example). Nunca se versionan secretos ni e
 **Datos del entorno funcional.** La aplicación usa el catálogo real del período **202620**, consultado el **3 de diciembre de 2026** por I2 con una sesión institucional, según [`docs/fuentes_academicas.md`](docs/fuentes_academicas.md):
 - **Oferta completa:** 1.181 NRC de 19 áreas, 285 códigos, 352 docentes y 1.182 bloques horarios.
 - **Proyección a las dos mallas:** 645 NRC, con los 631 NRC históricos preservados.
-- **Mallas:** 107 entradas en total (54 de 1CMP y 53 de 1MAC).
+- **Mallas:** 3.518 entradas de 66 carreras (54 de 1CMP y 53 de 1MAC verificadas a mano; el resto extraídas de la malla digital, con procedencia en `data/mallas/`).
 
 Por solicitud del profesor, los docentes aparecen con su nombre real.
 
@@ -168,8 +168,10 @@ Por solicitud del profesor, los docentes aparecen con su nombre real.
 ```bash
 python -m persistence.import_cli --catalog-mode authorized \
   --mallas <mallas oficiales.json> --oferta data/privado/oferta_202620.json \
-  --expected-offerings <N> --expected-courses '{"1CMP":54,"1MAC":53}'
+  --expected-offerings <N> --expected-courses @data/mallas/conteos.json
 ```
+
+Para publicar solo una malla nueva sin tocar la oferta: `--reutilizar-oferta-publicada 202620` en lugar de `--oferta` (ver [`docs/u2_importacion.md`](docs/u2_importacion.md)).
 
 El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` y la malla digital) y rechaza los docentes sintéticos, los correos y los identificadores. Ver [`docs/privacidad_docentes.md`](docs/privacidad_docentes.md) y [`docs/u2_importacion.md`](docs/u2_importacion.md).
 
@@ -177,7 +179,7 @@ El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` 
 
 ```bash
 pip install -r requirements-u3.txt playwright && python -m playwright install chromium
-python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (263 pruebas)
+python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (289 pruebas tras el bloque 2)
 USFQ_TEST_DATABASE_URL=postgresql+psycopg://... python -m unittest discover -s integration_tests   # PostgreSQL (28)
 python tests/e2e/test_web_cuentas.py                      # E2E de cuentas, malla, generador y guardado
 python tests/e2e/test_gaston.py && python tests/e2e/test_asistente.py

@@ -29,6 +29,12 @@ include = [
     "api/entorno.py",
     "tests/test_infra_seguridad.py",
     "integration_tests/test_infra_bloque1.py",
+    "integration_tests/test_mallas_multicarrera.py",
+    "scripts/mallas/*.py",
+    "domain/carreras.py",
+    "tests/test_mallas_extraccion.py",
+    "tests/test_i3_mallas_web.py",
+    "tests/test_b2_multicarrera.py",
 ]
 
 [lint]
