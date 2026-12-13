@@ -1,9 +1,9 @@
-# Herramientas del asistente para el MCP de I2
+# Herramientas del asistente expuestas por MCP
 
-Guía para que **I2 (Le0Padill4)** exponga en su servidor MCP de producción las 8 herramientas de solo lectura del asistente. I1 no construye otro servidor MCP: este documento y `tests/test_i1_mcp_herramientas.py` son el contrato y su prueba de conformidad.
+**Actualización 2026-12-02.** Por acuerdo del cierre de PAA, el servidor MCP lo implementa I1 en `servidor_mcp/` (ver `docs/mcp.md`). I2 lo incorpora al Compose definitivo y aplica el rol de solo lectura. Este documento sigue siendo el contrato de las herramientas; `tests/test_i1_mcp_herramientas.py` es su conformidad unitaria y `tests/mcp/test_protocolo_mcp.py`, la del protocolo.
 
 - **Implementación de referencia:** `services/asistente/herramientas.py`, con `HERRAMIENTAS`, `ejecutar` y `REGLAS_SISTEMA`.
-- **Esquemas:** son los de `HERRAMIENTAS[nombre]["parametros"]` (JSON Schema). El servidor MCP debe publicarlos sin cambios.
+- **Esquemas:** el MCP publica `HERRAMIENTAS[nombre]["parametros"]` (JSON Schema) sin cambios, más un único parámetro `perfil`: un perfil académico **sintético** y validado. Es obligatorio salvo en `search_courses` y `list_offerings`. Esto reemplaza el «contexto de la sesión» de la regla 2 hasta que exista autorización por usuario acordada con I2 (R25).
 - **Datos:** todos los ejemplos usan el catálogo 202620 con docentes seudónimos y un contexto sintético: carrera 1CMP, aprobadas ESL 0001–0003. Se obtuvieron ejecutando `ejecutar(...)` el 2026-12-01.
 
 ## Reglas comunes de acceso

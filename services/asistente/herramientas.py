@@ -47,7 +47,7 @@ HERRAMIENTAS: dict[str, dict] = {
                            "parametros": {"type": "object", "properties": {
                                "requeridas": {"type": "array", "items": _CODIGO, "maxItems": 8},
                                "opcionales": {"type": "array", "items": _CODIGO, "maxItems": 8},
-                               "dias_bloqueados": {"type": "array",
+                               "dias_bloqueados": {"type": "array", "maxItems": 7, "uniqueItems": True,
                                                    "items": {"type": "integer", "minimum": 0, "maximum": 6}},
                                "k": {"type": "integer", "minimum": 1, "maximum": 5}},
                                "additionalProperties": False}},

@@ -29,4 +29,7 @@ Trabajo de I1 en PAA:
 - guion de defensa: `docs/guion_demo.md`;
 - aceptación contra el backend real: `docs/aceptacion_backend_real.md`;
 - herramientas MCP para I2: `docs/mcp_herramientas_i2.md`;
-- revisión de #47–#49: `docs/revision_i1_pr47_48_49.md`.
+- revisión de #47–#49: `docs/revision_i1_pr47_48_49.md`;
+- servidor MCP de solo lectura: `docs/mcp.md` y `docs/evidencias/mcp/`;
+- preguntas técnicas para la defensa: `docs/defensa_preguntas.md`;
+- procedencia y propuesta de licencia: `docs/licencias_y_procedencia.md`.

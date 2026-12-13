@@ -1,0 +1,7 @@
+# Servidor MCP de solo lectura (servidor_mcp/). Versiones fijas; licencias:
+# mcp (SDK oficial, MIT), SQLAlchemy (MIT), psycopg (LGPL-3.0, se usa como biblioteca sin modificar),
+# jsonschema (MIT). Mismas versiones de SQLAlchemy y psycopg que requirements-u2.txt (I2).
+mcp==2.3.0
+jsonschema==4.25.1
+SQLAlchemy==2.0.44
+psycopg[binary]==3.2.12
