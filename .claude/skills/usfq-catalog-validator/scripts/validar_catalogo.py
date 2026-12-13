@@ -10,10 +10,22 @@ Solo usa la biblioteca estándar. Detecta:
                  códigos con formato raro o compartidos entre materias distintas
   COMPONENTE     sección sin ninguna sección compatible de otro componente de su materia
   PRERREQUISITO  expresión mal formada, materia que se requiere a sí misma, ciclo o código desconocido
+  CARRERA        código de carrera inválido, carrera extraída sin procedencia o metadatos inconsistentes
+  ESTADO_REQUISITO  estado de requisito desconocido o contradictorio con la expresión
+  SEMESTRE       semestre que no es un entero >= 1 ni "V" (verano)
+  CREDITOS       (advertencia) la suma de créditos no coincide con el total publicado de la carrera
+  ORDEN          (advertencia) un prerrequisito dentro de la malla está en un semestre posterior
+  NOMBRE         (advertencia) código citado sin nombre publicado en una carrera extraída
+  VERSION        (advertencia, con --comparar) diferencias entre dos versiones de las mallas
   DATO_PERSONAL  correos, cédulas, teléfonos, IDs Banner, campos personales o nombres de docentes
                  que no son seudónimos en archivos destinados al repositorio
 
-    python validar_catalogo.py ARCHIVO [ARCHIVO ...] [--malla mallas.json] [--json] [--privado]
+Mallas multicarrera: un código citado que no está en la carrera es válido si está en `names` o en
+la malla de otra carrera del mismo archivo. En carreras extraídas automáticamente
+(`verificacion: extraida_automaticamente`) un ciclo entre alternativas es advertencia, porque el
+servicio omite la alternativa que lo cierra (regla más estricta) e informa el ajuste.
+
+    python validar_catalogo.py ARCHIVO [ARCHIVO ...] [--malla mallas.json] [--comparar otra.json] [--json] [--privado]
 
 Código de salida: 0 sin errores, 1 si hay errores (las advertencias no fallan).
 """
@@ -40,6 +52,9 @@ TELEFONO = re.compile(r"(?<!\d)(?:\+?593[\s-]?)?0?9\d{8}(?!\d)")
 CAMPOS_PERSONALES = {"correo", "email", "mail", "mail_usfq", "banner_id", "cedula", "cédula", "telefono",
                      "teléfono", "celular", "direccion", "dirección", "foto", "fecha_nacimiento"}
 TOKEN_REQ = re.compile(r"\s*(\(|\)|&|\||[A-Z]+>=\d+|[A-Z]{2,5} \d{4}[A-Z]?)")
+CODIGO_CARRERA = re.compile(r"^[0-9][A-Z0-9]{2,5}$")
+CODIGO_MATERIA = re.compile(r"^[A-Z]{2,5} \d{4}[A-Z]?$")
+ESTADOS_REQUISITO = {"verificado", "publicado", "sin_requisitos", "casilla", "no_interpretable", "no_consultado"}
 
 
 class Hallazgos:
@@ -238,14 +253,39 @@ def _bien_formada(toks: list[str]) -> bool:
     return prof == 0 and not esperando_operando
 
 
+def _orden_semestre(valor) -> int:
+    texto = str(valor)
+    return int(texto) if texto.isdigit() else 99
+
+
+def validar_carrera_info(ruta, car: str, d: dict, h: Hallazgos):
+    if not CODIGO_CARRERA.match(str(car)) or d.get("career", car) != car:
+        h.agregar(ruta, "CARRERA", "error", f"código de carrera inválido o inconsistente: {car}")
+    extraida = d.get("verificacion") == "extraida_automaticamente"
+    if extraida and not (d.get("fuente") and d.get("consultado")):
+        h.agregar(ruta, "CARRERA", "error", f"{car}: carrera extraída sin fuente o fecha de consulta")
+    if "verificacion" in d and d["verificacion"] not in ("verificada_manualmente", "extraida_automaticamente"):
+        h.agregar(ruta, "CARRERA", "error", f"{car}: verificación desconocida")
+    publicado = d.get("creditos_totales_publicados")
+    suma = sum(c.get("credits", 0) for c in d.get("courses") or [] if isinstance(c.get("credits"), int))
+    if isinstance(publicado, int) and publicado != suma:
+        h.agregar(ruta, "CREDITOS", "advertencia",
+                  f"{car}: suma de créditos {suma} ≠ total publicado {publicado} (revisar avisos de la carrera)")
+
+
 def validar_malla(ruta, doc, h: Hallazgos):
-    for car, d in doc["datos"]["careers"].items():
+    careers = doc["datos"]["careers"]
+    en_alguna = {c.get("code") for d in careers.values() for c in d.get("courses") or []}
+    nombres = set((doc["datos"].get("names") or {}).keys())
+    for car, d in careers.items():
+        validar_carrera_info(ruta, car, d, h)
+        extraida = d.get("verificacion") == "extraida_automaticamente"
         cursos = d.get("courses") or []
         codigos = [c.get("code") for c in cursos]
         for c in {x for x in codigos if codigos.count(x) > 1}:
             h.agregar(ruta, "FORMATO", "error", f"{car}: materia repetida {c}")
         propios = set(codigos)
-        externos = set((doc["datos"].get("names") or {}).keys())
+        semestre = {c.get("code"): c.get("sem") for c in cursos}
         grafo: dict[str, set[str]] = {}
         for c in cursos:
             codigo, req = c.get("code"), str(c.get("req") or "")
@@ -254,6 +294,20 @@ def validar_malla(ruta, doc, h: Hallazgos):
                 continue
             if not isinstance(c.get("credits"), int) or c["credits"] < 0:
                 h.agregar(ruta, "FORMATO", "error", f"{car}: créditos inválidos en {codigo}")
+            sem = c.get("sem")
+            if not (sem == "V" or (isinstance(sem, int) and not isinstance(sem, bool) and sem >= 1)
+                    or (isinstance(sem, str) and sem.isdigit() and int(sem) >= 1)):
+                h.agregar(ruta, "SEMESTRE", "error", f"{car}: semestre inválido en {codigo}")
+            estado = c.get("estado_requisito")
+            if estado is not None:
+                if estado not in ESTADOS_REQUISITO:
+                    h.agregar(ruta, "ESTADO_REQUISITO", "error", f"{car}: estado desconocido en {codigo}")
+                elif (estado in ("no_interpretable", "no_consultado", "sin_requisitos", "casilla") and req.strip()) \
+                        or (estado == "publicado" and not req.strip()):
+                    h.agregar(ruta, "ESTADO_REQUISITO", "error",
+                              f"{car}: {codigo} tiene estado {estado} contradictorio con su requisito")
+            if not c.get("placeholder") and not CODIGO_MATERIA.match(str(codigo)):
+                h.agregar(ruta, "FORMATO", "advertencia", f"{car}: código de materia inusual {codigo}")
             if not req.strip():
                 continue
             toks = _tokens(req)
@@ -263,13 +317,47 @@ def validar_malla(ruta, doc, h: Hallazgos):
             refs = {t for t in toks if t not in "()&|" and not re.match(r"^[A-Z]+>=\d+$", t)}
             if codigo in refs:
                 h.agregar(ruta, "PRERREQUISITO", "error", f"{car}: {codigo} se requiere a sí misma")
-            for r in sorted(refs - propios - externos):
-                h.agregar(ruta, "PRERREQUISITO", "error", f"{car}: {codigo} requiere {r}, que no está en la malla "
-                          "ni en 'names' (requisito externo sin nombre)")
+            for r in sorted(refs - propios - nombres):
+                if r in en_alguna:
+                    continue  # materia de otra carrera del mismo archivo
+                if extraida:
+                    h.agregar(ruta, "NOMBRE", "advertencia", f"{car}: {codigo} cita {r}, sin nombre publicado")
+                else:
+                    h.agregar(ruta, "PRERREQUISITO", "error", f"{car}: {codigo} requiere {r}, que no está en la "
+                              "malla ni en 'names' (requisito externo sin nombre)")
+            for r in sorted(refs & propios):
+                if _orden_semestre(c.get("sem")) < _orden_semestre(semestre[r]) != 99:
+                    h.agregar(ruta, "ORDEN", "advertencia",
+                              f"{car}: {codigo} (semestre {c.get('sem')}) cita {r} (semestre {semestre[r]})")
             grafo[codigo] = refs & propios
         for ciclo in _ciclos(grafo):
-            h.agregar(ruta, "PRERREQUISITO", "error", f"{car}: ciclo de prerrequisitos {' → '.join(ciclo)}")
-        validar_texto_personal(ruta, doc["texto"], h)
+            if extraida:
+                h.agregar(ruta, "PRERREQUISITO", "advertencia",
+                          f"{car}: ciclo entre alternativas {' → '.join(ciclo)} (el servicio omite la alternativa "
+                          "que lo cierra e informa el ajuste)")
+            else:
+                h.agregar(ruta, "PRERREQUISITO", "error", f"{car}: ciclo de prerrequisitos {' → '.join(ciclo)}")
+    validar_texto_personal(ruta, doc["texto"], h)
+
+
+def comparar_versiones(ruta, anterior: dict, nueva: dict, h: Hallazgos):
+    """Diferencias de versión carrera por carrera (advertencias informativas)."""
+    a, b = anterior.get("careers", {}), nueva.get("careers", {})
+    for car in sorted(a.keys() - b.keys()):
+        h.agregar(ruta, "VERSION", "advertencia", f"{car}: carrera presente solo en la versión anterior")
+    for car in sorted(b.keys() - a.keys()):
+        h.agregar(ruta, "VERSION", "advertencia", f"{car}: carrera nueva")
+    for car in sorted(a.keys() & b.keys()):
+        ca = {c["code"]: c for c in a[car].get("courses", [])}
+        cb = {c["code"]: c for c in b[car].get("courses", [])}
+        for codigo in sorted(ca.keys() - cb.keys()):
+            h.agregar(ruta, "VERSION", "advertencia", f"{car}: {codigo} ya no está en la malla")
+        for codigo in sorted(cb.keys() - ca.keys()):
+            h.agregar(ruta, "VERSION", "advertencia", f"{car}: {codigo} es nueva en la malla")
+        for codigo in sorted(ca.keys() & cb.keys()):
+            for campo in ("credits", "sem", "req"):
+                if str(ca[codigo].get(campo, "")) != str(cb[codigo].get(campo, "")):
+                    h.agregar(ruta, "VERSION", "advertencia", f"{car}: {codigo} cambió {campo}")
 
 
 def _ciclos(grafo: dict[str, set[str]]) -> list[list[str]]:
@@ -298,7 +386,8 @@ def validar_texto_personal(ruta, texto: str, h: Hallazgos):
             h.agregar(ruta, "DATO_PERSONAL", "error", f"posible {nombre} en el archivo (el valor no se reproduce)")
 
 
-def validar(rutas: list[Path], malla: Path | None = None, privado: bool = False) -> Hallazgos:
+def validar(rutas: list[Path], malla: Path | None = None, privado: bool = False,
+            comparar: Path | None = None) -> Hallazgos:
     h = Hallazgos()
     codigos_malla = None
     if malla:
@@ -312,6 +401,10 @@ def validar(rutas: list[Path], malla: Path | None = None, privado: bool = False)
             continue
         if doc["tipo"] == "malla":
             validar_malla(ruta, doc, h)
+            if comparar:
+                anterior = leer(comparar, h)
+                if anterior and anterior["tipo"] == "malla":
+                    comparar_versiones(ruta, anterior["datos"], doc["datos"], h)
         else:
             validar_oferta(ruta, doc, h, codigos_malla, privado)
     return h
@@ -321,12 +414,13 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Valida ofertas y mallas de USFQ Schedule.")
     p.add_argument("archivos", nargs="+", type=Path)
     p.add_argument("--malla", type=Path, help="malla para comprobar que los códigos de la oferta existen")
+    p.add_argument("--comparar", type=Path, help="versión anterior de las mallas para informar diferencias")
     p.add_argument("--json", action="store_true", help="salida JSON")
     p.add_argument("--privado", "--catalogo-autorizado", dest="privado", action="store_true",
                    help="catálogo funcional autorizado o importación privada: acepta nombres reales de docentes "
                         "(sigue rechazando correos, cédulas, IDs Banner y teléfonos)")
     a = p.parse_args(argv)
-    h = validar(a.archivos, a.malla, a.privado)
+    h = validar(a.archivos, a.malla, a.privado, a.comparar)
     if a.json:
         print(json.dumps({"errores": len(h.errores), "hallazgos": h.items}, ensure_ascii=False, indent=1))
     else:

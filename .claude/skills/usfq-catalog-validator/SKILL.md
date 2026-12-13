@@ -1,6 +1,6 @@
 ---
 name: usfq-catalog-validator
-description: Valida archivos académicos de USFQ Schedule (oferta de NRC y mallas, en JSON o CSV) antes de subirlos al repositorio o importarlos. Detecta NRC duplicados, períodos inválidos o mezclados, horarios imposibles, vinculaciones «Agrupado con» desconocidas, componentes sin pareja compatible, prerrequisitos mal formados, cíclicos o desconocidos, y datos personales (correos, cédulas, IDs Banner, nombres reales de docentes). Úsalo cuando se agregue o cambie public/data/*.json, una exportación del catálogo o un CSV de oferta.
+description: Valida archivos académicos de USFQ Schedule (oferta de NRC y mallas de una o muchas carreras, en JSON o CSV) antes de subirlos al repositorio o importarlos. Detecta NRC duplicados, períodos inválidos o mezclados, horarios imposibles, vinculaciones «Agrupado con» desconocidas, componentes sin pareja compatible, prerrequisitos mal formados, cíclicos o desconocidos, códigos de carrera inválidos, estados de requisito contradictorios, semestres y créditos inconsistentes, cambios entre versiones de malla y datos personales (correos, cédulas, IDs Banner, nombres reales de docentes). Úsalo cuando se agregue o cambie public/data/*.json, una exportación del catálogo o un CSV de oferta.
 ---
 
 # usfq-catalog-validator
@@ -21,6 +21,7 @@ Valida los datos académicos de USFQ Schedule con reglas deterministas. El scrip
    ```
    Opciones:
    - `--json` da la salida estructurada.
+   - `--comparar <mallas_anterior.json>` informa como advertencia (`VERSION`) las carreras nuevas o retiradas y las materias que cambian de nombre, créditos, semestre o requisito entre dos versiones de mallas.
    - `--catalogo-autorizado` (alias `--privado`) es para el catálogo funcional autorizado (importación con `--docentes-autorizados`) o para `data/privado/`. Acepta los nombres reales de docentes tal como los publica el catálogo de cursos, pero sigue rechazando correos, cédulas, IDs Banner y teléfonos.
 2. Lee el informe. El código de salida es `1` si hay errores; las advertencias no fallan.
 3. Para cada error, explica la causa y propone la corrección según la tabla. No borres datos sin confirmación.
@@ -36,7 +37,14 @@ Valida los datos académicos de USFQ Schedule con reglas deterministas. El scrip
 | `HORARIO` | Día fuera de `LMXJVSD`, hora inválida, inicio ≥ fin o cruce dentro de la misma sección | Corregir en la fuente; si el catálogo publica `0000–0001`, la sección no tiene horario |
 | `VINCULO` | Materia con varios componentes y alguna sección sin códigos «Agrupado con» (vinculación desconocida), o un código con formato raro o compartido entre materias | No inventar vínculos: dejar la materia como desconocida o volver a consultar el catálogo |
 | `COMPONENTE` | Sección sin ninguna pareja compatible de otro componente de su materia (regla: comparten al menos un código) | Confirmar en el catálogo; puede ser una sección que nunca se podrá inscribir |
-| `PRERREQUISITO` | Expresión mal formada, materia que se requiere a sí misma, ciclo, o código que no está en la malla ni en `names` | Corregir la malla con la fuente oficial (PDF o página de la carrera) |
+| `PRERREQUISITO` | Expresión mal formada, materia que se requiere a sí misma, ciclo, o código que no está en la malla, en otra carrera del archivo ni en `names`. En carreras extraídas, un ciclo **entre alternativas** es advertencia: el servicio omite la alternativa que lo cierra y lo informa | Corregir la malla con la fuente oficial (PDF o página de la carrera) |
+| `CARRERA` | Código de carrera fuera del formato `^[0-9][A-Z0-9]{2,5}$`, distinto de su clave, o carrera extraída sin `fuente`/`consultado` | Regenerar con `scripts/mallas/`; nunca inventar una carrera ni su código |
+| `ESTADO_REQUISITO` | `estado_requisito` desconocido, o contradictorio con `req` (p. ej. `publicado` sin requisito, `no_interpretable` con requisito) | Una regla que no se pudo leer queda con `req` vacío y estado desconocido: **no** equivale a «sin requisitos» |
+| `SEMESTRE` | Semestre que no es un entero ≥ 1 ni `V` (verano) | Corregir con la malla oficial |
+| `CREDITOS` (advertencia) | La suma de créditos difiere de `creditos_totales_publicados` | Revisar la página de la carrera (p. ej. materias listadas dos veces) y documentarlo en el informe |
+| `ORDEN` (advertencia) | Una materia exige otra de un semestre estrictamente posterior | Suele ser una alternativa publicada así; confirmar en la fuente |
+| `NOMBRE` (advertencia) | Código citado sin nombre en la carrera extraída | La fuente no publica la descripción (p. ej. variantes «E»); no inventarla |
+| `VERSION` (advertencia, con `--comparar`) | Diferencias entre dos versiones de mallas | Revisar que los cambios correspondan a la fuente y registrarlos en `docs/mallas_importacion.md` |
 | `DATO_PERSONAL` | Correo, cédula, teléfono, ID Banner o campo personal; en modo estricto, también un docente que no es seudónimo | Quitar el dato; para el repositorio público, usar seudónimos; para el catálogo funcional, `--catalogo-autorizado` |
 
 ## Reglas
@@ -46,6 +54,6 @@ Valida los datos académicos de USFQ Schedule con reglas deterministas. El scrip
 
 ## Verificación del propio skill
 ```bash
-python .claude/skills/usfq-catalog-validator/scripts/evaluar.py --script   # fixtures con 19 defectos sembrados
+python .claude/skills/usfq-catalog-validator/scripts/evaluar.py --script   # fixtures con 25 defectos sembrados (6 multicarrera)
 python -m unittest tests.test_skill_validador
 ```

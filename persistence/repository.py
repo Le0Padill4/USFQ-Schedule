@@ -80,6 +80,11 @@ class CatalogRepository:
         with self.engine.connect() as connection:
             return connection.execute(query,params).mappings().first()
 
+    def check_schema(self):
+        """Falla si falta una columna que este código necesita (migración pendiente). Sin datos."""
+        with self.engine.connect() as connection:
+            connection.execute(text('SELECT offer_digest FROM catalog_snapshot WHERE false'))
+
     def curriculum_has_career(self,connection,curriculum,career):
         return connection.execute(text(
             'SELECT EXISTS (SELECT 1 FROM career WHERE snapshot_id=:id AND code=:career)'
@@ -123,11 +128,6 @@ class CatalogRepository:
         return catalogo
 
     def _build_service_catalog(self,mallas,oferta):
-        from services.catalogo import Catalogo, construir_malla, construir_periodo
-        version=f"malla-publica@{mallas.get('retrieved','sin-fecha')}"
-        built={key:construir_malla(key,value,version) for key,value in mallas['careers'].items()}
-        names=dict(mallas.get('names',{}))
-        for malla in built.values():
-            for course in malla.materias: names.setdefault(course.codigo,course.nombre)
+        from services.catalogo import catalogo_de_mallas, construir_periodo
         period=construir_periodo(oferta)
-        return Catalogo(built,names,{period.codigo:period},{'mallas':mallas.get('source',''),'mallas_consultadas':mallas.get('retrieved','')})
+        return catalogo_de_mallas(mallas,{period.codigo:period})

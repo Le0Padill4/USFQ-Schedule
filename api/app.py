@@ -306,7 +306,13 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                         record=versions[0] if versions else None
                     if not record: return error('UNKNOWN_CURRICULUM' if requested is not None else 'UNKNOWN_CAREER',422)
                     c.execute(text('UPDATE user_profile SET career_code=:career,curriculum_id=:curriculum WHERE user_id=:uid'),{'career':career,'curriculum':record['curriculum_id'],'uid':uid})
-                    if career != current_career or catalog_source == 'synthetic':
+                    if catalog_source == 'authorized' and career != current_career:
+                        # Cambio de carrera: las aprobadas que no aplican a la nueva malla se CONSERVAN como
+                        # historial (GET /me/passed-courses las devuelve aparte); no se asume equivalencia alguna.
+                        allowed=repo.progress_codes(c,record['curriculum_id'],career)
+                        stored=c.execute(text('SELECT course_code FROM user_passed_course WHERE user_id=:uid UNION SELECT course_code FROM user_equivalence WHERE user_id=:uid'),{'uid':uid}).scalars().all()
+                        ignored=sorted(code for code in stored if code not in allowed)
+                    elif career != current_career or catalog_source == 'synthetic':
                         ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
                         removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
                         ignored=sorted(set(ignored).union(removed_equiv))
@@ -416,6 +422,11 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
         if not active:
             obs.registrar('disponibilidad',obs.logging.WARNING,resultado='catalogo_no_publicado',periodo=academic_term)
             return error('CATALOG_NOT_READY',503)
+        try:  # el código de este despliegue necesita la migración 0006 (horarios de snapshots equivalentes)
+            repo.check_schema()
+        except Exception as exc:
+            obs.registrar('disponibilidad',obs.logging.ERROR,resultado='esquema_desactualizado',excepcion=type(exc).__name__)
+            return error('SCHEMA_NOT_READY',503)
         return {'status':'ready','entorno':environment,'solo_lectura':read_only,'periodo':active['term_id'],
                 'snapshot':active['id'],'fuente':catalog_source}
 

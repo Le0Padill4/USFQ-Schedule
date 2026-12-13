@@ -214,7 +214,9 @@ class RlsYRolesTest(unittest.TestCase):
         try:
             self.assertIsInstance(catalogo(importador), int)
             with importador.connect() as c:
+                c.execute(text('SELECT DISTINCT career_code FROM user_profile'))  # solo esa columna
                 for sql in ('SELECT count(*) FROM app_user', 'SELECT count(*) FROM user_session',
+                            'SELECT user_id FROM user_profile', 'SELECT * FROM user_passed_course',
                             'CREATE TABLE intruso(id int)', 'TRUNCATE offering'):
                     with self.assertRaises(DBAPIError, msg=sql):
                         c.execute(text(sql))

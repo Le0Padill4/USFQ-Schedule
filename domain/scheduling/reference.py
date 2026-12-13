@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from .errors import ErrorCode, ScheduleError
 from .models import EligibleCourse
-from .request import SUPPORTED_CAREERS, ScheduleRequest
+from .request import ScheduleRequest
 from .scoring import ScheduleResult, ScoreTerm
 
 
@@ -26,7 +26,9 @@ def _minutes(meetings):
 
 def _validate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> None:
     I = ErrorCode.INVALID_RANGE
-    if req.career_id not in SUPPORTED_CAREERS:
+    cid = req.career_id
+    if (not isinstance(cid, str) or not 3 <= len(cid) <= 6 or cid[0] not in "0123456789"
+            or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" for ch in cid[1:])):
         _fail(ErrorCode.CAREER_NOT_SUPPORTED)
     if not _int(req.max_results) or req.max_results < 1:
         _fail(I)

@@ -1,7 +1,8 @@
 """Fixtures sinteticos reproducibles (NO son datos reales de la USFQ)."""
 
+from domain.scheduling import SUPPORTED_CAREERS  # compatibilidad: carreras sintéticas 1CMP/1MAC
+
 from .catalog import (
-    SUPPORTED_CAREERS,
     CourseRec,
     CurriculumEntry,
     PrerequisiteGroup,

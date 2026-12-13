@@ -1,5 +1,34 @@
 # U2: importación y repositorio del catálogo
 
+## Mallas multicarrera (bloque 2, 2026-12-13)
+
+`public/data/mallas.json` contiene ahora las mallas públicas de **66 carreras** de grado (1CMP y 1MAC
+verificadas a mano en v1.0; las demás extraídas de la malla digital oficial con `scripts/mallas/`).
+El inventario, la procedencia y la cobertura están en [mallas_importacion.md](mallas_importacion.md).
+Los conteos por carrera que exige `--expected-courses` se generan junto con el catálogo en
+`data/mallas/conteos.json` y se pasan como `@archivo`.
+
+**Republicar solo las mallas, sin tocar la oferta** (no se vuelve a extraer ni a importar NRC, docentes,
+aulas, horarios ni cupos: se reutiliza la oferta del snapshot publicado):
+
+```sh
+python -m persistence.import_cli --catalog-mode authorized \
+  --mallas public/data/mallas.json --reutilizar-oferta-publicada 202620 \
+  --expected-courses @data/mallas/conteos.json
+```
+
+- Crea un snapshot nuevo con la **misma** oferta (mismo `offer_digest`, migración `0006`) y retira el
+  anterior en la misma transacción. Si la oferta publicada cambió entre la lectura y la escritura, falla
+  con `CATALOGO_CAMBIO` y no publica nada. Repetir el comando con la misma malla es idempotente.
+- Los horarios guardados del snapshot anterior **no** pasan a «históricos»: su oferta sigue publicada.
+- Rechaza (`CARRERA_EN_USO`) cualquier catálogo que quite una carrera elegida por algún usuario
+  (antes se exigían 1CMP y 1MAC fijas). Con el rol `usfq_importador`, eso requiere
+  `GRANT SELECT (career_code) ON user_profile`, incluido en `persistence/sql/rol_importador.sql`.
+- Requiere la migración `0006_oferta_equivalente` aplicada antes (I2, ver `docs/despliegue.md`).
+
+Para importar oferta y mallas juntas (base vacía o período nuevo), `--expected-offerings` sigue siendo
+obligatorio: `--oferta <archivo> --expected-offerings <N> --expected-courses @data/mallas/conteos.json`.
+
 ## Ejecución funcional autorizada
 
 Configura en un archivo privado las variables de conexión y HTTPS y añade las del catálogo. Usa el mismo proyecto y volumen existentes cuando actualices una instalación privada. El directorio debe ser legible para el importador del contenedor.
@@ -9,7 +38,7 @@ USFQ_CATALOG_MODE=authorized
 USFQ_ACADEMIC_TERM=202620
 USFQ_CATALOG_DIR=/ruta/privada/catalogo
 USFQ_EXPECTED_OFFERINGS=1181
-USFQ_EXPECTED_COURSES='{"1CMP":54,"1MAC":53}'
+USFQ_EXPECTED_COURSES='{"1CMP":54,"1MAC":53}'  # mallas v1.0; con las 66 carreras: contenido de data/mallas/conteos.json
 ```
 
 ```sh
@@ -21,7 +50,7 @@ También puedes importar los mismos archivos en una base privada migrada, con la
 ```sh
 python -m persistence.import_cli --catalog-mode authorized \
   --mallas /ruta/privada/catalogo/mallas.json --oferta /ruta/privada/catalogo/oferta.json \
-  --expected-offerings 1181 --expected-courses '{"1CMP":54,"1MAC":53}'
+  --expected-offerings 1181 --expected-courses @data/mallas/conteos.json
 python -m scripts.oferta.verificar_publicacion /ruta/privada/catalogo https://host-privado
 ```
 

@@ -44,7 +44,7 @@ jobs:
         run: |
           USFQ_DATABASE_URL="$ADMIN_URL" alembic upgrade head
           USFQ_DATABASE_URL="$ADMIN_URL" python -m persistence.import_cli --mallas public/data/mallas.json \
-            --oferta public/data/oferta.json --expected-offerings 631 --expected-courses '{"1CMP":54,"1MAC":53}'
+            --oferta public/data/oferta.json --expected-offerings 631 --expected-courses @data/mallas/conteos.json
           psql "postgresql://usfq_admin:synthetic-ci-only@127.0.0.1:5432/usfq" -v ON_ERROR_STOP=1 \
             -v clave=synthetic-mcp-ci-only -f servidor_mcp/sql/rol_lectura.sql
       - name: Protocolo MCP contra PostgreSQL real (rol de solo lectura y permisos)

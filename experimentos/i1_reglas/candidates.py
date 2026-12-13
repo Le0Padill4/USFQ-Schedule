@@ -7,7 +7,7 @@ updated. Catalog changes require a new snapshot and new profiles.
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from domain.curriculum_graph import GraphError
-from domain.curriculum_graph.rules import CurriculumRules, CAREERS
+from domain.curriculum_graph.rules import CurriculumRules
 
 
 @dataclass(frozen=True, init=False)
@@ -16,6 +16,7 @@ class RulesSnapshot:
     records: tuple
     by_code: object = field(repr=False)
     occurrences: object = field(repr=False)
+    careers: frozenset = field(repr=False, default=frozenset())
 
     def __init__(self, rules):
         if not isinstance(rules, CurriculumRules):
@@ -27,6 +28,7 @@ class RulesSnapshot:
                 for alternative in group:reverse[alternative].append((record.code, i))
         object.__setattr__(self, 'version', version)
         object.__setattr__(self, 'records', records)
+        object.__setattr__(self, 'careers', rules.careers)
         object.__setattr__(self, 'by_code', MappingProxyType({r.code: r for r in records}))
         object.__setattr__(self, 'occurrences', MappingProxyType({c: tuple(v) for c, v in reverse.items()}))
 
@@ -37,8 +39,8 @@ _UNCHANGED = object()
 class ScanProfile:
     def __init__(self, snapshot, career_id, passed_codes=()):
         if not isinstance(snapshot, RulesSnapshot):raise TypeError('Expected RulesSnapshot.')
-        if not isinstance(career_id, str) or career_id not in CAREERS:
-            raise GraphError('CAREER_NOT_SUPPORTED', 'Only 1CMP and 1MAC are supported.')
+        if not isinstance(career_id, str) or career_id not in snapshot.careers:
+            raise GraphError('CAREER_NOT_SUPPORTED', 'Career is not part of these rules.')
         self.snapshot, self.career_id = snapshot, career_id
         self.set_passed(passed_codes)
 
@@ -96,7 +98,7 @@ class ScanProfile:
 
     def check_invariants(self):
         assert self._passed <= self.snapshot.by_code.keys()
-        assert self.career_id in CAREERS
+        assert self.career_id in self.snapshot.careers
 
 
 class CounterProfile(ScanProfile):

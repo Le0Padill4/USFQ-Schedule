@@ -114,9 +114,18 @@ class HandDerivedTests(GenerationCase):
 
 
 class ErrorTests(GenerationCase):
+    def test_carrera_segun_catalogo(self):
+        """Multicarrera: el formato basta sin catálogo; con catálogo se exige pertenencia."""
+        with self.assertRaises(ScheduleError) as cm:
+            build_problem(req(career_id="1XXX"), self.eligible, careers={"1CMP", "1MAC"})
+        self.assertIs(cm.exception.code, ErrorCode.CAREER_NOT_SUPPORTED)
+        problema = build_problem(req(career_id="1MED", required_courses=("SYN-G1",)), self.eligible,
+                                 careers={"1CMP", "1MAC", "1MED"})
+        self.assertEqual([s.course_code for s in problema.slots], ["SYN-G1"])
+
     def test_codigos(self):
         cases = [
-            (ErrorCode.CAREER_NOT_SUPPORTED, req(career_id="1XXX")),
+            (ErrorCode.CAREER_NOT_SUPPORTED, req(career_id="1-XX")),  # código mal formado
             (ErrorCode.INVALID_RANGE, req(max_results=0)),
             (ErrorCode.INVALID_RANGE, req(max_results=True)),
             (ErrorCode.NOT_ELIGIBLE, req(required_courses=("SYN-C1",))),  # no habilitada

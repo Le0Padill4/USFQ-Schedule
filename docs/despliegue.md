@@ -51,6 +51,7 @@ USFQ_DATABASE_URL='postgresql+psycopg://postgres:<clave>@db.<ref>.supabase.co:54
 | Migración | Cambio | Riesgo en producción |
 |---|---|---|
 | `0005_rls_supabase` | RLS + política en todas las tablas; revoca `anon`/`authenticated` | Ninguno si la API usa el dueño o `usfq_api`. Ver «Comprobaciones» |
+| `0006_oferta_equivalente` | Columna generada `catalog_snapshot.offer_digest` (md5 de la oferta) + índice | Reescribe `catalog_snapshot` (pocas filas, bloqueo breve). **Aplicar antes de desplegar el bloque 2**: sin ella `/ready` responde `SCHEMA_NOT_READY` y fallan los horarios guardados. Rollback: `alembic downgrade 0005_rls_supabase` |
 
 ### Comprobaciones antes y después de `0005`
 

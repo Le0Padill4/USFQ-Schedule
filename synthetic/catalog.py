@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from domain.scheduling import (
-    SUPPORTED_CAREERS,
     EligibleCourse,
     ErrorCode,
     Offering,
@@ -55,6 +54,9 @@ class SyntheticCatalog:
     def career_codes(self, career_id: str) -> frozenset[str]:
         return frozenset(e.course_code for e in self.entries if e.career_id == career_id)
 
+    def careers(self) -> frozenset[str]:
+        return frozenset(e.career_id for e in self.entries)
+
 
 def eligible_courses(
     catalog: SyntheticCatalog, career_id: str, passed_codes: frozenset[str] | set[str]
@@ -63,7 +65,7 @@ def eligible_courses(
 
     Devuelve ``EligibleCourse`` ordenadas por codigo; las ofertas conservan el orden del catalogo.
     """
-    if career_id not in SUPPORTED_CAREERS:
+    if career_id not in catalog.careers():
         raise ScheduleError(ErrorCode.CAREER_NOT_SUPPORTED, f"carrera no soportada: {career_id!r}")
     known = catalog.course_codes()
     for code in passed_codes:

@@ -1,0 +1,27 @@
+{
+ "source": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla",
+ "retrieved": "2026-12-13T00:00:00Z",
+ "careers": {
+  "9SYC": {
+   "career": "9SYC", "title": "Carrera Sintética C", "modality": "", "verificacion": "extraida_automaticamente",
+   "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=9SYC",
+   "consultado": "2026-12-13T00:00:00Z", "creditos_totales_publicados": 9,
+   "courses": [
+    {"code": "SYN 4101", "name": "A", "credits": 3, "sem": 1, "req": "", "estado_requisito": "sin_requisitos"},
+    {"code": "SYN 4102", "name": "B", "credits": 3, "sem": 2, "req": "SYN 4101 | SYN 4103", "estado_requisito": "publicado"},
+    {"code": "SYN 4103", "name": "C", "credits": 3, "sem": 3, "req": "SYN 4102", "estado_requisito": "publicado"}
+   ]
+  },
+  "9SYD": {
+   "career": "9SYD", "title": "Carrera Sintética D", "modality": "", "verificacion": "extraida_automaticamente",
+   "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=9SYD",
+   "consultado": "2026-12-13T00:00:00Z",
+   "courses": [
+    {"code": "SYN 5101", "name": "A", "credits": 3, "sem": "V", "req": "SYN 4101 & ESLEXO>=2", "estado_requisito": "publicado"},
+    {"code": "OPT 1", "name": "Optativa 1/1", "credits": 3, "sem": 2, "req": "", "placeholder": true, "estado_requisito": "casilla"},
+    {"code": "SYN 5102", "name": "B", "credits": 3, "sem": 3, "req": "", "estado_requisito": "no_interpretable"}
+   ]
+  }
+ },
+ "names": {}
+}

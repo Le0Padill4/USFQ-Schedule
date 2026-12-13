@@ -40,7 +40,7 @@ from domain.scheduling import (
 
 from .catalogo import DIAS, Catalogo, Malla, Seccion, cargar_json
 from .requisitos import condiciones_cumplidas, describir_faltantes, es_condicion
-from .restricciones_seccion import revisar
+from .restricciones_seccion import NOMBRES_BANNER_V1, revisar
 from .vinculos import Combinacion, combinaciones, motivo_incompatible
 
 CREDITOS_MIN = 12
@@ -64,7 +64,8 @@ ESCALA = 100
 SEPARADOR = "+"
 REGLAS_DESCONOCIDAS = (
     "Correquisitos: la malla pública no los publica; no se verifican.",
-    "Notas mínimas y requisitos de graduación: no se modelan.",
+    "Notas mínimas: se muestran cuando la malla las publica, pero no se verifican (la app no conoce tus notas).",
+    "Requisitos de graduación: no se modelan.",
     "Equivalencias: solo las que declara el estudiante; no hay tabla oficial cargada.",
 )
 
@@ -166,6 +167,24 @@ class ServicioAcademico:
         self.catalogo = catalogo or cargar_json()
 
     # ------------------------------------------------------------------ consultas
+    def _nombres_banner(self, carrera: str, periodo: str) -> tuple[tuple[str, ...], bool]:
+        """Nombres Banner de la carrera y si su formato está confirmado en la oferta del período."""
+        malla = self.catalogo.mallas[carrera]
+        nombre = malla.info.get("nombre_banner")
+        if not nombre:
+            return NOMBRES_BANNER_V1.get(carrera, ()), carrera in NOMBRES_BANNER_V1
+        clave = ("banner", periodo)
+        observados = self.catalogo.derivados.get(clave)
+        if observados is None:
+            observados = frozenset(v for s in self._periodo(periodo).secciones for k, vs in s.restricciones
+                                   if k in ("carreras_incluidos", "carreras_excluidos") for v in vs)
+            self.catalogo.derivados[clave] = observados
+        return (nombre,), nombre in observados or carrera in NOMBRES_BANNER_V1
+
+    def _revisar(self, seccion, carrera: str, nivel: str | None):
+        nombres, confirmados = self._nombres_banner(carrera, seccion.periodo)
+        return revisar(seccion, carrera, nivel, nombres, confirmados)
+
     def _malla(self, carrera: str) -> Malla:
         if not isinstance(carrera, str) or carrera not in self.catalogo.mallas:
             raise ErrorServicio("CAREER_NOT_SUPPORTED", f"carrera no soportada: {carrera!r}", 404)
@@ -177,21 +196,54 @@ class ServicioAcademico:
         return self.catalogo.periodos[periodo]
 
     def carreras(self) -> dict:
-        return {"carreras": [
-            {"id": m.carrera, "titulo": m.titulo, "modalidad": m.modalidad, "materias": len(m.materias),
-             "semestres": len({x.semestre for x in m.materias}), "version": m.reglas.version}
-            for m in self.catalogo.mallas.values()
-        ], "fuente": self.catalogo.fuentes.get("mallas", ""),
-            "periodos": [{"id": p.codigo, "nombre": p.nombre, "consultado": p.consultado, "secciones": len(p.secciones)}
-                         for p in self.catalogo.periodos.values()]}
+        # El listado depende solo del catálogo (nada personal): se calcula una vez por catálogo
+        # y se devuelven copias para que nadie altere el compartido.
+        lista = self.catalogo.derivados.get("carreras")
+        if lista is None:
+            lista = self.catalogo.derivados["carreras"] = tuple(self._listar_carreras())
+        return {"carreras": [dict(c) for c in lista], "fuente": self.catalogo.fuentes.get("mallas", ""),
+                "periodos": [{"id": p.codigo, "nombre": p.nombre, "consultado": p.consultado,
+                              "secciones": len(p.secciones)} for p in self.catalogo.periodos.values()]}
+
+    def _listar_carreras(self) -> list[dict]:
+        mallas = self.catalogo.mallas
+        if hasattr(mallas, "resumen"):  # sin construir las reglas de cada carrera
+            lista = [mallas.resumen(c) for c in mallas]
+        else:
+            lista = [{"id": m.carrera, "titulo": m.titulo, "modalidad": m.modalidad, "colegio": m.colegio,
+                      "materias": len(m.materias), "semestres": len({x.semestre for x in m.materias}),
+                      "version": m.reglas.version,
+                      "verificacion": m.info.get("verificacion", "verificada_manualmente"),
+                      "reglas_desconocidas": sum(1 for x in m.materias if not x.requisito_conocido)}
+                     for m in mallas.values()]
+        lista.sort(key=lambda c: (c["colegio"], c["titulo"], c["id"]))
+        return lista
 
     def malla(self, carrera: str) -> dict:
         malla = self._malla(carrera)
+        info = dict(malla.info)
         return {"carrera": malla.carrera, "titulo": malla.titulo, "modalidad": malla.modalidad,
-                "version": malla.reglas.version, "fuente": self.catalogo.fuentes.get("mallas", ""),
-                "materias": [{"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre": m.semestre,
-                              "requisito": m.requisito, "grupos": [list(g) for g in m.grupos], "marcador": m.marcador}
-                             for m in malla.materias]}
+                "colegio": malla.colegio, "version": malla.reglas.version,
+                "fuente": info.get("fuente") or self.catalogo.fuentes.get("mallas", ""),
+                "consultado": info.get("consultado") or self.catalogo.fuentes.get("mallas_consultadas", ""),
+                "verificacion": info.get("verificacion", "verificada_manualmente"),
+                "creditos_totales_publicados": info.get("creditos_totales_publicados"),
+                "guia_especializacion": list(info.get("guia_especializacion", ())),
+                "avisos": list(info.get("avisos", ())),
+                "materias": [self._materia_malla(m, info.get("ajustes_reglas", {})) for m in malla.materias]}
+
+    @staticmethod
+    def _materia_malla(m, ajustes: dict) -> dict:
+        item = {"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre": m.semestre,
+                "requisito": m.requisito, "grupos": [list(g) for g in m.grupos], "marcador": m.marcador,
+                "estado_requisito": m.estado_requisito}
+        if m.codigo in ajustes:
+            item["ajuste_regla"] = ajustes[m.codigo]
+        if m.notas_minimas:
+            item["notas_minimas"] = dict(m.notas_minimas)
+        if m.creditos_publicados:
+            item["creditos_publicados"] = m.creditos_publicados
+        return item
 
     def buscar_materias(self, texto: str, carrera: str | None = None, limite: int = 20) -> dict:
         if not isinstance(texto, str) or not texto.strip():
@@ -319,11 +371,22 @@ class ServicioAcademico:
                 oferta[s.codigo] = oferta.get(s.codigo, 0) + 1
         propios = {m.codigo for m in malla.materias}
         exoneradas = self._exoneradas(malla, cumplidos)
+        ajustes_reglas = malla.info.get("ajustes_reglas", {})
         materias, avisos = [], []
         for m in malla.materias:
             e = reporte[m.codigo]
             item = {"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre": m.semestre,
                     "estado": estados[e.status], "marcador": m.marcador, "requisito": m.requisito}
+            if m.estado_requisito != "verificado":
+                item["estado_requisito"] = m.estado_requisito
+            if e.status == "UNKNOWN_RULES" and not m.requisito_conocido:
+                item["motivo"] = ("La malla publica un requisito que no se pudo interpretar; confírmalo con tu "
+                                  "coordinación antes de inscribirte" if m.estado_requisito == "no_interpretable"
+                                  else "No se pudo consultar el requisito publicado; confírmalo con tu coordinación")
+            if m.notas_minimas:
+                item["notas_minimas"] = dict(m.notas_minimas)
+            if m.codigo in ajustes_reglas:
+                item["ajuste_regla"] = ajustes_reglas[m.codigo]
             if m.codigo in exoneradas and e.status != "PASSED":
                 item["estado"] = "exonerada"
                 item["motivo"] = "Cubierta por tu exoneración declarada (según la malla); no necesitas tomarla"
@@ -345,7 +408,7 @@ class ServicioAcademico:
         total = sum(m.creditos for m in malla.materias)
         aprobados = sum(m.creditos for m in malla.materias if m.codigo in cumplidos)
         conteo = {k: sum(1 for x in materias if x["estado"] == k)
-                  for k in ("aprobada", "habilitada", "bloqueada", "exonerada")}
+                  for k in ("aprobada", "habilitada", "bloqueada", "exonerada", "desconocida")}
         return {"carrera": carrera, "version": malla.reglas.version, "aprobadas": usadas, "ignoradas": ignoradas,
                 "ingles_exonerado": ingles_exonerado, "exoneracion_posgrado": exoneracion_posgrado,
                 "creditos": {"aprobados": aprobados, "pendientes": total - aprobados, "total": total},
@@ -368,7 +431,7 @@ class ServicioAcademico:
             if s.llena and not incluir_llenas and s.nrc not in fijados:
                 descartes["llenas"].append(s.nrc)
                 continue
-            rev = revisar(s, carrera, nivel)
+            rev = self._revisar(s, carrera, nivel)
             if not rev.permitida:
                 descartes["restringidas"].append({"nrc": s.nrc, "motivos": rev.motivos})
                 continue
@@ -424,7 +487,7 @@ class ServicioAcademico:
             for s in c.secciones:
                 if s.llena and not incluir_llenas and s.nrc != nrc:
                     motivos.append(f"{s.componente} {s.nrc} sin cupo")
-                rev = revisar(s, carrera, nivel)
+                rev = self._revisar(s, carrera, nivel)
                 motivos.extend(rev.motivos)
                 for o in otras:
                     if _se_cruzan(s.reuniones, o.reuniones):
@@ -744,7 +807,7 @@ class ServicioAcademico:
             if not s.reuniones:
                 problemas.append({"tipo": "sin_horario", "nrcs": [s.nrc],
                                   "mensaje": f"{s.codigo} ({s.nrc}) no publica horario"})
-            rev = revisar(s, carrera, nivel)
+            rev = self._revisar(s, carrera, nivel)
             for m in rev.motivos:
                 problemas.append({"tipo": "restriccion", "nrcs": [s.nrc], "mensaje": m})
             avisos.extend(rev.sin_verificar)
