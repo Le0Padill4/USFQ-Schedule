@@ -1,84 +1,121 @@
-# Seguridad — USFQ Schedule v1.0
+# Seguridad — USFQ Schedule v2 (producto multicarrera)
 
-Revisión final, centrada en los requisitos de PAA y en los riesgos reales del proyecto. **No es una auditoría de seguridad de producción.**
-- **Fecha y versión:** 3 de diciembre de 2026, sobre la rama `release/v1.0`.
-- **Autor:** I1, con asistencia de Claude.
+Revisión defensiva del producto después de PAA. **No es una auditoría de penetración ni una certificación:**
+que una herramienta no encuentre fallos no prueba que no existan.
+- **Fecha:** 13 de diciembre de 2026, rama `evolucion/b1-infra-seguridad` (Bloque 1).
+- **Autor:** I1, con asistencia de Claude. La revisión v1.0 (3 de diciembre) queda resumida en la sección 7.
+- **Alcance:** código del repositorio, configuración de Vercel (`vercel.json`), migraciones y roles de
+  PostgreSQL/Supabase. **No** se accedió al panel de Vercel ni al proyecto de Supabase de producción
+  (los administra I2): lo que depende de ellos está marcado como «acción de I2».
 
 ## 1. Modelo de amenazas
 
-| Activo | Amenaza | Actor |
-|---|---|---|
-| Cuentas y sesiones | Fuerza bruta, robo de sesión, CSRF, fijación | Atacante externo |
-| Progreso, preferencias y horarios de un usuario | Acceso o modificación por otro usuario (IDOR) | Usuario autenticado malicioso |
-| Catálogo publicado | Alteración de la oferta o de la malla por la API; importación con datos personales o sin procedencia | Usuario o error de operación |
-| Base de datos | Inyección SQL; credencial de la API con privilegios de dueño | Atacante que compromete la API |
-| Navegador | XSS por respuestas de Gastón, nombres de horarios o datos del catálogo | Usuario malicioso o datos de la fuente |
-| Disponibilidad | Generaciones costosas en paralelo; abuso del asistente; trabajos del MCP que siguen corriendo tras un timeout | Usuario o agente |
-| Secretos y datos | Secretos o datos institucionales en Git; datos enviados a terceros | Error humano o del agente |
-| Agentes (MCP y Gastón) | Instrucciones maliciosas para leer perfiles ajenos, ejecutar SQL o escribir | Agente o usuario |
+| Activo | Amenaza | Actor | Controles (sección 2) |
+|---|---|---|---|
+| Cuentas y sesiones | Fuerza bruta, robo o fijación de sesión, CSRF | Atacante externo | C1–C5 |
+| Progreso, preferencias y horarios | Acceso o modificación por otro usuario (IDOR) | Usuario autenticado | C6, C17 |
+| Tablas de usuarios en Supabase | Lectura directa por la **Data API (PostgREST)** con la clave `anon` del proyecto | Atacante externo | **C13** |
+| Datos de producción | Un **preview** de Vercel que escribe en la base de producción | Error de operación | **C11** |
+| Catálogo publicado | Alteración desde la API; importación sin procedencia o con datos personales | Usuario, error de operación | C9, C14 |
+| Base de datos | Inyección SQL; credencial de la API con privilegios de dueño | Atacante que compromete la API | C7, C14 |
+| Navegador | XSS por respuestas de Gastón, nombres de horarios o datos del catálogo; *clickjacking* | Usuario o datos de la fuente | C8, **C12** |
+| Disponibilidad | Generaciones costosas en paralelo; abuso de Gastón; varias instancias serverless | Usuario o bot | C10, C15 |
+| Secretos y datos | Secretos o datos institucionales en Git o en los logs | Error humano o del agente | C16, **C18** |
+| Agentes (MCP y Gastón) | Instrucciones para leer perfiles ajenos, ejecutar SQL o escribir | Agente o usuario | C6, C19 |
 
-## 2. Controles implementados
+## 2. Controles
 
-| Control | Implementación | Verificación |
-|---|---|---|
-| Contraseñas | **Argon2id** (`argon2-cffi`, `time_cost=2`, `memory_cost=19456`, `parallelism=1`), con un mínimo de 10 caracteres | `integration_tests/test_u3_auth.py` |
-| Sesión | Token aleatorio de 32 bytes; en la base se guarda solo su SHA-256. Cookie `HttpOnly; Secure; SameSite=Lax` de 12 h. Logout y cambio de contraseña revocan sesiones | `test_u3_auth.py`, aceptación 13/13 |
-| CSRF | Token por sesión en `X-CSRF-Token`, comparado con `hmac.compare_digest` y con formato validado | Aceptación HTTP, `test_u4_academic.py::test_assistant_length_and_csrf` |
-| Origin | Toda escritura exige `Origin` igual al origen HTTPS configurado. La app no arranca sin un origen `https` válido y un secreto de al menos 32 bytes | Aceptación HTTP |
-| Aislamiento entre usuarios | La identidad sale de la sesión; un recurso ajeno responde 404; el contexto de Gastón se arma en el servidor | `test_u4_academic.py::test_generate_save_owner_and_catalog_version`, aislamiento en `test_i1_asistente.py` |
-| Validación de entradas | Pydantic con `extra='forbid'` y longitudes máximas; `jsonschema` (Draft 2020-12) en el MCP; el importador valida procedencia, formato y privacidad | Pruebas de contrato, 17 casos MCP |
-| Consultas parametrizadas | SQLAlchemy `text()` con parámetros enlazados; no hay SQL concatenado con datos del usuario | Revisión de `api/` y `persistence/` |
-| XSS | El frontend escribe datos con `textContent`; los enlaces de fuentes de Gastón solo se aceptan de dominios de la USFQ; sus acciones solo aceptan rutas `#/[a-z]+` | E2E «mensaje malicioso» en `test_asistente.py` |
-| Límites de autenticación | 10 fallos por minuto por usuario y 100 por IP; 30 registros por minuto por IP. Usa huellas HMAC y bloqueo transaccional (`pg_advisory_xact_lock`) | `test_u3_auth.py`, escenario 13 de aceptación |
-| Límites de generación y asistente | 5 generaciones por minuto por usuario y 2 simultáneas por proceso (`SERVER_BUSY`); 30 mensajes por minuto en el asistente | `test_u4_academic.py::test_generation_rate_limit` |
-| Puntaje no falsificable | El puntaje de un horario generado se firma con HMAC; un puntaje alterado da 422 | `test_u4_academic.py` |
-| Concurrencia del MCP | `Cupos` y `_Trabajo` mantienen el cupo ocupado hasta que el hilo termina de verdad, también tras un `TIMEOUT`; la espera está acotada (10 s, 16 en cola) y responde `SERVER_BUSY` | `tests/mcp/test_concurrencia_mcp.py` (5/5, estable) |
-| MCP de solo lectura | Rol `usfq_mcp_lectura`: `SELECT` en 2 tablas, `default_transaction_read_only`, `statement_timeout` de 10 s y 8 conexiones. stdio por defecto; HTTP solo en loopback con un indicador de pruebas | `test_protocolo_mcp.py` (14/14); lectura de 6 tablas de usuario denegada |
-| **Permisos mínimos de la API (nuevo en v1.0)** | Rol `usfq_api` (`persistence/sql/rol_api.sql`): `SELECT` en el catálogo y DML solo en las 9 tablas de usuario. Sin DDL, sin `TRUNCATE` y sin acceso a importaciones ni a `alembic_version` | `integration_tests/test_rol_api.py`; aceptación 13/13 y E2E con la API conectada como `usfq_api` |
-| Errores controlados | Códigos uniformes sin trazas; `hide_parameters=True` en SQLAlchemy | Pruebas de contrato |
-| Gastón | Sin modelo de lenguaje ni servicios externos; rechaza pedidos de contraseñas, tokens, SQL y perfiles ajenos; no guarda nada sin confirmación | `test_i1_asistente.py`, `test_i1_gaston.py` |
-| Secretos fuera de Git | `.env` y `data/privado/` ignorados; `.env.example` sin valores; el CI usa credenciales sintéticas de un solo uso | Escaneo de la sección 3 |
-| Datos institucionales | El catálogo con docentes vive fuera de Git; el modo autorizado exige procedencia oficial; `/data/` está bloqueado en FastAPI y nginx | `integration_tests/test_catalogo_funcional.py` |
+| # | Control | Implementación | Verificación |
+|---|---|---|---|
+| C1 | Contraseñas | **Argon2id** (`argon2-cffi`, `time_cost=2`, `memory_cost=19456`, `parallelism=1`); mínimo 10 caracteres; verificación contra un hash ficticio si el usuario no existe (tiempo uniforme) | `integration_tests/test_u3_auth.py` |
+| C2 | Sesión | Token aleatorio de 32 bytes; en la base solo su SHA-256; cookie `HttpOnly; Secure; SameSite=Lax` de 12 h | `test_u3_auth.py` |
+| C3 | Revocación | Logout borra la sesión; el cambio de contraseña revoca **todas** | `test_u3_auth.py` |
+| C4 | CSRF y Origin | Token por sesión en `X-CSRF-Token` (`hmac.compare_digest`); toda escritura exige `Origin` igual al origen HTTPS configurado | Aceptación HTTP 13/13 |
+| C5 | Límites de autenticación | 10 fallos/min por usuario, 100 por IP, 30 registros/min por IP; huellas HMAC y `pg_advisory_xact_lock`. **Compartidos entre instancias** porque viven en PostgreSQL (`login_attempt`) | `test_u3_auth.py` |
+| C6 | Aislamiento entre usuarios | La identidad sale solo de la sesión; todas las consultas de usuario filtran por `user_id`; un recurso ajeno responde 404; Gastón arma el contexto en el servidor | `test_u3_auth.py::test_progress_preferences_and_user_isolation`, `test_u4_academic.py` |
+| C7 | Consultas parametrizadas | SQLAlchemy `text()` con parámetros; los únicos nombres de columna dinámicos salen de un diccionario fijo | Revisión de `api/` y `persistence/` |
+| C8 | XSS | El frontend escapa todo dato (`esc`) o usa `textContent`; Gastón solo acepta enlaces de dominios de la USFQ y rutas `#/[a-z]+` | E2E «mensaje malicioso» |
+| C9 | Validación de entradas | Pydantic `extra='forbid'` con longitudes; `jsonschema` en el MCP; el importador valida formato, procedencia y privacidad | Pruebas de contrato |
+| C10 | Límites de generación y Gastón | 5 generaciones/min por usuario y 30 mensajes/min (en PostgreSQL, compartidos); 2 generaciones simultáneas **por instancia** (`SERVER_BUSY`); presupuesto de 400.000 nodos por búsqueda | `test_u4_academic.py` |
+| C11 | **Previews aislados (nuevo)** | `api/entorno.py`: en `VERCEL_ENV=preview` la API usa `USFQ_PREVIEW_DATABASE_URL`; si falta (o es la misma URL de producción), **todas** las transacciones empiezan con `SET TRANSACTION READ ONLY` y PostgreSQL rechaza cualquier escritura (`PREVIEW_READ_ONLY`, 503). Los límites de Gastón pasan a memoria en ese modo | `tests/test_infra_seguridad.py`, `integration_tests/test_infra_bloque1.py::PreviewSoloLecturaTest` |
+| C12 | **Encabezados HTTP (nuevo)** | CSP sin scripts en línea ni `eval`, `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP y HSTS. Iguales en FastAPI, `vercel.json` (CDN) y `deploy/nginx.conf`. Se quitó el único manejador en línea (`onerror` del logo) | `tests/test_infra_seguridad.py::EncabezadosTest` |
+| C13 | **RLS y Data API de Supabase (nuevo)** | Migración `0005_rls_supabase`: RLS en todas las tablas, política que excluye a `anon` y `authenticated`, revocación de sus privilegios y de los privilegios por defecto. El acceso sigue decidido por los GRANT de cada rol | `test_infra_bloque1.py::RlsYRolesTest` |
+| C14 | **Roles separados (ampliado)** | Ver tabla «Roles». Nuevo `usfq_importador`; rollback en `persistence/sql/rollback_roles.sql` | `test_rol_api.py`, `RlsYRolesTest` |
+| C15 | Base no disponible | Error de conexión → 503 `DATABASE_NOT_READY` (antes 500); error inesperado → 500 `INTERNAL_ERROR` sin traza | Prueba de humo local (sección 3) |
+| C16 | Secretos fuera de Git | `.env`, `data/privado/` y `data/cache/` ignorados; `.env.example` sin valores; CI con credenciales sintéticas | Sección 3 |
+| C17 | Puntaje no falsificable | El puntaje de un horario generado se firma con HMAC | `test_u4_academic.py` |
+| C18 | **Logs sin datos personales (nuevo)** | `api/observabilidad.py` registra solo campos de una lista blanca: plantilla de ruta (no la URL), estado, duración, código de error e ID de solicitud. Nunca usuario, IP, cookies, cuerpos, NRC elegidos ni texto de excepciones | `tests/test_infra_seguridad.py::ObservabilidadTest` |
+| C19 | MCP de solo lectura | Rol `usfq_mcp_lectura`, stdio, `default_transaction_read_only`, sin HTTP remoto | `tests/mcp/` |
 
 ### Roles de PostgreSQL
 
-| Uso | Rol | Privilegios |
-|---|---|---|
-| Migraciones (`alembic`) e importador | Dueño del esquema (`usfq` en Compose) | DDL y escritura del catálogo; se ejecuta una vez por despliegue o importación |
-| FastAPI | **`usfq_api`** (recomendado) | Lectura del catálogo y DML de usuario |
-| MCP | `usfq_mcp_lectura` | `SELECT` en `catalog_snapshot` y `curriculum_snapshot`, solo lectura |
+| Uso | Rol | Puede | No puede |
+|---|---|---|---|
+| Migraciones (`alembic`) | Dueño del esquema (`postgres` en Supabase) | DDL | — (se usa solo al migrar) |
+| Importador académico | **`usfq_importador`** (`persistence/sql/rol_importador.sql`, nuevo) | Leer y escribir el catálogo, registrar importaciones y fallos | Usuarios, sesiones, progreso, DDL, `TRUNCATE` |
+| FastAPI | **`usfq_api`** (`persistence/sql/rol_api.sql`) | Leer el catálogo; DML en las 9 tablas de usuario | DDL, `TRUNCATE`, catálogo, importaciones, `alembic_version` |
+| MCP | `usfq_mcp_lectura` (`servidor_mcp/sql/rol_lectura.sql`) | `SELECT` en `catalog_snapshot` y `curriculum_snapshot`, solo lectura | Todo lo demás |
+| Data API de Supabase | `anon`, `authenticated` | **Nada** tras `0005_rls_supabase` | — |
 
-**Pendiente de I2.** `compose.u4.yml` y producción todavía conectan la API con la misma URL que las migraciones. Para adoptar el rol hay que:
-1. ejecutar `psql "$ADMIN_URL" -v clave=… -f persistence/sql/rol_api.sql` después de cada `alembic upgrade head`;
-2. dar a la API una URL con `usfq_api`.
+**¿Usa producción el rol `usfq_api`?** No se pudo comprobar desde el repositorio: no hay acceso al panel
+de Vercel ni a Supabase. La consulta para comprobarlo y el procedimiento de adopción y rollback están en
+[`despliegue.md`](despliegue.md#roles-de-mínimo-privilegio) (acción de I2). Las pruebas de los tres roles
+corren en CI contra PostgreSQL 16 aislado.
 
-No se cambió la configuración de Compose ni de Vercel, para no interferir con el despliegue que administra I2.
+### RLS: qué se adoptó y qué no
 
-## 3. Pruebas y revisiones realizadas (3 de diciembre de 2026)
+- **Adoptado:** RLS como barrera contra la Data API de Supabase (C13). Es la amenaza concreta de este
+  despliegue: PostgREST expone `public` a la clave `anon`, que es pública por diseño en Supabase.
+- **Evaluado y no adoptado (todavía):** políticas por usuario (`user_id = current_setting('app.user_id')`).
+  Exigirían fijar la identidad en cada transacción (`SET LOCAL`) antes de leer la sesión, que es justo la
+  consulta que determina la identidad; con `NullPool` y el pooler en modo transacción es viable, pero
+  cambia todas las consultas de usuario. El aislamiento sigue garantizado por el backend (C6) y probado.
+  Queda como mejora con su propio PR y pruebas.
+
+### Varias instancias en Vercel
+
+Vercel puede ejecutar varias instancias de la función a la vez. Los límites de C5 y C10 que viven en
+PostgreSQL **ya son compartidos**. El semáforo de 2 generaciones simultáneas es por instancia: acota CPU y
+memoria de cada instancia, que es su propósito; el límite global por usuario lo da la ventana de 5
+generaciones por minuto en PostgreSQL. La caché de catálogos (Bloque 2) es por instancia y solo guarda
+snapshots publicados, que son inmutables y no contienen datos de usuarios.
+
+## 3. Pruebas y revisiones de esta versión (13 de diciembre de 2026)
 
 | Revisión | Resultado |
 |---|---|
-| Escaneo de secretos en las 276 revisiones de todas las ramas (llaves privadas; tokens de GitHub, AWS, OpenAI, Anthropic, Slack y Google; JWT; URL de base de datos con contraseña) | 0 secretos reales. Solo aparecen marcadores (`<clave>`, `schedule:schedule`) y contraseñas sintéticas de CI. No hay archivos `.env`, `.pem` ni `.key` versionados |
-| `pip-audit` sobre `requirements.txt`, `-u2`, `-u3` y `-mcp` | Antes: 6 avisos de **Starlette 0.50.0** (GHSA-86qp-5c8j-p5mr, GHSA-jp82-jpqv-5vv3, GHSA-82w8-qh3p-5jfq, GHSA-wqp7-x3pw-xc5r, GHSA-x746-7m8f-x49c y el duplicado PYSEC). Impacto bajo, porque la app no usa formularios, `HTTPEndpoint` ni `StaticFiles` en Windows. **Corregido** con FastAPI 0.135.4 y Starlette 1.10.0: 0 vulnerabilidades conocidas |
-| Rol de la API | 3/3 en `test_rol_api.py`: atributos del rol, flujo completo y 10 operaciones prohibidas con SQLSTATE 42501 |
-| Rol del MCP | 14/14 en el protocolo contra PostgreSQL; `app_user`, `user_session`, `user_profile`, `user_passed_course`, `saved_schedule` y `login_attempt` responden `permission denied` |
-| Integración PostgreSQL con las dependencias nuevas | 28/28 en una base limpia |
-| Aceptación HTTP y E2E con FastAPI + PostgreSQL | 13/13, `test_web_cuentas` y `test_asistente` OK, tanto en modo autorizado como conectado como `usfq_api` |
+| `pip-audit` (2.x) sobre `requirements.txt`, `-u2`, `-u3` y `-mcp` | 0 vulnerabilidades conocidas |
+| Suite unitaria (`scripts/run_unittest_ci.py`) | Base de regresión: 263/263 en `main` antes de los cambios; resultados del bloque en el PR |
+| Prueba de humo local de la capa HTTP con la base inaccesible | `/health` 200 con CSP e `X-Request-ID`; `/ready` y `/api/v1/careers` → 503 `DATABASE_NOT_READY`; escritura con `Origin` ajeno → 403; purga sin secreto → 404; logs con plantilla de ruta (`/api/v1/me/schedules/{schedule_id}`) |
+| Integración con PostgreSQL (RLS, roles, preview, caché, consultas) | En CI (`u2-postgres.yml`); el entorno local no tiene PostgreSQL ni Docker |
 
 ## 4. Riesgos residuales
 
-| Riesgo | Mitigación actual | Estado |
+| Riesgo | Mitigación | Estado |
 |---|---|---|
-| Producción y Compose usan la credencial del dueño para la API | El rol `usfq_api` está listo y probado | Adopción pendiente de I2 |
-| Los límites por IP detrás de un proxy no-Vercel se comparten por la IP del proxy | No se confía en `X-Forwarded-For`, salvo en Vercel | Aceptado |
-| La purga de sesiones e intentos vencidos no está programada | `python -m api.maintenance` existe | Operación manual |
+| Producción podría seguir usando la credencial del dueño para la API | `usfq_api` listo, probado y documentado | Adopción: acción de I2 |
+| La migración `0005` no está aplicada en producción | Procedimiento y verificación en `despliegue.md` | Acción de I2 |
+| Previews sin base propia no permiten probar flujos con cuenta | Solo lectura por diseño; crear una base/rama de Supabase para previews | Acción de I2 (opcional) |
+| Límites por IP detrás de un proxy que no sea Vercel | Solo se confía en `x-vercel-forwarded-for` en Vercel | Aceptado |
 | Ataques distribuidos de fuerza bruta | Límites por usuario e IP; Argon2id | Fuera del alcance |
-| Los filtros de privacidad del importador no detectan todo dato personal | Revisión humana de las fuentes; el modo autorizado exige procedencia | Aceptado y documentado |
-| El HTTP del MCP no tiene autenticación | Deshabilitado salvo en loopback con un indicador de pruebas | Aceptado |
-| Las dependencias pueden recibir avisos nuevos | Versiones fijas; `pip-audit` documentado | Revisar antes de cada release |
+| Filtros de privacidad del importador incompletos | Revisión humana; modo autorizado exige procedencia | Aceptado |
+| Dependencias con avisos nuevos | Versiones fijas; `pip-audit` antes de cada release | Recurrente |
 
 ## 5. Limitaciones de esta revisión
 
-- **Herramientas:** no se usó un escáner de secretos dedicado (gitleaks), porque la descarga del binario no estaba permitida en el entorno. Se usó un escaneo por expresiones regulares sobre todo el historial, con los patrones de la tabla.
-- **Infraestructura de producción:** no se revisaron Vercel, Supabase ni el homelab; los administra I2.
-- **Alcance de las pruebas:** no hubo pruebas de carga ni de penetración.
+- Sin pruebas de penetración ni de carga contra producción; solo se ejecutaron pruebas defensivas en
+  entornos propios (máquina local y CI).
+- No se revisaron la configuración del panel de Vercel (protección de previews, variables por entorno)
+  ni la de Supabase (plan, backups, red): se documentan las comprobaciones para I2.
+- No se usó un escáner de secretos dedicado; el escaneo de la v1.0 cubrió todo el historial con
+  expresiones regulares.
+
+## 6. Cómo reportar un problema
+
+Abrir un *issue* privado o escribir a los integrantes; no publicar datos de usuarios ni secretos en el issue.
+
+## 7. Revisión v1.0 (3 de diciembre de 2026), resumen
+
+Escaneo de secretos en 276 revisiones (0 reales), `pip-audit` con 6 avisos de Starlette 0.50.0
+corregidos con FastAPI 0.135.4 y Starlette 1.10.0, rol `usfq_api` 3/3, MCP 14/14 contra PostgreSQL,
+integración 28/28 y aceptación 13/13. Detalle en el historial de Git de este archivo.

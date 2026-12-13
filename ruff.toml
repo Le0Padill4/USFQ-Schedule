@@ -24,6 +24,11 @@ include = [
     "servidor_mcp/**/*.py",
     "tests/mcp/*.py",
     "scripts/mcp/*.py",
+    "api/observabilidad.py",
+    "api/seguridad_http.py",
+    "api/entorno.py",
+    "tests/test_infra_seguridad.py",
+    "integration_tests/test_infra_bloque1.py",
 ]
 
 [lint]

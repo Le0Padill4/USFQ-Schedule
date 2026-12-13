@@ -15,8 +15,10 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from api.client_ip import client_ip
+from api import observabilidad as obs
+from api import seguridad_http
 
 COOKIE='usfq_session'
 USERNAME=re.compile(r'^[a-z0-9._-]{3,40}$')
@@ -83,15 +85,20 @@ MESSAGES={
     'UNKNOWN_TERM':'El período no existe.', 'CURRICULUM_MISMATCH':'La malla no coincide con el catálogo del período.',
     'NOT_FOUND':'El recurso no existe.', 'METHOD_NOT_ALLOWED':'El método no está permitido.',
     'INVALID_SCHEDULE':'El horario tiene problemas.', 'SERVER_BUSY':'El servicio está ocupado. Intenta más tarde.',
-    'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.'}
+    'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.',
+    'PREVIEW_READ_ONLY':'Este despliegue de prueba es de solo lectura: no guarda cuentas ni datos.',
+    'INTERNAL_ERROR':'Ocurrió un error inesperado. Intenta de nuevo.'}
 def error(code,status,headers=None,details=None):
     data={'codigo':code,'mensaje':MESSAGES.get(code,'No se pudo completar la solicitud.')}
     if details is not None: data['problemas']=details
-    return JSONResponse({'error':data},status_code=status,headers=headers)
+    response=JSONResponse({'error':data},status_code=status,headers=headers)
+    response.headers['X-Error-Code']=code
+    return response
 def token_hash(raw): return hashlib.sha256(raw.encode('ascii')).hexdigest()
 
 def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
-               catalog_source='synthetic', academic_term=None):
+               catalog_source='synthetic', academic_term=None, environment='development',
+               read_only=False, cron_secret=''):
     from persistence.catalog_import import TEACHER
     from persistence.repository import CATALOG_SOURCES, CatalogRepository
     if catalog_source not in CATALOG_SOURCES:
@@ -114,12 +121,35 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
         code={404:'NOT_FOUND',405:'METHOD_NOT_ALLOWED'}.get(exc.status_code,'HTTP_ERROR')
         return error(code,exc.status_code,headers=exc.headers)
 
+    @app.exception_handler(DBAPIError)
+    async def database_failure(request, exc):
+        # Nunca se devuelve ni registra el texto de la excepción (puede incluir parámetros).
+        if getattr(getattr(exc,'orig',None),'sqlstate',None)=='25006':
+            return error('PREVIEW_READ_ONLY',503)
+        if isinstance(exc,OperationalError):
+            obs.registrar('base_de_datos_no_disponible',obs.logging.ERROR,excepcion=type(exc.orig).__name__ if exc.orig else type(exc).__name__)
+            return error('DATABASE_NOT_READY',503)
+        raise exc
+
     @app.middleware('http')
-    async def origin_check(request, call_next):
+    async def edge(request, call_next):
+        reloj=obs.Cronometro(); rid=obs.id_solicitud(request.headers.get('x-request-id') or request.headers.get('x-vercel-id','').split('::')[-1])
+        request.state.request_id=rid
         if request.method in {'POST','PATCH','PUT','DELETE'} and request.headers.get('origin')!=allowed_origin:
-            return error('ORIGIN',403)
-        response=await call_next(request)
+            response=error('ORIGIN',403)
+        else:
+            try:
+                response=await call_next(request)
+            except Exception as exc:  # último recurso: sin detalles al cliente ni texto de la excepción en logs
+                obs.registrar('error_no_controlado',obs.logging.ERROR,id_solicitud=rid,ruta=obs.plantilla_ruta(request),excepcion=type(exc).__name__)
+                response=error('INTERNAL_ERROR',500)
+        code=response.headers.get('X-Error-Code')
+        if code: del response.headers['X-Error-Code']
         response.headers['Cache-Control']='no-store'
+        response.headers['X-Request-ID']=rid
+        response.headers['Server-Timing']=f'app;dur={reloj.ms}'
+        seguridad_http.aplicar(response.headers)
+        obs.registrar('solicitud',obs.logging.WARNING if response.status_code>=500 else obs.logging.INFO,id_solicitud=rid,metodo=request.method,ruta=obs.plantilla_ruta(request),estado=response.status_code,duracion_ms=reloj.ms,codigo=code,entorno=environment)
         return response
 
     def session(request):
@@ -380,11 +410,28 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
     def ready():
         try:
             active=repo.published_snapshot(academic_term,catalog_source)
-            return {'status':'ready'} if active else error('CATALOG_NOT_READY',503)
-        except Exception:
+        except Exception as exc:
+            obs.registrar('disponibilidad',obs.logging.ERROR,resultado='base_no_disponible',excepcion=type(exc).__name__)
             return error('DATABASE_NOT_READY',503)
+        if not active:
+            obs.registrar('disponibilidad',obs.logging.WARNING,resultado='catalogo_no_publicado',periodo=academic_term)
+            return error('CATALOG_NOT_READY',503)
+        return {'status':'ready','entorno':environment,'solo_lectura':read_only,'periodo':active['term_id'],
+                'snapshot':active['id'],'fuente':catalog_source}
+
+    @app.get('/api/v1/internal/maintenance/purge',include_in_schema=False)
+    def purge(request:Request):
+        # Vercel Cron envía «Authorization: Bearer $CRON_SECRET». Sin secreto configurado no existe.
+        supplied=request.headers.get('authorization','')
+        if len(cron_secret)<32 or not hmac.compare_digest(supplied.encode(),('Bearer '+cron_secret).encode()):
+            return error('NOT_FOUND',404)
+        if read_only: return {'sesiones':0,'intentos':0,'solo_lectura':True}
+        from api.maintenance import purge_expired
+        sessions,attempts=purge_expired(engine)
+        obs.registrar('mantenimiento',resultado='purga',sesiones=sessions,intentos=attempts)
+        return {'sesiones':sessions,'intentos':attempts}
 
     from api.academic import install_academic
     install_academic(app,engine,session,check_csrf,rate_secret,vercel_proxy=vercel_proxy,
-                     catalog_source=catalog_source,academic_term=academic_term)
+                     catalog_source=catalog_source,academic_term=academic_term,read_only=read_only)
     return app

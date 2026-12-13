@@ -17,3 +17,6 @@ data/privado/
 exportacion*.json
 .coverage
 htmlcov/
+
+# Caché de extracción de mallas públicas (HTML crudo, se regenera)
+data/cache/

@@ -65,6 +65,9 @@ su CA en dispositivos reales ni usar certificados de prueba como producción.
 
 ## Proxy y Tailscale
 
+> **Retirado (13 de diciembre de 2026).** El producto usa solo Vercel y Supabase; `compose.tailscale.yml` y
+> `deploy/Caddyfile.tailscale` se eliminaron y quedan en el historial de Git. Ver [`despliegue.md`](despliegue.md).
+
 El contenedor API arranca con `--no-proxy-headers`: nunca confía en una
 cabecera `X-Forwarded-For` enviada por el cliente. Detrás de Caddy las IP se
 agrupan como IP del proxy, por lo que el límite por IP es compartido. Para una

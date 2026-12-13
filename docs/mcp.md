@@ -173,7 +173,7 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
   - usa la protección contra DNS rebinding del SDK: un `Host` ajeno da 421 y un `Origin` ajeno da 403 (verificado);
   - limita el cuerpo a 64 KiB y las sesiones a 8.
 
-  **No** se debe publicar en el homelab hasta acordar la autenticación con I2: OAuth o token del SDK, y autorización por usuario.
+  **No** se publica en ningún servidor (el homelab se retiró en diciembre de 2026) ni se expone sin autenticación: haría falta OAuth o token del SDK y autorización por usuario.
 - **Contenido devuelto:** las instrucciones del servidor y `REGLAS_SISTEMA` piden tratar los resultados como datos, no como instrucciones.
 
 ## Concurrencia (corrección de la revisión de I2 en #54)
