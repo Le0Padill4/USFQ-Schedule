@@ -16,9 +16,6 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.pool import NullPool
-
 ENTORNOS = ("development", "test", "preview", "production")
 
 
@@ -59,6 +56,10 @@ def detectar(env: dict | None = None) -> Entorno:
 
 
 def motor(entorno: Entorno):
+    # Importación local: ``detectar`` se usa (y se prueba) sin las dependencias de la base de datos.
+    from sqlalchemy import create_engine, event
+    from sqlalchemy.pool import NullPool
+
     opciones: dict = {"hide_parameters": True}
     argumentos: dict = {"connect_timeout": 10}
     if entorno.serverless:
