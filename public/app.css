@@ -25,9 +25,9 @@ fieldset.sem legend { font-weight: 700; margin-bottom: 8px; }
   text-decoration: none; color: var(--ink); background: #fff; font-size: 14px; }
 .stat b { font-size: 28px; }
 .stat-red { border-color: var(--red); box-shadow: inset 0 3px 0 var(--red); }
-.lista { list-style: none; padding: 0; margin: 0; }
-.lista li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-.lista li:first-child { border-top: 0; }
+.lista, .materias-periodo { list-style: none; padding: 0; margin: 0; }
+.lista li, .materias-periodo li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.lista li:first-child, .materias-periodo li:first-child { border-top: 0; }
 .lista li.on a { color: var(--red); font-weight: 700; }
 .lista a { color: var(--ink); font-weight: 600; }
 
@@ -94,7 +94,10 @@ tr.sel td { background: var(--red-soft); }
   main { width: calc(100% - 20px); margin-top: 12px; }
   .card { padding: 14px; }
   .hero { padding: 18px; }
-  .stats { grid-template-columns: 1fr 1fr 1fr; }
+  /* minmax(0, 1fr): con 1fr la columna crece hasta el ancho mínimo del texto y, con fuentes anchas
+     (DejaVu Sans en Linux), «Bloqueadas» desbordaba la página a 375 px. */
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stat { padding: 10px; min-width: 0; overflow-wrap: anywhere; }
   .stat b { font-size: 22px; }
   table.nrc { display: block; overflow-x: auto; white-space: nowrap; }
   .malla { grid-auto-columns: 78%; }
@@ -227,3 +230,78 @@ main#app { padding-bottom: 96px; }
   .asis .gaston-figura img { transform: none !important; }
 }
 @media print { .asis { display: none !important; } }
+
+/* ---------- Bloque 5: sistema de diseño aplicado (docs/sistema_diseno.md). Solo tokens de styles.css. */
+[hidden] { display: none !important; } /* `hidden` gana siempre, aunque el componente fije su display */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: var(--focus); outline-offset: 2px; }
+.saltar { position: absolute; left: var(--s-2); top: -100px; z-index: 100; background: var(--black); color: var(--on-dark);
+  padding: var(--s-2) var(--s-4); border-radius: var(--radius-sm); font-weight: 600; }
+.saltar:focus { top: var(--s-2); }
+.banda-red { background: var(--red-soft); color: var(--red-dark); border-bottom-color: var(--red); }
+.tag-aviso { background: var(--warn-soft); color: var(--warn); border-color: #e6d58a; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-end; margin: var(--s-3) 0; }
+.filtros .field { margin-top: 0; min-width: 180px; }
+.filtros .crece { flex: 1 1 260px; }
+.filtros .check { padding: 9px 12px; }
+.field { min-width: 0; }
+.field input, .field select { max-width: 100%; min-width: 0; } /* una opción larga no ensancha la página */
+.field input[type="search"], .field input[type="date"] { font: inherit; padding: 9px 12px; border: 1px solid var(--line-strong);
+  border-radius: 8px; background: var(--paper); }
+
+.grupo { margin-top: var(--s-5); }
+.h-grupo { font-size: var(--fs-base); display: flex; gap: var(--s-2); align-items: baseline; border-bottom: 1px solid var(--line);
+  padding-bottom: var(--s-2); }
+.choice .muted { display: block; }
+.choice .tag { margin-top: var(--s-2); }
+.choice[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+.ficha-malla { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-4); margin: var(--s-4) 0; background: var(--bg);
+  display: grid; gap: var(--s-2); }
+.ficha-malla strong { display: block; }
+.ficha-malla p { margin: 0; }
+.datos { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); margin: 0; }
+.datos dt { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.datos dd { margin: 2px 0 0; font-weight: 600; }
+.datos a { color: var(--red-dark); }
+/* Leyenda y «Marcar todo el semestre» en la misma línea, sin tapar la primera materia. */
+fieldset.sem legend { float: left; padding: 0; margin: 6px 0 8px; }
+.sem-barra { display: flex; justify-content: flex-end; margin-bottom: var(--s-2); }
+fieldset.sem .check-list { clear: both; }
+a { color: var(--red-dark); }
+a:hover { color: var(--red); }
+.week .hours span:last-child { transform: translateY(-100%); } /* la última hora no se corta */
+
+.panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-4); margin-bottom: var(--s-4); }
+.panel-grid .card { margin-bottom: 0; }
+.avance { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
+.avance li { display: grid; grid-template-columns: 96px 1fr 56px; gap: var(--s-2); align-items: center; font-size: var(--fs-md); }
+.avance .small { text-align: right; font-variant-numeric: tabular-nums; }
+.barra { height: 8px; background: var(--line); border-radius: var(--radius-pill); overflow: hidden; }
+.barra > span { display: block; height: 100%; background: var(--red); }
+
+.segmentado { display: inline-flex; border: 1px solid var(--black); border-radius: var(--radius-pill); overflow: hidden; margin: var(--s-2) 0; }
+.segmentado button { font: inherit; font-size: var(--fs-md); border: 0; background: var(--paper); color: var(--ink); padding: var(--s-2) var(--s-4);
+  cursor: pointer; min-height: 40px; }
+.segmentado button[aria-pressed="true"] { background: var(--black); color: var(--on-dark); }
+.enlace { font: inherit; background: none; border: 0; padding: 0; color: var(--red-dark); text-decoration: underline; cursor: pointer; text-align: left; }
+
+.acciones-horario { margin-top: var(--s-4); align-items: flex-start; }
+.exportar summary { list-style: none; display: inline-block; }
+.exportar summary::-webkit-details-marker { display: none; }
+.exportar[open] { flex-basis: 100%; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-3); }
+.cal { margin: var(--s-4) 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+@media (max-width: 720px) {
+  .avance li { grid-template-columns: 80px 1fr 48px; }
+  .filtros .field { min-width: 0; flex: 1 1 100%; }
+  .tabla-materias { grid-template-columns: minmax(0, 1fr); }
+  .tabla-materias .check { flex-wrap: wrap; } /* solo las filas del generador; las casillas sueltas no se parten */
+  .segmentado { display: flex; }
+  .segmentado button { flex: 1; }
+}
+@media print { .saltar, .banda, .no-print { display: none !important; } }

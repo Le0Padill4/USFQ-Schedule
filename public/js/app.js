@@ -2,9 +2,10 @@
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { api, configurada, modo } from "./api.js";
 import { montarAsistente } from "./asistente.js";
+import { crearIcs, descargar } from "./ics.js";
 import {
-  DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, confirmar, docentesTexto, errorHtml, esc,
-  horarioSeccion, horarioTexto, cuposTexto, toast, vacio,
+  DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
+  horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
 } from "./ui.js";
 
 const app = document.getElementById("app");
@@ -16,6 +17,18 @@ if (logo) {
   logo.addEventListener("error", mostrarMarca);
   if (logo.complete && logo.naturalWidth === 0) mostrarMarca();
 }
+// Accesibilidad global (bloque 5): saltar al contenido sin romper el enrutado por hash, y aviso sin conexión.
+document.getElementById("saltar")?.addEventListener("click", (ev) => {
+  ev.preventDefault();
+  app.focus();
+  app.scrollIntoView({ block: "start" });
+});
+const bandaRed = document.getElementById("banda-red");
+const estadoRed = () => { if (bandaRed) bandaRed.hidden = navigator.onLine !== false; };
+window.addEventListener("offline", estadoRed);
+window.addEventListener("online", () => { estadoRed(); toast("Conexión restablecida"); });
+estadoRed();
+
 const nav = document.getElementById("nav");
 const chip = document.getElementById("user-chip");
 
@@ -34,13 +47,36 @@ const FRANJAS = { manana: ["07:00", "12:00", "Mañana (07:00–12:00)"], tarde: 
 
 const E = {
   sesion: null, perfil: null, carreras: null, periodo: null, periodoNombre: "", malla: null, eleg: null,
-  progreso: null, oferta: null, seleccion: [], ultimaValidacion: null, generados: null,
+  progreso: null, oferta: null, ofertaTodas: null, seleccion: [], ultimaValidacion: null, generados: null,
 };
+
+// Presentación de carreras (bloque 5). La procedencia la decide el catálogo; aquí solo se rotula.
+const VERIFICACION = {
+  verificada_manualmente: ["Verificada a mano", "tag-black"],
+  extraida_automaticamente: ["Extraída automáticamente", "tag-aviso"],
+};
+const insigniaVerificacion = (v) => {
+  const [t, c] = VERIFICACION[v] || [];
+  return t ? `<span class="tag ${c}">${t}</span>` : "";
+};
+// «Modalidad presencial - 8 semestres» → «presencial · 8 semestres»
+const modalidadCorta = (m) => String(m || "").replace(/^Modalidad\s+/i, "").replace(/\s+-\s+/, " · ");
+const colegioDe = (c) => c.colegio || "Otros";
+function agrupar(lista, clave) {
+  const g = new Map();
+  for (const x of lista) {
+    const k = clave(x);
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push(x);
+  }
+  return [...g].sort((a, b) => a[0].localeCompare(b[0], "es"));
+}
 
 // ------------------------------------------------------------------ datos
 async function cargarBase() {
   E.carreras ??= await api.carreras();
   const p = E.carreras.periodos?.[0];
+  if (E.periodo !== (p?.id ?? null)) E.ofertaTodas = null;
   E.periodo = p?.id ?? null;
   E.periodoNombre = p?.nombre ?? "";
   E.consultado = p?.consultado ?? "";
@@ -65,8 +101,8 @@ const creditosDe = (c) => materiaEleg(c)?.creditos ?? 0;
 // ------------------------------------------------------------------ navegación
 const RUTAS = {
   "/entrar": vistaEntrar, "/registro": vistaRegistro, "/onboarding": vistaOnboarding, "/panel": vistaPanel,
-  "/malla": vistaMalla, "/clases": vistaClases, "/generar": vistaGenerar, "/horarios": vistaHorarios,
-  "/perfil": vistaPerfil,
+  "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
+  "/horarios": vistaHorarios, "/perfil": vistaPerfil,
 };
 const PUBLICAS = new Set(["/entrar", "/registro"]);
 
@@ -119,15 +155,16 @@ async function enrutar() {
     if (!vigente()) return;
     console.warn(e);
     if (e.estado === 401) { E.sesion = null; E.perfil = null; return ir("/entrar"); }
-    app.innerHTML = errorHtml(e);
+    app.innerHTML = errorHtml(e, { reintentar: true });
+    app.querySelector("[data-reintentar]")?.addEventListener("click", () => enrutar());
   }
 }
 window.addEventListener("hashchange", enrutar);
 
 function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
-  const enlaces = [["/panel", "Panel"], ["/malla", "Malla"], ["/clases", "Clases y NRC"], ["/generar", "Generar"],
-    ["/horarios", "Mis horarios"], ["/perfil", "Perfil"]];
+  const enlaces = [["/panel", "Panel"], ["/malla", "Malla"], ["/clases", "Clases y NRC"], ["/oferta", "Oferta y docentes"],
+    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/perfil", "Perfil"]];
   nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
     `<a href="#${r}" ${ruta === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
   chip.innerHTML = E.sesion
@@ -239,21 +276,84 @@ async function vistaOnboarding() {
 }
 
 function pasoCarrera() {
+  const carreras = E.carreras.carreras;
+  const colegios = [...new Set(carreras.map(colegioDe))].sort((a, b) => a.localeCompare(b, "es"));
   app.innerHTML = `<section class="card hero">
     <p class="tag tag-red">Paso 1 de 2</p>
     <h1>¿Cuál es tu carrera?</h1>
-    <p class="muted">Usaremos su malla para saber qué materias tienes disponibles.</p>
-    <div class="choice-grid">${E.carreras.carreras.map((c) => `
-      <button class="choice" data-carrera="${esc(c.id)}"><strong>${esc(c.titulo)}</strong>
-      <span class="muted small">${esc(c.id)} · ${esc(c.modalidad)} · ${c.materias} materias</span></button>`).join("")}
-    </div></section>`;
-  app.querySelectorAll("[data-carrera]").forEach((b) => b.addEventListener("click", async () => {
-    b.disabled = true;
-    await api.guardarPerfil({ carrera: b.dataset.carrera });
+    <p class="muted">Usaremos su malla para saber qué materias tienes disponibles. Busca entre las ${carreras.length} carreras de grado.</p>
+    <div class="filtros" role="search" aria-label="Buscar carrera">
+      <label class="field crece">Nombre o código
+        <input type="search" id="buscar-carrera" placeholder="Ej.: Psicología, Medicina o 1CMP" autocomplete="off"></label>
+      <label class="field">Colegio
+        <select id="colegio"><option value="">Todos los colegios</option>${colegios.map((c) => `<option>${esc(c)}</option>`).join("")}</select></label>
+    </div>
+    <p class="small muted" id="conteo-carreras" role="status" aria-live="polite"></p>
+    <div id="lista-carreras"></div></section>`;
+  const input = app.querySelector("#buscar-carrera");
+  const colegio = app.querySelector("#colegio");
+  const lista = app.querySelector("#lista-carreras");
+  const conteo = app.querySelector("#conteo-carreras");
+  const pintarLista = () => {
+    const q = input.value.trim();
+    const hallados = carreras.filter((c) => (!colegio.value || colegioDe(c) === colegio.value) &&
+      coincide(`${c.id} ${c.titulo} ${colegioDe(c)} ${c.modalidad || ""}`, q));
+    conteo.textContent = hallados.length === carreras.length ? `${carreras.length} carreras`
+      : `${hallados.length} de ${carreras.length} carreras`;
+    if (!hallados.length) {
+      lista.innerHTML = `<div class="estado-vacio"><strong>No hay carreras que coincidan${q ? ` con «${esc(q)}»` : ""}.</strong>
+        <p class="muted">Prueba con otra palabra, con el código (por ejemplo 1CMP) o con otro colegio.</p>
+        <button class="btn btn-sm btn-ghost" type="button" id="limpiar-carreras">Limpiar filtros</button></div>`;
+      lista.querySelector("#limpiar-carreras").addEventListener("click", () => {
+        input.value = "";
+        colegio.value = "";
+        pintarLista();
+        input.focus();
+      });
+      return;
+    }
+    lista.innerHTML = agrupar(hallados, colegioDe).map(([col, cs]) => `
+      <section class="grupo" aria-labelledby="g-${esc(cs[0].id)}"><h2 class="h-grupo" id="g-${esc(cs[0].id)}">${esc(col)}
+        <span class="muted small">${cs.length}</span></h2>
+      <div class="choice-grid">${cs.map((c) => `
+        <button class="choice" type="button" data-carrera="${esc(c.id)}"><strong>${esc(c.titulo)}</strong>
+        <span class="muted small">${esc(c.id)} · ${esc(modalidadCorta(c.modalidad))} · ${c.materias} materias</span>
+        ${insigniaVerificacion(c.verificacion)}</button>`).join("")}</div></section>`).join("");
+    lista.querySelectorAll("[data-carrera]").forEach((b) => b.addEventListener("click", () => elegirCarrera(b)));
+  };
+  input.addEventListener("input", pintarLista);
+  colegio.addEventListener("change", pintarLista);
+  pintarLista();
+}
+
+async function elegirCarrera(boton) {
+  boton.disabled = true;
+  boton.setAttribute("aria-busy", "true");
+  try {
+    await api.guardarPerfil({ carrera: boton.dataset.carrera });
     await cargarPerfil();
     E.progreso = await api.aprobadas();
     pasoAprobadas();
-  }));
+  } catch (e) {
+    boton.disabled = false;
+    boton.removeAttribute("aria-busy");
+    toast(e.message, "error");
+  }
+}
+
+/** Ficha de la malla: versión, procedencia y fuente oficial (onboarding y panel). */
+function fichaMalla(m, version) {
+  return `<div class="ficha-malla">
+    <div><strong>${esc(m.carrera)} · ${esc(m.titulo)}</strong>
+      <span class="small muted">${esc(modalidadCorta(m.modalidad))}${m.colegio ? " · " + esc(m.colegio) : ""}</span></div>
+    <dl class="datos">
+      <div><dt>Versión de la malla</dt><dd>${esc(versionMalla(version || m.version))}</dd></div>
+      <div><dt>Procedencia</dt><dd>${insigniaVerificacion(m.verificacion) || "—"}</dd></div>
+      ${m.fuente ? `<div><dt>Fuente oficial</dt><dd><a href="${esc(m.fuente)}" target="_blank" rel="noopener noreferrer">Malla digital de la USFQ</a></dd></div>` : ""}
+    </dl>
+    ${m.verificacion === "extraida_automaticamente" ? `<p class="small">Esta malla se extrajo automáticamente de la malla digital y no se revisó a mano.
+      Si un requisito no coincide con lo que te indicó tu coordinación, confía en tu coordinación.</p>` : ""}
+  </div>`;
 }
 
 function semestres(materias) {
@@ -277,6 +377,7 @@ function pasoAprobadas() {
     <p class="tag tag-red">Paso 2 de 2</p>
     <h1>¿Qué materias ya aprobaste?</h1>
     <p class="muted">Marca las de tu malla. Podrás editarlas después en «Malla».</p>
+    ${fichaMalla(E.malla, E.perfil.version_malla)}
     <form id="f-apr">
       <div class="row">
         <label class="field">Inglés exonerado hasta el nivel
@@ -288,10 +389,17 @@ function pasoAprobadas() {
         <label class="check"><input type="checkbox" name="posgrado" ${E.perfil.exoneracion_posgrado ? "checked" : ""}>
           Tengo exoneración de prerrequisito por posgrado</label>
       </div>
+      <div class="filtros">
+        <label class="field crece">Buscar en tu malla
+          <input type="search" id="buscar-apr" placeholder="Código o nombre de la materia" autocomplete="off"></label>
+      </div>
+      <p class="small" id="resumen-apr" role="status" aria-live="polite"></p>
+      <p class="estado-vacio" id="apr-vacio" hidden>Ninguna materia de tu malla coincide con la búsqueda.</p>
       ${semestres(E.malla.materias.filter((m) => !m.marcador)).map(([s, ms]) => `
         <fieldset class="sem"><legend>${esc(nombreSemestre(s))}</legend>
+        <div class="sem-barra"><button type="button" class="btn btn-sm btn-ghost" data-sem-todo>Marcar todo el semestre</button></div>
         <div class="check-list">${ms.map((m) => `
-          <label class="check"><input type="checkbox" name="apr" value="${esc(m.codigo)}" ${marcadas.has(m.codigo) ? "checked" : ""}>
+          <label class="check"><input type="checkbox" name="apr" value="${esc(m.codigo)}" data-cr="${Number(m.creditos) || 0}" ${marcadas.has(m.codigo) ? "checked" : ""}>
           <span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}</span><span class="cr">${m.creditos} cr.</span></label>`).join("")}
         </div></fieldset>`).join("")}
       <div class="form-error" role="alert"></div>
@@ -306,6 +414,41 @@ function pasoAprobadas() {
     pasoCarrera();
   });
   const f = app.querySelector("#f-apr");
+  const casillas = () => [...f.querySelectorAll("input[name=apr]")];
+  const resumen = () => {
+    const marc = casillas().filter((x) => x.checked);
+    const cr = marc.reduce((t, x) => t + Number(x.dataset.cr || 0), 0);
+    f.querySelector("#resumen-apr").textContent = `${marc.length} ${marc.length === 1 ? "materia marcada" : "materias marcadas"} · ${cr} créditos`;
+    f.querySelectorAll("fieldset.sem").forEach((fs) => {
+      const todas = [...fs.querySelectorAll("input[name=apr]")].every((x) => x.checked);
+      fs.querySelector("[data-sem-todo]").textContent = todas ? "Desmarcar el semestre" : "Marcar todo el semestre";
+    });
+  };
+  f.addEventListener("change", (ev) => { if (ev.target.name === "apr") resumen(); });
+  f.querySelectorAll("[data-sem-todo]").forEach((b) => b.addEventListener("click", () => {
+    const cs = [...b.closest("fieldset").querySelectorAll("input[name=apr]")];
+    const marcar = !cs.every((x) => x.checked);
+    cs.forEach((x) => { x.checked = marcar; });
+    resumen();
+  }));
+  // La búsqueda solo oculta filas: las marcadas ocultas siguen en el formulario y se guardan.
+  const buscar = f.querySelector("#buscar-apr");
+  buscar.addEventListener("input", () => {
+    const q = buscar.value.trim();
+    let visibles = 0;
+    f.querySelectorAll("fieldset.sem").forEach((fs) => {
+      let enSem = 0;
+      fs.querySelectorAll("label.check").forEach((l) => {
+        l.hidden = !coincide(l.textContent, q);
+        if (!l.hidden) enSem += 1;
+      });
+      fs.hidden = enSem === 0;
+      fs.querySelector("[data-sem-todo]").hidden = Boolean(q);
+      visibles += enSem;
+    });
+    f.querySelector("#apr-vacio").hidden = visibles > 0;
+  });
+  resumen();
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const d = new FormData(f);
@@ -332,6 +475,11 @@ async function vistaPanel() {
   const cr = E.eleg.creditos;
   const pct = cr.total ? Math.round((cr.aprobados / cr.total) * 100) : 0;
   const carrera = E.carreras.carreras.find((x) => x.id === E.perfil.carrera);
+  const conNrc = E.eleg.materias.filter((m) => m.estado === "habilitada" && !m.marcador && m.secciones_en_periodo > 0)
+    .sort((a, b) => orden(a.semestre) - orden(b.semestre));
+  const avance = semestres(E.eleg.materias).map(([s, ms]) => [s,
+    ms.filter((m) => m.estado === "aprobada" || m.estado === "exonerada").reduce((t, m) => t + (m.creditos || 0), 0),
+    ms.reduce((t, m) => t + (m.creditos || 0), 0)]);
   app.innerHTML = `
     <section class="card hero">
       <h1>Hola, ${esc(E.perfil.nickname)}</h1>
@@ -348,29 +496,69 @@ async function vistaPanel() {
         <a class="btn btn-ghost" href="#/clases">Armar horario a mano</a>
       </div>
     </section>
+    <div class="panel-grid">
+      <section class="card" aria-labelledby="t-periodo"><h2 id="t-periodo">${esc(E.periodoNombre || "Este período")}</h2>
+        ${conNrc.length ? `<p class="small muted">${conNrc.length} de tus materias disponibles tienen NRC en este período. Las primeras según tu malla:</p>
+          <ul class="materias-periodo">${conNrc.slice(0, 5).map((m) => `<li><span><b>${esc(m.codigo)}</b> ${esc(m.nombre)}</span>
+            <span class="small muted">${esc(nombreSemestre(m.semestre))} · ${m.creditos} créditos · ${m.secciones_en_periodo} NRC</span></li>`).join("")}</ul>
+          <div class="row"><a class="btn btn-sm btn-ghost" href="#/clases">Ver sus NRC</a><a class="btn btn-sm btn-ghost" href="#/oferta">Buscar en toda la oferta</a></div>`
+          : `<div class="estado-vacio"><strong>Ninguna de tus materias disponibles tiene NRC en este período.</strong>
+            <p class="muted">Revisa tus materias aprobadas o consulta la oferta completa.</p><a class="btn btn-sm btn-ghost" href="#/oferta">Ver la oferta</a></div>`}
+      </section>
+      <section class="card" aria-labelledby="t-avance"><h2 id="t-avance">Avance por semestre</h2>
+        <ul class="avance">${avance.map(([s, hecho, total]) => {
+          const p = total ? Math.round((hecho / total) * 100) : 0;
+          return `<li><span>${esc(nombreSemestre(s))}</span>
+            <span class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"
+              aria-label="${esc(nombreSemestre(s))}: ${hecho} de ${total} créditos"><span style="width:${p}%"></span></span>
+            <span class="small muted">${hecho}/${total}</span></li>`;
+        }).join("")}</ul>
+      </section>
+    </div>
     <section class="card"><div class="row between"><h2>Horarios guardados</h2><a href="#/horarios" class="small">Ver todos</a></div>
       ${horarios.length ? `<ul class="lista">${horarios.slice(0, 3).map((h) => `<li><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>`
-        : `<p class="muted">Todavía no guardaste horarios.</p>`}
+        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>
+        <div id="ultimo-horario"></div>`
+        : `<div class="estado-vacio"><strong>Todavía no guardaste horarios.</strong>
+          <p class="muted">Genera los mejores para tu progreso o ármalo a mano; luego guárdalo para verlo aquí.</p></div>`}
     </section>
+    ${E.malla?.verificacion === "extraida_automaticamente" ? `<div class="notice neutral small">Tu malla se extrajo automáticamente de la
+      <a href="${esc(E.malla.fuente || "#")}" target="_blank" rel="noopener noreferrer">malla digital de la USFQ</a> y no se revisó a mano:
+      confirma los requisitos con tu coordinación.</div>` : ""}
     ${E.eleg.avisos.length ? `<div class="notice"><strong>Revisa tu progreso</strong><ul>${E.eleg.avisos.map((a) =>
       `<li>${esc(a.codigo)}: ${esc(a.mensaje)}</li>`).join("")}</ul></div>` : ""}
     <details class="card small"><summary>Reglas que no se pueden verificar</summary>
       <ul>${E.eleg.reglas_desconocidas.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>`;
+  // El último horario del período, en un calendario compacto (si falla, el panel sigue igual).
+  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico)
+    .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
+  const caja = app.querySelector("#ultimo-horario");
+  if (ultimo && caja) {
+    try {
+      const h = await api.horario(ultimo.id);
+      if (!app.contains(caja)) return;
+      caja.innerHTML = `<h3 class="small muted">Último horario de este período: ${esc(h.nombre)}</h3>
+        ${calendario(bloquesDeSecciones(h.detalle.secciones), { compacto: true })}`;
+    } catch (e) { console.warn(e); }
+  }
 }
 
 // ------------------------------------------------------------------ malla
 async function vistaMalla() {
   await recargarElegibilidad();
   const filtro = new URLSearchParams(location.hash.split("?")[1] || "").get("f") || "todas";
-  const pintar = (f) => {
+  let consulta = "";
+  const pintar = (f, enfocar = null) => {
     const ms = E.eleg.materias.filter((m) => f === "todas" || m.estado === f);
     app.innerHTML = `
       <section class="card"><div class="row between"><div><h1>Malla curricular</h1>
         <p class="muted small">Toca una materia para ver su requisito o editar tu progreso. La elegibilidad la recalcula el motor.</p></div>
-        <div class="chips" role="tablist">${[["todas", "Todas"], ["aprobada", "Aprobadas"], ["habilitada", "Disponibles"],
-          ["bloqueada", "Bloqueadas"]].map(([k, t]) => `<button role="tab" class="chip ${f === k ? "on" : ""}" data-f="${k}"
-          aria-selected="${f === k}">${t} <span>${k === "todas" ? E.eleg.materias.length : E.eleg.conteo[k]}</span></button>`).join("")}</div></div>
+        <div class="chips" role="group" aria-label="Filtrar por estado">${[["todas", "Todas"], ["aprobada", "Aprobadas"], ["habilitada", "Disponibles"],
+          ["bloqueada", "Bloqueadas"]].map(([k, t]) => `<button type="button" class="chip ${f === k ? "on" : ""}" data-f="${k}"
+          aria-pressed="${f === k}">${t} <span>${k === "todas" ? E.eleg.materias.length : E.eleg.conteo[k]}</span></button>`).join("")}</div></div>
+        <div class="filtros"><label class="field crece">Buscar en la malla
+          <input type="search" id="buscar-malla" placeholder="Código o nombre" value="${esc(consulta)}" autocomplete="off"></label></div>
+        <p class="small muted" id="conteo-malla" role="status" aria-live="polite"></p>
         <div class="leyenda small"><span class="lg aprobada"></span>Aprobada <span class="lg habilitada"></span>Disponible
           <span class="lg bloqueada"></span>Bloqueada</div>
       </section>
@@ -379,9 +567,26 @@ async function vistaMalla() {
           <span class="code">${esc(m.codigo)}</span><span class="nom">${esc(m.nombre)}</span>
           <span class="est">${m.estado === "habilitada" ? "Disponible" : m.estado === "aprobada" ? (m.origen === "equivalencia" ? "Equivalencia" : "Aprobada") : m.estado === "bloqueada" ? "Bloqueada" : m.estado === "exonerada" ? "Exonerada" : "Desconocida"}</span></button>`).join("")}
       </div>`).join("") || vacio("No hay materias con este filtro.")}</div>
+      <p class="estado-vacio" id="malla-vacia" hidden>Ninguna materia coincide con la búsqueda.</p>
       <div id="detalle"></div>`;
     app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => pintar(b.dataset.f)));
     app.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => detalleMateria(b.dataset.c, f, pintar)));
+    const buscar = app.querySelector("#buscar-malla");
+    const filtrar = () => {
+      consulta = buscar.value.trim();
+      let visibles = 0;
+      app.querySelectorAll(".semcol").forEach((col) => {
+        let n = 0;
+        col.querySelectorAll("[data-c]").forEach((t) => { t.hidden = !coincide(t.textContent, consulta); if (!t.hidden) n += 1; });
+        col.hidden = n === 0;
+        visibles += n;
+      });
+      app.querySelector("#conteo-malla").textContent = consulta ? `${visibles} materias coinciden` : "";
+      app.querySelector("#malla-vacia").hidden = visibles > 0 || !ms.length;
+    };
+    buscar.addEventListener("input", filtrar);
+    filtrar();
+    if (enfocar) app.querySelector(`[data-c="${CSS.escape(enfocar)}"]`)?.focus();
   };
   pintar(filtro);
 }
@@ -391,8 +596,8 @@ function detalleMateria(codigo, filtro, repintar) {
   const aprobadas = new Set(E.progreso.aprobadas);
   const eq = E.progreso.equivalencias || {};
   const box = app.querySelector("#detalle");
-  box.innerHTML = `<div class="drawer card" role="dialog" aria-label="Detalle de ${esc(codigo)}">
-    <div class="row between"><h2>${esc(m.codigo)} · ${esc(m.nombre)}</h2><button class="btn btn-sm btn-ghost" data-cerrar>Cerrar</button></div>
+  box.innerHTML = `<div class="drawer card" role="region" aria-labelledby="det-t">
+    <div class="row between"><h2 id="det-t" tabindex="-1">${esc(m.codigo)} · ${esc(m.nombre)}</h2><button class="btn btn-sm btn-ghost" data-cerrar>Cerrar</button></div>
     <p><span class="tag ${m.estado === "bloqueada" ? "tag-red" : m.estado === "habilitada" ? "tag-black" : ""}">${esc(m.estado)}</span>
       ${m.creditos} créditos · ${esc(nombreSemestre(m.semestre))}${m.secciones_en_periodo !== undefined ? ` · ${m.secciones_en_periodo} NRC en ${esc(E.periodoNombre)}` : ""}</p>
     <p><strong>Requisito:</strong> ${m.requisito ? esc(m.requisito) : "ninguno"}</p>
@@ -411,9 +616,14 @@ function detalleMateria(codigo, filtro, repintar) {
     await api.guardarAprobadas(lista, equivalencias);
     await recargarElegibilidad();
     toast("Progreso actualizado; elegibilidad recalculada");
-    repintar(filtro);
+    repintar(filtro, codigo); // el foco vuelve a la materia
   };
-  box.querySelector("[data-cerrar]").addEventListener("click", () => (box.innerHTML = ""));
+  const cerrar = () => {
+    box.innerHTML = "";
+    app.querySelector(`[data-c="${CSS.escape(codigo)}"]`)?.focus();
+  };
+  box.querySelector("[data-cerrar]").addEventListener("click", cerrar);
+  box.querySelector(".drawer").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.preventDefault(); cerrar(); } });
   box.querySelector("[data-aprobar]")?.addEventListener("click", () => guardar([...aprobadas, codigo], eq));
   box.querySelector("[data-quitar]")?.addEventListener("click", () => guardar([...aprobadas].filter((c) => c !== codigo), eq));
   box.querySelector("[data-quitar-eq]")?.addEventListener("click", () => {
@@ -424,6 +634,7 @@ function detalleMateria(codigo, filtro, repintar) {
     guardar([...aprobadas].filter((c) => c !== codigo), { ...eq, [codigo]: new FormData(ev.target).get("eq") });
   });
   box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  box.querySelector("#det-t").focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ clases y constructor manual
@@ -617,6 +828,141 @@ async function vistaClases() {
 }
 
 // ------------------------------------------------------------------ generador
+// ------------------------------------------------------------------ oferta y docentes (bloque 5, solo consulta)
+const POR_PAGINA = 25;
+async function vistaOferta() {
+  E.ofertaTodas ??= (await api.oferta(E.periodo)).secciones;
+  const secciones = E.ofertaTodas;
+  const enMalla = new Set((E.malla?.materias || []).map((m) => m.codigo));
+  const f = { modo: "materias", q: "", dia: "", franja: "", cupo: false, malla: false, docente: null, limite: POR_PAGINA };
+  app.innerHTML = `<section class="card"><h1>Oferta y docentes · ${esc(E.periodoNombre)}</h1>
+      <p class="muted small">Toda la oferta publicada del período, de todas las carreras. Es solo consulta: para armar tu horario
+        usa «Clases y NRC» o «Generar». Los docentes salen de la oferta publicada; no hay valoraciones ni rankings.</p>
+      <div class="segmentado" role="group" aria-label="Qué buscar">
+        <button type="button" data-modo="materias" aria-pressed="true">Materias y NRC</button>
+        <button type="button" data-modo="docentes" aria-pressed="false">Docentes</button>
+      </div>
+      <div id="filtros-oferta"></div>
+    </section>
+    <p class="small muted" id="conteo-oferta" role="status" aria-live="polite"></p>
+    <div id="res-oferta"></div>`;
+  const filtros = app.querySelector("#filtros-oferta");
+  const res = app.querySelector("#res-oferta");
+  const conteo = app.querySelector("#conteo-oferta");
+
+  const filaSeccion = (s) => `<tr><td class="num"><b>${esc(s.nrc)}</b><span class="small muted"> P${esc(s.paralelo)}</span></td>
+    <td>${esc(s.componente)}</td><td>${horarioSeccion(s)}</td>
+    <td>${s.docentes.length ? s.docentes.map((d) => `<button type="button" class="enlace" data-docente="${esc(d)}">${esc(d)}</button>`).join(" / ")
+      : `<span class="muted">${esc(docentesTexto(s))}</span>`}</td>
+    <td>${esc(cuposTexto(s))}${s.llena ? ` <span class="tag tag-red">Sin cupo</span>` : ""}</td></tr>`;
+  const tabla = (lista) => `<table class="nrc"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead>
+    <tbody>${lista.map(filaSeccion).join("")}</tbody></table>`;
+  const enlazarDocentes = () => res.querySelectorAll("[data-docente]").forEach((b) => b.addEventListener("click", () => {
+    f.modo = "docentes";
+    f.docente = b.dataset.docente;
+    pintar();
+  }));
+
+  const pintarMaterias = () => {
+    const [ini, fin] = FRANJAS[f.franja] || [];
+    const hallados = secciones.filter((s) =>
+      coincide(`${s.codigo} ${s.nombre} ${s.nrc}`, f.q) &&
+      (!f.cupo || s.disponibles > 0) &&
+      (!f.malla || enMalla.has(s.codigo)) &&
+      (f.dia === "" || s.reuniones.some((r) => r.dia === Number(f.dia))) &&
+      (!ini || s.reuniones.some((r) => r.inicio >= ini && r.inicio < fin)));
+    const grupos = agrupar(hallados, (s) => s.codigo);
+    conteo.textContent = `${hallados.length} NRC en ${grupos.length} materias`;
+    if (!grupos.length) {
+      res.innerHTML = vacio("No hay NRC con estos filtros.", "Quita algún filtro o busca por otro código, nombre o NRC.");
+      return;
+    }
+    res.innerHTML = grupos.slice(0, f.limite).map(([codigo, ss]) => `<article class="course">
+        <div class="course-head"><span class="code">${esc(codigo)}</span><span>${esc(ss[0].nombre)}</span>
+          <span class="meta">${ss[0].creditos} créditos · ${ss.length} NRC${enMalla.has(codigo) ? " · en tu malla" : ""}</span></div>
+        ${tabla(ss)}</article>`).join("") +
+      (grupos.length > f.limite ? `<div class="row"><button class="btn btn-ghost" type="button" id="mas">Mostrar más materias
+        (${grupos.length - f.limite} restantes)</button></div>` : "");
+    res.querySelector("#mas")?.addEventListener("click", () => { f.limite += POR_PAGINA; pintarMaterias(); });
+    enlazarDocentes();
+  };
+
+  let revision = 0;
+  const buscarDocentes = async () => {
+    const r = ++revision;
+    if (f.q.length < 2) {
+      conteo.textContent = "";
+      res.innerHTML = vacio("Escribe al menos dos letras del nombre del docente.");
+      return;
+    }
+    res.innerHTML = cargando("Buscando docentes…");
+    try {
+      const d = await api.profesores(E.periodo, f.q);
+      if (r !== revision || f.modo !== "docentes" || f.docente) return;
+      conteo.textContent = `${d.profesores.length} docentes`;
+      res.innerHTML = d.profesores.length ? `<div class="choice-grid">${d.profesores.map((p) => `
+        <button class="choice" type="button" data-docente="${esc(p.nombre)}"><strong>${esc(p.nombre)}</strong>
+          <span class="muted small">${p.nrcs.length} NRC · ${esc(p.materias.join(", "))}</span></button>`).join("")}</div>`
+        : vacio("Ningún docente coincide con la búsqueda.", "Revisa la ortografía o busca por apellido.");
+      enlazarDocentes();
+    } catch (e) {
+      if (r !== revision) return;
+      res.innerHTML = errorHtml(e, { reintentar: true });
+      res.querySelector("[data-reintentar]")?.addEventListener("click", buscarDocentes);
+    }
+  };
+
+  const pintarDocente = () => {
+    const ss = secciones.filter((s) => s.docentes.includes(f.docente));
+    conteo.textContent = `${ss.length} NRC de ${f.docente}`;
+    res.innerHTML = `<section class="card"><div class="row between"><h2 tabindex="-1" id="t-docente">${esc(f.docente)}</h2>
+        <button class="btn btn-sm btn-ghost" type="button" id="volver-docentes">Volver a la búsqueda</button></div>
+      <p class="small muted">${ss.length} NRC en ${esc(E.periodoNombre)}. Para preferir o evitar a un docente, usa las preferencias de
+        <a href="#/generar">Generar</a>.</p>
+      ${ss.length ? tabla(ss) + calendario(bloquesDeSecciones(ss)) : vacio("Este docente no tiene NRC en el período.")}</section>`;
+    res.querySelector("#volver-docentes").addEventListener("click", () => { f.docente = null; pintar(); filtros.querySelector("input")?.focus(); });
+    res.querySelector("#t-docente").focus();
+  };
+
+  const pintar = () => {
+    app.querySelectorAll("[data-modo]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modo === f.modo)));
+    if (f.modo === "materias") {
+      filtros.innerHTML = `<div class="filtros" role="search" aria-label="Buscar en la oferta">
+        <label class="field crece">Materia o NRC<input type="search" id="q-oferta" value="${esc(f.q)}" placeholder="Código, nombre o NRC" autocomplete="off"></label>
+        <label class="field">Día<select id="dia-oferta"><option value="">Cualquier día</option>${DIAS.slice(0, 6).map((d, i) =>
+          `<option value="${i}" ${f.dia === String(i) ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+        <label class="field">Empieza en la<select id="franja-oferta"><option value="">Cualquier hora</option>${Object.entries(FRANJAS).map(([k, v]) =>
+          `<option value="${k}" ${f.franja === k ? "selected" : ""}>${esc(v[2])}</option>`).join("")}</select></label>
+        <label class="check"><input type="checkbox" id="cupo-oferta" ${f.cupo ? "checked" : ""}> Solo con cupos</label>
+        ${enMalla.size ? `<label class="check"><input type="checkbox" id="malla-oferta" ${f.malla ? "checked" : ""}> Solo materias de mi malla</label>` : ""}
+      </div>`;
+      const q = filtros.querySelector("#q-oferta");
+      q.addEventListener("input", retrasar(() => { f.q = q.value.trim(); f.limite = POR_PAGINA; pintarMaterias(); }, 150));
+      filtros.querySelector("#dia-oferta").addEventListener("change", (e) => { f.dia = e.target.value; pintarMaterias(); });
+      filtros.querySelector("#franja-oferta").addEventListener("change", (e) => { f.franja = e.target.value; pintarMaterias(); });
+      filtros.querySelector("#cupo-oferta").addEventListener("change", (e) => { f.cupo = e.target.checked; pintarMaterias(); });
+      filtros.querySelector("#malla-oferta")?.addEventListener("change", (e) => { f.malla = e.target.checked; pintarMaterias(); });
+      pintarMaterias();
+      return;
+    }
+    filtros.innerHTML = `<div class="filtros" role="search" aria-label="Buscar docentes">
+      <label class="field crece">Nombre del docente<input type="search" id="q-docente" value="${esc(f.docente ? "" : f.q)}"
+        placeholder="Nombre o apellido" autocomplete="off"></label></div>`;
+    const q = filtros.querySelector("#q-docente");
+    q.addEventListener("input", retrasar(() => { f.q = q.value.trim(); f.docente = null; buscarDocentes(); }));
+    if (f.docente) pintarDocente();
+    else buscarDocentes();
+  };
+  app.querySelectorAll("[data-modo]").forEach((b) => b.addEventListener("click", () => {
+    if (f.modo === b.dataset.modo && !f.docente) return;
+    f.modo = b.dataset.modo;
+    f.docente = null;
+    f.q = "";
+    pintar();
+  }));
+  pintar();
+}
+
 async function vistaGenerar() {
   await recargarElegibilidad();
   await cargarOferta();
@@ -833,7 +1179,35 @@ async function vistaHorarios() {
       ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
       ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`).join("")}
-      </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}`}</div>`;
+      </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}
+      <div class="row no-print acciones-horario">
+        <details class="exportar"><summary class="btn btn-sm btn-ghost">Exportar a mi calendario (.ics)</summary>
+          <form id="f-ics" class="filtros">
+            <label class="field">Primer día de clases<input type="date" name="desde" required></label>
+            <label class="field">Último día de clases<input type="date" name="hasta" required></label>
+            <button class="btn btn-sm btn-red">Descargar .ics</button>
+          </form>
+          <p class="small muted">USFQ Schedule no conoce las fechas oficiales del período: tómalas del calendario académico de la USFQ.
+            Cada clase se repite semanalmente entre esas fechas (si un bloque publicado trae sus propias fechas, se usan esas);
+            los feriados y las recuperaciones no se descuentan.</p>
+          <div class="form-error" role="alert"></div>
+        </details>
+        <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>
+      </div>`}</div>`;
+    app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
+    app.querySelector("#f-ics")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const datos = new FormData(ev.target);
+      const error = ev.target.parentElement.querySelector(".form-error");
+      try {
+        const { ics, eventos } = crearIcs({ nombre: h.nombre, secciones: d.secciones, desde: datos.get("desde"), hasta: datos.get("hasta") });
+        if (!eventos) throw new Error("Ninguna clase cae entre esas fechas.");
+        error.textContent = "";
+        const archivo = `horario-${h.nombre.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "usfq"}.ics`;
+        descargar(archivo, ics);
+        toast(`Calendario descargado: ${eventos} clases semanales`);
+      } catch (e) { error.textContent = e.message; }
+    });
     app.querySelector("#borrar").addEventListener("click", async () => {
       if (!(await confirmar(`¿Eliminar «${h.nombre}»?`, "Eliminar"))) return;
       await api.borrarHorario(h.id);
@@ -851,15 +1225,15 @@ async function vistaPerfil() {
   app.innerHTML = `<section class="card"><h1>Perfil</h1>
     <form id="f-perfil" class="form">
       <label class="field">Nickname<input name="nickname" value="${esc(p.nickname)}" minlength="3" maxlength="20" required></label>
-      <label class="field">Carrera<select name="carrera">${E.carreras.carreras.map((c) =>
-        `<option value="${esc(c.id)}" ${p.carrera === c.id ? "selected" : ""}>${esc(c.titulo)}</option>`).join("")}</select></label>
+      <label class="field">Carrera<select name="carrera">${agrupar(E.carreras.carreras, colegioDe).map(([col, cs]) =>
+        `<optgroup label="${esc(col)}">${cs.map((c) => `<option value="${esc(c.id)}" ${p.carrera === c.id ? "selected" : ""}>${esc(c.id)} · ${esc(c.titulo)} (${esc(modalidadCorta(c.modalidad))})</option>`).join("")}</optgroup>`).join("")}</select></label>
       <label class="field">Inglés exonerado hasta el nivel<select name="ingles">${[0, 1, 2, 3, 4, 5, 6].map((n) =>
         `<option value="${n}" ${p.ingles_exonerado === n ? "selected" : ""}>${n === 0 ? "Ninguno" : "Nivel " + n}</option>`).join("")}</select></label>
       <label class="field">Nivel en Banner<select name="nivel"><option value="">No lo sé</option>${NIVELES.map((n) =>
         `<option ${p.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <span class="small muted">Se usa para las restricciones «CLASES INCLUIDOS/EXCLUIDOS» de cada NRC.</span></label>
       <label class="check"><input type="checkbox" name="posgrado" ${p.exoneracion_posgrado ? "checked" : ""}> Exoneración de prerrequisito por posgrado</label>
-      <p class="small muted">Malla: ${esc(versionMalla(p.version_malla))} · Usuario: ${esc(E.sesion.usuario)}</p>
+      <p class="small muted">Malla: ${esc(versionMalla(p.version_malla))}${E.malla?.verificacion ? " · " + esc((VERIFICACION[E.malla.verificacion] || [""])[0].toLowerCase()) : ""} · Usuario: ${esc(E.sesion.usuario)}</p>
       <div class="form-error" role="alert"></div>
       <div class="row"><button class="btn btn-red">Guardar cambios</button><a class="btn btn-ghost" href="#/onboarding" id="rehacer">Revisar materias aprobadas</a></div>
     </form></section>`;

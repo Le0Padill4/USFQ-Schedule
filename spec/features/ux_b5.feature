@@ -1,0 +1,46 @@
+# language: es
+# Bloque 5 (2026-12-13). Pruebas: tests/e2e/test_ux_b5.py, tests/test_b5_diseno.py, tests/e2e/test_web_cuentas.py.
+Característica: Interfaz multicarrera, consistente y accesible
+
+  Escenario: Encontrar la carrera sin conocer su código
+    Dado un estudiante sintético recién registrado
+    Cuando escribe «psicologia» sin tilde
+    Entonces ve 1PSC Psicología Clínica entre los resultados
+    Cuando filtra por el Colegio de Ciencias de la Salud
+    Entonces solo ve carreras de ese colegio
+    Cuando ninguna carrera coincide
+    Entonces ve un estado vacío con «Limpiar filtros» que devuelve el foco a la búsqueda
+
+  Escenario: Confirmar la malla antes de marcar aprobadas
+    Cuando elige 1CMP
+    Entonces ve la versión de la malla, su procedencia «Verificada a mano» y el enlace a la malla digital
+    Y puede buscar materias, marcar un semestre completo y ver cuántas materias y créditos marcó
+
+  Escenario: Consultar toda la oferta y a un docente
+    Cuando abre «Oferta y docentes» y busca MAT 1201
+    Entonces ve los NRC de MAT 1201 de todas las carreras
+    Cuando pulsa el nombre de un docente
+    Entonces ve sus NRC y su calendario, sin valoraciones ni rankings
+
+  Escenario: Llevar el horario a su calendario
+    Dado un horario guardado
+    Cuando indica el primer y el último día de clases
+    Entonces descarga un .ics con un evento semanal por reunión, en America/Guayaquil
+    Y si el último día es anterior al primero, ve un error sin descargar nada
+
+  Escenario: Usar la aplicación con teclado y lector de pantalla
+    Entonces lo primero enfocable es «Saltar al contenido» y no cambia la ruta
+    Y el detalle de una materia recibe el foco y Escape lo cierra devolviendo el foco
+    Y en la confirmación de eliminar, Tab no sale del diálogo y Escape cancela
+    Y el calendario tiene una alternativa textual
+    Y todos los controles visibles tienen nombre accesible
+
+  Escenario: Estados de error, sin conexión y móvil
+    Cuando falla la red al cargar una vista
+    Entonces ve «Sin conexión con el servidor» y un botón «Reintentar» que la recupera
+    Cuando el navegador pierde la conexión
+    Entonces ve un aviso global hasta que vuelve
+    Y ninguna vista se desborda horizontalmente a 375 px
+
+  Escenario: Contraste de los tokens
+    Entonces los 15 pares de texto y fondo del sistema de diseño cumplen 4,5:1
