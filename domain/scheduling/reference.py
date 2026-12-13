@@ -57,7 +57,8 @@ def _validate(req: ScheduleRequest, eligible: list[EligibleCourse]) -> None:
             _fail(I)
     if p.free_day is not None and (not _int(p.free_day) or p.free_day < 0 or p.free_day > 6):
         _fail(I)
-    for w in (p.w_free_day, p.w_days, p.w_gaps, p.w_preferred, p.w_avoided, p.w_priority):
+    for w in (p.w_free_day, p.w_days, p.w_gaps, p.w_preferred, p.w_avoided, p.w_priority,
+              p.w_teacher, p.w_avoided_teacher):
         if not _int(w):
             _fail(I)
     req_codes = list(req.required_courses)
@@ -165,6 +166,11 @@ def reference_score(nrcs, req: ScheduleRequest, eligible: list[EligibleCourse]) 
         ("avoided_minutes", in_ranges(p.avoided_ranges), -p.w_avoided if p.avoided_ranges else 0),
         ("optional_priority", prio_sum, p.w_priority),
     ]
+    elegidas = {o.nrc for o in offs}
+    if p.preferred_nrcs:
+        raw.append(("preferred_teacher", len(elegidas & p.preferred_nrcs), p.w_teacher))
+    if p.avoided_nrcs:
+        raw.append(("avoided_teacher", len(elegidas & p.avoided_nrcs), -p.w_avoided_teacher))
     terms = tuple(ScoreTerm(n, v, w, v * w) for n, v, w in raw)
     return ScheduleResult(tuple(nrcs), sum(t.points for t in terms), terms)
 

@@ -49,6 +49,12 @@ class Preferences:
     w_preferred: int = 2
     w_avoided: int = 3
     w_priority: int = 10
+    # Bloque 3: docentes como preferencia (no como filtro). Conjuntos de NRC de oferta (la capa de
+    # aplicación marca las opciones dictadas por un docente preferido/evitado). Vacíos = inactivos.
+    preferred_nrcs: frozenset[str] = frozenset()
+    avoided_nrcs: frozenset[str] = frozenset()
+    w_teacher: int = 50
+    w_avoided_teacher: int = 50
 
 
 @dataclass(frozen=True)
@@ -131,9 +137,14 @@ def build_problem(request: ScheduleRequest, eligible: list[EligibleCourse],
         _validate_day(day, "blocked_days")
     if prefs.free_day is not None:
         _validate_day(prefs.free_day, "free_day")
-    for name in ("w_free_day", "w_days", "w_gaps", "w_preferred", "w_avoided", "w_priority"):
+    for name in ("w_free_day", "w_days", "w_gaps", "w_preferred", "w_avoided", "w_priority",
+                 "w_teacher", "w_avoided_teacher"):
         if not _is_int(getattr(prefs, name)):
             raise _bad(f"{name} debe ser entero")
+    for name in ("preferred_nrcs", "avoided_nrcs"):
+        valor = getattr(prefs, name)
+        if not isinstance(valor, frozenset) or not all(isinstance(x, str) for x in valor):
+            raise _bad(f"{name} debe ser un frozenset de NRC")
 
     required = list(request.required_courses)
     optional = list(request.optional_courses)

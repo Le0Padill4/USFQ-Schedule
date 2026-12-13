@@ -15,8 +15,9 @@ son diccionarios JSON para que la API, el MCP y la web devuelvan lo mismo.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 
 from domain.course_index.conflicts import Interval, conflicts
@@ -55,6 +56,15 @@ PRESUPUESTO_NODOS = 400_000
 # y el resultado se marca como parcial (válido, pero sin garantía de ser el mejor).
 OPCIONES_REDUCIDAS = 3
 METODOS = ("branch_and_bound", "backtracking")
+# Bloque 3: límite de tiempo de la búsqueda (además del de nodos). Se reparte 70 % para la
+# búsqueda exacta y el resto para la reducida; vencido, el resultado se marca parcial.
+TIEMPO_MAXIMO_MS = 8000
+TIEMPO_LIMITES_MS = (500, 20000)
+MODOS_PROFESORES = ("obligatorio", "preferencia")
+# Sugerencias de infactibilidad: cuántas relajaciones se prueban y con qué presupuesto cada una.
+MAX_RELAJACIONES = 12
+PRESUPUESTO_SUGERENCIA = 60_000
+TIEMPO_SUGERENCIA_MS = 1200
 # Créditos escalados para el motor: una materia de c créditos entra con c·ESCALA y una de 0
 # créditos (p. ej. inglés ESL) con 1. Con a lo sumo MAX_PEDIDAS < ESCALA materias de 0
 # créditos, «12 ≤ créditos reales ≤ 16» equivale exactamente a
@@ -119,6 +129,36 @@ def _se_cruzan(a: Iterable[Meeting], b: Iterable[Meeting]) -> bool:
     return conflicts(_intervalos(a), _intervalos(b))
 
 
+NOMBRES_DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def _hhmm(minutos: int) -> str:
+    return f"{minutos // 60:02d}:{minutos % 60:02d}"
+
+
+def _resumen(secciones: list[Seccion]) -> dict:
+    """Datos para explicar un horario: días, días libres (L–V), primera y última hora y huecos."""
+    por_dia: dict[int, list] = {}
+    for s in secciones:
+        for m in s.reuniones:
+            por_dia.setdefault(m.day, []).append(m)
+    huecos = 0
+    for ms in por_dia.values():
+        ms = sorted(ms)
+        huecos += sum(max(0, b.start_minute - a.end_minute) for a, b in zip(ms, ms[1:], strict=False))
+    todas = [m for ms in por_dia.values() for m in ms]
+    return {"dias": sorted(por_dia), "dias_libres": [d for d in range(5) if d not in por_dia],
+            "primera_hora": _hhmm(min(m.start_minute for m in todas)) if todas else None,
+            "ultima_hora": _hhmm(max(m.end_minute for m in todas)) if todas else None,
+            "huecos_minutos": huecos, "minutos_de_clase": sum(m.end_minute - m.start_minute for m in todas)}
+
+
+def _distancia(a: list[str], b: list[str]) -> float:
+    """Distancia de Jaccard entre los NRC de dos horarios (0 = iguales, 1 = sin NRC en común)."""
+    x, y = set(a), set(b)
+    return 1 - len(x & y) / len(x | y) if x | y else 0.0
+
+
 def _nombres(lista: Iterable[str] | None) -> set[str]:
     if lista is None:
         return set()
@@ -133,22 +173,30 @@ class _Opcion:
     oferta: Offering
     combinacion: Combinacion
     equivalentes: tuple[tuple[str, ...], ...]  # otras combinaciones con el mismo horario
+    preferida: bool = False  # alguna sección la dicta un profesor preferido
+    evitada: bool = False  # alguna sección la dictan solo profesores evitados
 
 
 class _BusquedaExcedida(Exception):
-    pass
+    def __init__(self, motivo: str = "nodos"):
+        super().__init__(motivo)
+        self.motivo = motivo
 
 
 class _Presupuesto(Stats):
     """Contadores del motor (``Stats``) que cortan la búsqueda al pasar el límite de nodos."""
 
-    def __init__(self, limite: int):
+    def __init__(self, limite: int, vence: float | None = None):
         object.__setattr__(self, "limite", limite)
+        object.__setattr__(self, "vence", vence)  # time.monotonic() límite, o None
         super().__init__()
 
     def __setattr__(self, nombre, valor):
-        if nombre == "nodes" and valor > self.limite:
-            raise _BusquedaExcedida()
+        if nombre == "nodes":
+            if valor > self.limite:
+                raise _BusquedaExcedida("nodos")
+            if self.vence is not None and valor and valor % 512 == 0 and time.monotonic() > self.vence:
+                raise _BusquedaExcedida("tiempo")
         object.__setattr__(self, nombre, valor)
 
 
@@ -538,6 +586,133 @@ class ServicioAcademico:
             raise ErrorServicio("INVALID_PREFERENCES", str(exc)) from exc
 
     @staticmethod
+    def _ventana(entrada: str | None, salida: str | None) -> tuple[Meeting, ...]:
+        """Hora de entrada/salida como franjas de todos los días: antes de la entrada y después de la salida."""
+        def minutos(valor, nombre):
+            if valor is None or valor == "":
+                return None
+            try:
+                hh, mm = str(valor).split(":")
+                total = int(hh) * 60 + int(mm)
+            except ValueError:
+                raise ErrorServicio("INVALID_RANGE", f"{nombre} debe tener formato HH:MM") from None
+            if not 0 <= total <= 1440 or not 0 <= int(mm) < 60:
+                raise ErrorServicio("INVALID_RANGE", f"{nombre} fuera de rango")
+            return total
+        a, b = minutos(entrada, "hora_entrada"), minutos(salida, "hora_salida")
+        if a is not None and b is not None and a >= b:
+            raise ErrorServicio("INVALID_RANGE", "la hora de entrada debe ser anterior a la de salida")
+        franjas = []
+        for dia in range(7):
+            if a:
+                franjas.append(Meeting(dia, 0, a))
+            if b is not None and b < 1440:
+                franjas.append(Meeting(dia, b, 1440))
+        return tuple(franjas)
+
+    def generar_horarios(self, periodo: str, carrera: str, aprobadas: Iterable[str] = (), *,
+                         diversidad: bool = False, sugerir: bool = True, **kw) -> dict:
+        """Mejores horarios (``_generar``) con dos extras opcionales.
+
+        * ``diversidad``: se buscan hasta 4·k horarios y, en orden de puntaje, se eligen los que
+          difieren de los ya elegidos en al menos un tercio de sus NRC. El resultado lo dice: ya no
+          son «los k mejores» por puntaje.
+        * ``sugerir``: si no hay ningún horario, se prueban relajaciones de una restricción a la vez
+          y se devuelven las que sí producen horarios. **Nunca se aplican solas**: el cliente debe
+          volver a pedir con los ``cambios`` que el usuario acepte.
+        """
+        k = kw.get("k", 10)
+        if diversidad and isinstance(k, int) and not isinstance(k, bool) and 1 <= k <= K_MAX:
+            r = self._generar(periodo, carrera, aprobadas, **dict(kw, k=min(K_MAX, 4 * k)))
+            r = self._diversificar(r, k)
+        else:
+            r = self._generar(periodo, carrera, aprobadas, **kw)
+            r["diversidad"] = None
+        r["sugerencias"], r["sugerencias_completas"] = [], True
+        if sugerir and not r["horarios"]:
+            r["sugerencias"], r["sugerencias_completas"] = self._sugerencias(periodo, carrera, aprobadas, kw, r)
+        return r
+
+    @staticmethod
+    def _diversificar(r: dict, k: int, umbral: float = 1 / 3) -> dict:
+        candidatos = r["horarios"]
+        elegidos = []
+        for h in candidatos:
+            if len(elegidos) == k:
+                break
+            if all(_distancia(h["nrcs"], e["nrcs"]) >= umbral for e in elegidos):
+                elegidos.append(h)
+        for h in candidatos:  # si no alcanza, se completan con los mejores restantes
+            if len(elegidos) == k:
+                break
+            if h not in elegidos:
+                elegidos.append(h)
+        elegidos.sort(key=lambda h: h["posicion"])
+        for pos, h in enumerate(elegidos, start=1):
+            h["posicion_por_puntaje"], h["posicion"] = h["posicion"], pos
+        r.update(horarios=elegidos, k=k, diversidad={
+            "candidatos": len(candidatos), "umbral": round(umbral, 3),
+            "descripcion": f"Entre los {len(candidatos)} mejores por puntaje se eligieron horarios que difieren en al "
+                           "menos un tercio de sus NRC; el orden sigue el puntaje. No son necesariamente los "
+                           f"{k} de mayor puntaje."})
+        return r
+
+    def _sugerencias(self, periodo: str, carrera: str, aprobadas, kw: dict, base: dict) -> tuple[list[dict], bool]:
+        """Relajaciones de UNA restricción que vuelven factible la búsqueda (cada una se verifica)."""
+        dias = list(kw.get("dias_bloqueados") or [])
+        requeridas = list(dict.fromkeys(kw.get("requeridas") or []))
+        opcionales = [list(o) if not isinstance(o, str) else [o, 1] for o in kw.get("opcionales") or []]
+        modos = {"preferidos": "obligatorio", "evitar": "obligatorio", **dict(kw.get("modo_profesores") or {})}
+        candidatas: list[tuple[str, dict]] = []
+        for d in dias:
+            candidatas.append((f"Permitir clases el {NOMBRES_DIAS[int(d)]}",
+                               {"dias_bloqueados": [x for x in dias if x != d]}))
+        if kw.get("hora_entrada") or kw.get("hora_salida"):
+            if kw.get("modo_horario", "obligatorio") == "obligatorio":
+                candidatas.append(("Tratar la hora de entrada/salida como preferencia",
+                                   {"modo_horario": "preferencia"}))
+            if kw.get("hora_entrada"):
+                candidatas.append(("Quitar la hora de entrada", {"hora_entrada": None}))
+            if kw.get("hora_salida"):
+                candidatas.append(("Quitar la hora de salida", {"hora_salida": None}))
+        if kw.get("creditos_min", CREDITOS_MIN) > CREDITOS_MIN:
+            candidatas.append((f"Bajar el mínimo a {CREDITOS_MIN} créditos", {"creditos_min": CREDITOS_MIN}))
+        if kw.get("creditos_max", CREDITOS_MAX) < CREDITOS_MAX:
+            candidatas.append((f"Subir el máximo a {CREDITOS_MAX} créditos", {"creditos_max": CREDITOS_MAX}))
+        if kw.get("profesores_evitar") and modos["evitar"] == "obligatorio":
+            candidatas.append(("Tratar los profesores a evitar como preferencia",
+                               {"modo_profesores": dict(modos, evitar="preferencia")}))
+        if kw.get("profesores_preferidos") and modos["preferidos"] == "obligatorio":
+            candidatas.append(("Tratar los profesores preferidos como preferencia",
+                               {"modo_profesores": dict(modos, preferidos="preferencia")}))
+        for n in kw.get("fijados") or []:
+            candidatas.append((f"No fijar el NRC {n}", {"fijados": [x for x in kw["fijados"] if x != n]}))
+        for c in requeridas:
+            candidatas.append((f"Hacer opcional {c}", {"requeridas": [x for x in requeridas if x != c],
+                                                       "opcionales": opcionales + [[c, 3]]}))
+        llenas = any((m or {}).get("llenas") for m in base.get("sin_opciones", {}).values())
+        if llenas and not kw.get("incluir_llenas"):
+            candidatas.append(("Incluir secciones sin cupo (tendrías que pedir sobrecupo)", {"incluir_llenas": True}))
+        sugerencias, completas, fin = [], True, time.monotonic() + 4  # tope total
+        for i, (descripcion, cambios) in enumerate(candidatas):
+            if i >= MAX_RELAJACIONES or time.monotonic() > fin:
+                completas = False
+                break
+            try:
+                r = self._generar(periodo, carrera, aprobadas, **dict(
+                    kw, **cambios, k=1, presupuesto_nodos=PRESUPUESTO_SUGERENCIA,
+                    tiempo_maximo_ms=TIEMPO_SUGERENCIA_MS))
+            except ErrorServicio:
+                continue
+            if r["horarios"]:
+                h = r["horarios"][0]
+                sugerencias.append({"id": f"s{len(sugerencias) + 1}", "descripcion": descripcion, "cambios": cambios,
+                                    "vista_previa": {"puntaje": h["puntaje"], "creditos": h["creditos"],
+                                                     "materias": [m["codigo"] for m in h["materias"]],
+                                                     "verificada": r["estado"] == "optimo"}})
+        return sugerencias, completas
+
+    @staticmethod
     def _franja(f) -> Meeting:
         try:
             if isinstance(f, dict):
@@ -550,24 +725,36 @@ class ServicioAcademico:
             raise ErrorServicio("INVALID_RANGE", f"franja inválida: {f!r}") from exc
 
     @staticmethod
-    def _agrupar(combos: list[Combinacion], periodo: str, codigo: str, meta) -> list[_Opcion]:
-        """Combinaciones con el mismo horario son equivalentes para el motor: queda la de más cupo."""
+    def _agrupar(combos: list[Combinacion], periodo: str, codigo: str, meta,
+                 preferidos: set[str] = frozenset(), evitar: set[str] = frozenset()) -> list[_Opcion]:
+        """Combinaciones con el mismo horario son equivalentes para el motor.
+
+        Representa al grupo la que no tiene profesores evitados, luego la de un profesor preferido
+        y luego la de más cupo; las demás quedan como equivalentes.
+        """
+        def preferida(c):
+            return any(d.casefold() in preferidos for s in c.secciones for d in s.docentes)
+
+        def evitada(c):
+            return any(s.docentes and all(d.casefold() in evitar for d in s.docentes) for s in c.secciones)
+
         grupos: dict[tuple, list[Combinacion]] = {}
         for c in combos:
             grupos.setdefault(tuple(s.reuniones for s in c.secciones), []).append(c)
         opciones = []
         for lista in grupos.values():
             lista.sort(key=lambda c: (
+                evitada(c), not preferida(c),
                 -min(s.disponibles if s.disponibles is not None else -1 for s in c.secciones), c.nrcs
             ))
             c = lista[0]
             reuniones = tuple(sorted(m for s in c.secciones for m in s.reuniones))
             oferta = Offering(periodo, SEPARADOR.join(c.nrcs), codigo, "/".join(s.paralelo for s in c.secciones),
                               " / ".join(sorted({d for s in c.secciones for d in s.docentes})), reuniones, *meta)
-            opciones.append(_Opcion(oferta, c, tuple(x.nrcs for x in lista[1:])))
+            opciones.append(_Opcion(oferta, c, tuple(x.nrcs for x in lista[1:]), preferida(c), evitada(c)))
         return opciones
 
-    def generar_horarios(self, periodo: str, carrera: str, aprobadas: Iterable[str] = (), *,
+    def _generar(self, periodo: str, carrera: str, aprobadas: Iterable[str] = (), *,
                          requeridas: Iterable[str] = (), opcionales: Iterable[str | tuple[str, int]] = (),
                          fijados: Iterable[str] = (), dias_bloqueados: Iterable[int] = (),
                          franjas_bloqueadas: Iterable = (), preferencias: dict | None = None,
@@ -577,7 +764,10 @@ class ServicioAcademico:
                          metodo: str = "branch_and_bound", incluir_llenas: bool = False,
                          ingles_exonerado: int = 0, exoneracion_posgrado: bool = False,
                          equivalencias: dict | None = None, nivel: str | None = None,
-                         presupuesto_nodos: int = PRESUPUESTO_NODOS) -> dict:
+                         presupuesto_nodos: int = PRESUPUESTO_NODOS, hora_entrada: str | None = None,
+                         hora_salida: str | None = None, modo_horario: str = "obligatorio",
+                         modo_profesores: dict | None = None, tiempo_maximo_ms: int = TIEMPO_MAXIMO_MS) -> dict:
+        inicio = time.monotonic()
         malla = self._malla(carrera)
         p = self._periodo(periodo)
         if metodo not in METODOS:
@@ -593,6 +783,15 @@ class ServicioAcademico:
         preferidos, evitar = _nombres(profesores_preferidos), _nombres(profesores_evitar)
         if preferidos & evitar:
             raise ErrorServicio("INVALID_TEACHERS", "un profesor no puede estar a la vez en preferidos y evitar")
+        modos = {"preferidos": "obligatorio", "evitar": "obligatorio", **dict(modo_profesores or {})}
+        if set(modos) != {"preferidos", "evitar"} or not set(modos.values()) <= set(MODOS_PROFESORES):
+            raise ErrorServicio("INVALID_TEACHERS", f"modo_profesores: preferidos/evitar en {MODOS_PROFESORES}")
+        if modo_horario not in MODOS_PROFESORES:
+            raise ErrorServicio("INVALID_RANGE", f"modo_horario debe ser uno de {MODOS_PROFESORES}")
+        if isinstance(tiempo_maximo_ms, bool) or not isinstance(tiempo_maximo_ms, int):
+            raise ErrorServicio("INVALID_RANGE", "tiempo_maximo_ms debe ser entero")
+        tiempo = min(max(tiempo_maximo_ms, TIEMPO_LIMITES_MS[0]), TIEMPO_LIMITES_MS[1])
+        ventana = self._ventana(hora_entrada, hora_salida)
         usadas, ignoradas, cumplidos = self._aprobadas(malla, aprobadas, ingles_exonerado, exoneracion_posgrado,
                                                        equivalencias)
         reporte = malla.reglas.report(carrera, cumplidos)
@@ -641,14 +840,16 @@ class ServicioAcademico:
         ofertas: list[Offering] = []
         sin_opciones, sin_verificar = {}, []
         for c in pedidas:
-            utiles, descartes, avisos = self._secciones_utiles(periodo, c, carrera, incluir_llenas=incluir_llenas,
-                                                               fijados=fijados, nivel=nivel, evitar=evitar)
-            combos, estado = self._combinaciones(utiles, fijados, preferidos)
+            utiles, descartes, avisos = self._secciones_utiles(
+                periodo, c, carrera, incluir_llenas=incluir_llenas, fijados=fijados, nivel=nivel,
+                evitar=evitar if modos["evitar"] == "obligatorio" else set())
+            combos, estado = self._combinaciones(utiles, fijados,
+                                                 preferidos if modos["preferidos"] == "obligatorio" else set())
             for n in fijados:
                 if nrc_validos[n].codigo == c and not any(n in x.nrcs for x in combos):
                     raise ErrorServicio("NO_LINKED_COMPONENTS",
                                         f"el NRC fijado {n} no tiene componentes vinculados disponibles")
-            lista = self._agrupar(combos, periodo, c, meta)
+            lista = self._agrupar(combos, periodo, c, meta, preferidos, evitar)
             if not lista:
                 sin_opciones[c] = dict(descartes, vinculacion=estado)
             sin_verificar.extend(a for a in avisos if a not in sin_verificar)
@@ -666,26 +867,38 @@ class ServicioAcademico:
                         if o.oferta.course_code == c and any(n in fijados for n in o.combinacion.nrcs)]
             if len(elegidos) == 1:
                 pins.append((c, elegidos[0]))
+        prefs = self._preferencias(preferencias)
+        if ventana and modo_horario == "preferencia":
+            prefs = replace(prefs, avoided_ranges=prefs.avoided_ranges + ventana)
+        if preferidos and modos["preferidos"] == "preferencia":
+            prefs = replace(prefs, preferred_nrcs=frozenset(n for n, o in opciones.items() if o.preferida))
+        if evitar and modos["evitar"] == "preferencia":
+            prefs = replace(prefs, avoided_nrcs=frozenset(n for n, o in opciones.items() if o.evitada))
+        bloqueadas = tuple(self._franja(f) for f in franjas_bloqueadas)
+        if ventana and modo_horario == "obligatorio":
+            bloqueadas += ventana
         try:
             solicitud = ScheduleRequest(
                 term=periodo, career_id=carrera, required_courses=tuple(requeridas), optional_courses=tuple(opc),
                 pinned=tuple(pins),
                 constraints=Constraints(max_credits=creditos_max * ESCALA + n_cero, min_credits=creditos_min * ESCALA,
                                         blocked_days=frozenset(int(d) for d in dias_bloqueados),
-                                        blocked_ranges=tuple(self._franja(f) for f in franjas_bloqueadas)),
-                preferences=self._preferencias(preferencias), max_results=k)
+                                        blocked_ranges=bloqueadas),
+                preferences=prefs, max_results=k)
             elegibles, indice_nrc = prepare_scheduling(_VistaProgramable(programables), indice, usadas, ofertas,
                                                        solicitud)
-            estado_busqueda = "optimo"
+            estado_busqueda, motivo_parcial = "optimo", None
             try:
-                resultados, estadisticas = self._buscar(solicitud, elegibles, metodo, presupuesto_nodos)
-            except _BusquedaExcedida:
+                resultados, estadisticas = self._buscar(solicitud, elegibles, metodo, presupuesto_nodos,
+                                                        inicio + 0.7 * tiempo / 1000)
+            except _BusquedaExcedida as corte:
                 # Repetir con menos opciones por materia: resultados válidos, sin garantía de ser los mejores.
-                estado_busqueda = "parcial"
+                estado_busqueda, motivo_parcial = "parcial", corte.motivo
                 reducidas = [type(e)(e.course_code, e.credits, self._reducir(e.offerings, fijados))
                              for e in elegibles]
                 try:
-                    resultados, estadisticas = self._buscar(solicitud, reducidas, metodo, presupuesto_nodos)
+                    resultados, estadisticas = self._buscar(solicitud, reducidas, metodo, presupuesto_nodos,
+                                                            inicio + tiempo / 1000)
                 except _BusquedaExcedida:
                     raise ErrorServicio(
                         "SEARCH_LIMIT",
@@ -711,6 +924,9 @@ class ServicioAcademico:
                 raise RuntimeError("el motor devolvió un horario fuera del rango de créditos")
             salida.append({
                 "posicion": pos, "puntaje": r.score, "creditos": creditos,
+                "resumen": _resumen([s for o in elegidas for s in o.combinacion.secciones]),
+                "profesores_evitados": sorted({d for o in elegidas if o.evitada for s in o.combinacion.secciones
+                                               for d in s.docentes if d.casefold() in evitar}),
                 "explicacion": [{"termino": t.name, "valor": t.raw_value, "peso": t.weight, "puntos": t.points}
                                 for t in r.explanations],
                 "profesores_preferidos": sorted({d for o in elegidas for s in o.combinacion.secciones
@@ -727,9 +943,15 @@ class ServicioAcademico:
                 "estadisticas": estadisticas,
                 "estado_descripcion": ("Óptimos verificados: la búsqueda exploró todas las combinaciones."
                                        if estado_busqueda == "optimo" else
-                                       f"Parciales: la búsqueda completa superó {presupuesto_nodos} nodos; se repitió "
-                                       f"con {OPCIONES_REDUCIDAS} opciones por materia. Son horarios válidos, pero "
-                                       "puede haber mejores."),
+                                       "Parciales: la búsqueda completa superó "
+                                       + (f"{presupuesto_nodos} nodos" if motivo_parcial == "nodos" else
+                                          f"el tiempo máximo ({tiempo} ms)")
+                                       + f"; se repitió con {OPCIONES_REDUCIDAS} opciones por materia. Son horarios "
+                                       "válidos, pero puede haber mejores."),
+                "motivo_parcial": motivo_parcial, "duracion_ms": round((time.monotonic() - inicio) * 1000),
+                "modos": {"profesores_preferidos": modos["preferidos"], "profesores_evitar": modos["evitar"],
+                          "horario": modo_horario},
+                "ventana": {"hora_entrada": hora_entrada, "hora_salida": hora_salida} if ventana else None,
                 "creditos": {"min": creditos_min, "max": creditos_max}, "sugeridas": sugeridas,
                 "pedidas": {"requeridas": requeridas, "opcionales": [list(o) for o in opc]},
                 "ignoradas": ignoradas, "sin_opciones": sin_opciones, "restricciones_sin_verificar": sin_verificar,
@@ -740,9 +962,9 @@ class ServicioAcademico:
         return creditos * ESCALA if creditos > 0 else 1
 
     @staticmethod
-    def _buscar(solicitud, elegibles, metodo: str, presupuesto: int):
+    def _buscar(solicitud, elegibles, metodo: str, presupuesto: int, vence: float | None = None):
         problema = build_problem(solicitud, elegibles)
-        estadisticas = _Presupuesto(presupuesto)
+        estadisticas = _Presupuesto(presupuesto, vence)
         if metodo == "backtracking":
             # Igual que generate_schedules(generator="backtracking", selector="heap"), con presupuesto.
             combos = generate_backtracking(problema, estadisticas)
@@ -830,4 +1052,31 @@ class ServicioAcademico:
                               "mensaje": f"{creditos} créditos; deben ser entre {CREDITOS_MIN} y {CREDITOS_MAX}"})
         return {"periodo": periodo, "carrera": carrera, "valido": not problemas, "creditos": creditos,
                 "secciones": [_seccion(s) for s in secciones], "problemas": problemas,
-                "restricciones_sin_verificar": avisos}
+                "restricciones_sin_verificar": avisos, "resumen": _resumen(secciones),
+                "alternativas": self._alternativas(periodo, carrera, secciones, problemas, nivel)}
+
+    def _alternativas(self, periodo: str, carrera: str, secciones: list[Seccion], problemas: list[dict],
+                      nivel: str | None) -> dict[str, list[dict]]:
+        """Para cada materia con cruce, sin cupo, restricción o sin horario: combinaciones de la misma
+        materia (con cupo, sin restricción, vinculadas) que no se cruzan con el resto de la selección.
+
+        Solo se proponen; el constructor las aplica cuando el usuario elige una.
+        """
+        tipos = {"cruce", "sin_cupo", "restriccion", "sin_horario", "no_vinculados", "componente_repetido"}
+        por_nrc = {s.nrc: s for s in secciones}
+        afectadas = list(dict.fromkeys(por_nrc[n].codigo for pr in problemas if pr["tipo"] in tipos
+                                       for n in pr["nrcs"] if n in por_nrc))
+        salida = {}
+        for codigo in afectadas[:MAX_PEDIDAS]:
+            resto = [m for x in secciones if x.codigo != codigo for m in x.reuniones]
+            utiles, _, _ = self._secciones_utiles(periodo, codigo, carrera, incluir_llenas=False, fijados=set(),
+                                                  nivel=nivel, evitar=set())
+            combos, _ = self._combinaciones(utiles, set(), set())
+            actuales = {x.nrc for x in secciones if x.codigo == codigo}
+            libres = [c for c in combos if set(c.nrcs) != actuales
+                      and not _se_cruzan([m for x in c.secciones for m in x.reuniones], resto)]
+            libres.sort(key=lambda c: (-min(x.disponibles if x.disponibles is not None else -1 for x in c.secciones),
+                                       c.nrcs))
+            salida[codigo] = [{"nrcs": list(c.nrcs), "secciones": [_seccion(x) for x in c.secciones]}
+                              for c in libres[:3]]
+        return salida

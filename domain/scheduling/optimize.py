@@ -14,6 +14,8 @@ valida para cualquier signo de peso):
 - gap_minutes: [0, 7*1440] (agregar clases puede reducir los huecos; cota debil a proposito).
 - preferred / avoided: [valor actual, actual + maximo posible de cada materia restante].
 - optional_priority: [actual, actual + prioridades de las opcionales restantes].
+- docentes (bloque 3): puntos actuales + suma, por materia restante, de max(0, mejor opción), donde
+  una opción vale w_teacher si es de un docente preferido y -w_avoided_teacher si es de uno evitado.
 El puntaje final de cada hoja se calcula con ``score_schedule`` (mismo codigo que el candidato A).
 """
 
@@ -41,21 +43,28 @@ def _build_bound(problem: Problem):
     p = problem.preferences
     slots = problem.slots
     n = len(slots)
-    infos: dict[str, tuple[frozenset[int], int, int]] = {}
+
+    def teacher_points(nrc: str) -> int:
+        return ((p.w_teacher if nrc in p.preferred_nrcs else 0)
+                - (p.w_avoided_teacher if nrc in p.avoided_nrcs else 0))
+
+    infos: dict[str, tuple[frozenset[int], int, int, int]] = {}
     for s in slots:
         for o in s.options:
             infos[o.nrc] = (
                 frozenset(m.day for m in o.meetings),
                 sum(_overlap_minutes(m, r) for m in o.meetings for r in p.preferred_ranges),
                 sum(_overlap_minutes(m, r) for m in o.meetings for r in p.avoided_ranges),
+                teacher_points(o.nrc),
             )
-    pref_suf, avoid_suf, prio_suf, credit_suf = ([0] * (n + 1) for _ in range(4))
+    pref_suf, avoid_suf, prio_suf, credit_suf, teacher_suf = ([0] * (n + 1) for _ in range(5))
     for i in range(n - 1, -1, -1):
         s = slots[i]
         pref_suf[i] = pref_suf[i + 1] + max((infos[o.nrc][1] for o in s.options), default=0)
         avoid_suf[i] = avoid_suf[i + 1] + max((infos[o.nrc][2] for o in s.options), default=0)
         prio_suf[i] = prio_suf[i + 1] + (s.priority if s.optional else 0)
         credit_suf[i] = credit_suf[i + 1] + s.credits
+        teacher_suf[i] = teacher_suf[i + 1] + max(0, max((infos[o.nrc][3] for o in s.options), default=0))
 
     w_free = p.w_free_day if p.free_day is not None else 0
     w_days = -p.w_days if p.minimize_days else 0
@@ -64,9 +73,11 @@ def _build_bound(problem: Problem):
     w_avoid = -p.w_avoided if p.avoided_ranges else 0
     w_prio = p.w_priority
 
-    def bound(days: frozenset[int], pref: int, avoid: int, prio: int, i: int) -> int:
+    def bound(days: frozenset[int], pref: int, avoid: int, prio: int, i: int, teacher: int = 0) -> int:
         free_hi = 0 if (p.free_day is None or p.free_day in days) else 1
         return (
+            teacher + teacher_suf[i]
+            +
             max(0, w_free * free_hi)
             + max(w_days * len(days), w_days * 7)
             + max(0, w_gaps * _MAX_GAP_MINUTES)
@@ -98,7 +109,7 @@ def best_schedules_bnb(
     heap = BoundedHeap(problem.max_results, st)
     chosen: list[Offering] = []
 
-    def rec(i: int, credits: int, days: frozenset[int], pref: int, avoid: int, prio: int) -> None:
+    def rec(i: int, credits: int, days: frozenset[int], pref: int, avoid: int, prio: int, tp: int) -> None:
         st.nodes += 1
         if credits + credit_suf[i] < problem.min_credits:
             return
@@ -119,33 +130,33 @@ def best_schedules_bnb(
                     break
             if clash:
                 continue
-            d, pf, av = infos[off.nrc]
-            nd, npf, nav, npr = days | d, pref + pf, avoid + av, prio + slot.priority
+            d, pf, av, tpo = infos[off.nrc]
+            nd, npf, nav, npr, ntp = days | d, pref + pf, avoid + av, prio + slot.priority, tp + tpo
             st.bounds += 1
-            b = bound(nd, npf, nav, npr, i + 1)
+            b = bound(nd, npf, nav, npr, i + 1, ntp)
             if _audit is not None:
                 _audit.append((tuple(o.nrc for o in chosen) + (off.nrc,), i + 1, b))
-            children.append((b, off.nrc, off, nd, npf, nav, npr))
+            children.append((b, off.nrc, off, nd, npf, nav, npr, ntp))
         if slot.optional:
             st.bounds += 1
-            b = bound(days, pref, avoid, prio, i + 1)
+            b = bound(days, pref, avoid, prio, i + 1, tp)
             if _audit is not None:
                 _audit.append((tuple(o.nrc for o in chosen), i + 1, b))
-            children.append((b, "", None, days, pref, avoid, prio))
+            children.append((b, "", None, days, pref, avoid, prio, tp))
         children.sort(key=lambda c: (-c[0], c[1]))
-        for b, _, off, nd, npf, nav, npr in children:
+        for b, _, off, nd, npf, nav, npr, ntp in children:
             th = heap.threshold()
             if th is not None and b < th:  # estricto: con empate no se poda
                 st.pruned += 1
                 break  # hijos ordenados por cota decreciente: el resto tampoco entra
             if off is None:
-                rec(i + 1, credits, nd, npf, nav, npr)
+                rec(i + 1, credits, nd, npf, nav, npr, ntp)
             else:
                 chosen.append(off)
-                rec(i + 1, credits + slot.credits, nd, npf, nav, npr)
+                rec(i + 1, credits + slot.credits, nd, npf, nav, npr, ntp)
                 chosen.pop()
 
-    rec(0, 0, frozenset(), 0, 0, 0)
+    rec(0, 0, frozenset(), 0, 0, 0, 0)
     return heap.best_first()
 
 

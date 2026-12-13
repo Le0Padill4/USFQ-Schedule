@@ -71,6 +71,11 @@ tr.sel td { background: var(--red-soft); }
 .resultado { border-left: 4px solid var(--black); }
 
 .estado-carga { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.estado-carga #cancelar { margin-left: auto; }
+.alternativas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.sugerencias { list-style: none; padding: 0; display: grid; gap: 8px; }
+.sugerencias li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 8px 12px; }
 .spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--red); border-radius: 50%; animation: gira .8s linear infinite; }
 @keyframes gira { to { transform: rotate(360deg); } }
 .estado-vacio { text-align: center; color: var(--muted); }
