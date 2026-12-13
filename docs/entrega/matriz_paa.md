@@ -41,8 +41,8 @@
 
 | Requisito | Evidencia | Archivo | PR | Commit | Prueba realizada | Estado |
 |---|---|---|---|---|---|---|
-| CI | 10 workflows: `ci`, `i1-contract-docs`, `i1-periodo`, `i2-python-tests`, `i3-web`, `mcp`, `paa-calidad`, `python-all`, `u2-postgres`, `u4-e2e-real` | `.github/workflows/` | varios | `dad7611` | #62: 13/13 checks en verde; en `main`, los 5 workflows que corren con push, en verde | Cumple |
-| Artefacto generado por el pipeline (APK o build web) | `scripts/entrega/empaquetar.sh` genera un ZIP del commit con su SHA-256, a mano | `docs/entrega/release_v1.0.md` | `release/v1.0` | — | — | Parcial: ningún workflow produce el artefacto de la aplicación; los `upload-artifact` suben capturas, cobertura y registros |
+| CI | 11 workflows: `artefacto`, `ci`, `i1-contract-docs`, `i1-periodo`, `i2-python-tests`, `i3-web`, `mcp`, `paa-calidad`, `python-all`, `u2-postgres`, `u4-e2e-real` | `.github/workflows/` | varios | `dad7611` | #62: 13/13 checks en verde; en `main`, los 5 workflows que corren con push, en verde | Cumple |
+| Artefacto generado por el pipeline (APK o build web) | El workflow `artefacto.yml` ejecuta `scripts/entrega/empaquetar.sh` en cada PR, verifica la suma SHA-256 y los archivos clave, y sube el ZIP. Con un tag `v*` lo adjunta al release | `.github/workflows/artefacto.yml` | #64 | `c142dee` | [Run 48122811268](https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48122811268) en verde: artefacto `usfq-schedule-v1.0-db611c822cf0` (4,9 MB) | Cumple; la subida al release se comprueba al crear el tag `v1.0` |
 | Capturas del CI en `evidencias/` | Índice con los runs de `main`, los checks de #62 y la protección de `main`, y enlaces a las demás evidencias | `evidencias/README.md` | este PR | — | Consultas a la API de GitHub del 8 de diciembre | Parcial: faltan las capturas de pantalla de Actions, de la protección y del release |
 | Linter | Ruff con la configuración del repositorio | `ruff.toml` | #45 | `f3978ad` | `ruff check .`: sin errores | Cumple |
 | Cobertura | Cobertura de ramas sobre `services`, `scripts/dev`, `scripts/oferta`, `scripts/auditoria` y los scripts del skill, con umbral del 80 % | `.github/workflows/paa-calidad.yml` | #45 | `cb28492` | **80,0 %** local en `release/v1.0`. Exclusiones: `domain/` (cubierto por las pruebas de Estructuras de Datos), `api/` y `persistence/` (cubiertos por `integration_tests` y los E2E, fuera de la medición); `verificar_publicacion.py` da 0 % porque solo se ejecuta con el catálogo privado | Cumple, justo en el umbral |
@@ -87,7 +87,7 @@
 | Documentación técnica | Arquitectura, API, MCP, asistente, seguridad, contratos, estado y plan | `docs/` | Cumple |
 | Licencia | MIT propuesta para el código propio | `LICENSE` | Pendiente (humano): aprobación de Le0Padill4, Soaks2112 y josef3883 |
 | Créditos | Autores, exclusiones, dependencias y marcas | `NOTICE.md`, `docs/licencias_y_procedencia.md` | Cumple; la procedencia del GIF de Gastón está **sin documentar** |
-| Artefacto | Archivo reproducible del commit candidato, con instrucciones y suma SHA-256 | `docs/entrega/release_v1.0.md` | Cumple; se regenera sobre el commit fusionado |
+| Artefacto | ZIP reproducible del commit con su suma SHA-256, generado por `artefacto.yml` | `docs/entrega/release_v1.0.md`, `.github/workflows/artefacto.yml` | Cumple; el workflow lo adjunta al release al crear el tag |
 | Release | Fusionado en `main` (#62) con el CI en verde; notas preparadas | `docs/entrega/release_v1.0.md` | Pendiente (humano): no hay tag `v1.0` ni release en GitHub (consultado el 8 de diciembre) |
 | Demo | Guion de 17 pasos y preguntas técnicas | `docs/guion_demo.md`, `docs/defensa_preguntas.md` | Cumple |
 | Video de respaldo | Procedimiento exacto de grabación | `docs/guion_demo.md` | **Pendiente (humano): el video no existe** |
@@ -100,7 +100,7 @@
 | README con descripción, instalación, ejecución y capturas | Cumple | `README.md` |
 | `spec/` con requisitos, criterios de aceptación y escenarios | Cumple | R1–R27 y 109 escenarios |
 | `docs/arquitectura.md` con diagrama y decisiones | Cumple | Incluye el patrón y la decisión frente a Flutter |
-| Pruebas automatizadas y CI en verde; artefacto generado | Parcial | CI en verde; el artefacto se genera a mano, no en el pipeline |
+| Pruebas automatizadas y CI en verde; artefacto generado | Cumple | CI en verde; `artefacto.yml` genera el ZIP en cada PR (#64) |
 | Al menos un servidor MCP usado o construido, en `docs/mcp.md` | Cumple | `servidor_mcp/` |
 | Un elemento del bloque avanzado con evidencia | Cumple | Agent Skill; activación automática sin medir |
 | `docs/seguridad.md` y ningún secreto en el historial | Cumple | Escaneo de 276 revisiones |
@@ -118,7 +118,7 @@
    - escribir su reflexión individual en la retrospectiva.
 2. **Ambos:**
    - aprobar `LICENSE` y `NOTICE.md` (con josef3883);
-   - crear el tag `v1.0` y publicar el release con el artefacto, idealmente generado por un workflow.
+   - crear el tag `v1.0` y publicar el release; `artefacto.yml` le adjunta el ZIP y su `.sha256`.
 3. **Equipo:**
    - guardar en el repositorio la constancia escrita de la solicitud del profesor sobre los nombres de los docentes;
    - documentar el autor del GIF de Gastón;

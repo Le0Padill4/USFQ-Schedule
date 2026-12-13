@@ -1,0 +1,81 @@
+name: Artefacto de la aplicación
+
+# Genera el artefacto de la aplicación (ZIP de los archivos versionados y su SHA-256) con
+# scripts/entrega/empaquetar.sh. En los PR y a mano solo lo sube como artefacto del run;
+# con un tag v* o un release publicado, además lo adjunta al release de ese tag.
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artefacto-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  empaquetar:
+    name: empaquetar
+    runs-on: ubuntu-latest
+    outputs:
+      nombre: ${{ steps.zip.outputs.nombre }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generar el ZIP y su SHA-256
+        id: zip
+        env:
+          ES_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ "$ES_TAG" = "true" ]; then export USFQ_VERSION="$TAG"; fi
+          bash scripts/entrega/empaquetar.sh HEAD dist
+          zips=(dist/*.zip)
+          [ "${#zips[@]}" -eq 1 ] || { echo "Se esperaba un solo ZIP" >&2; exit 1; }
+          echo "nombre=$(basename "${zips[0]}" .zip)" >> "$GITHUB_OUTPUT"
+      - name: Verificar la suma y el contenido
+        run: |
+          cd dist
+          sha256sum -c ./*.zip.sha256
+          unzip -Z1 ./*.zip > contenido.txt
+          for f in README.md LICENSE NOTICE.md .env.example public/index.html api/main.py; do
+            grep -q "^usfq-schedule-[^/]*/${f}$" contenido.txt || { echo "Falta ${f} en el artefacto" >&2; exit 1; }
+          done
+          rm contenido.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.zip.outputs.nombre }}
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  publicar:
+    name: adjuntar al release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: empaquetar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.empaquetar.outputs.nombre }}
+          path: dist
+      - name: Subir el ZIP y su SHA-256 al release del tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip dist/*.zip.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/*.zip dist/*.zip.sha256 --repo "$GITHUB_REPOSITORY" \
+              --draft --verify-tag --title "USFQ Schedule $TAG" \
+              --notes "Borrador creado por el workflow del artefacto. Completar con docs/entrega/release_v1.0.md antes de publicarlo."
+          fi

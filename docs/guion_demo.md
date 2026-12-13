@@ -65,7 +65,7 @@ python scripts/mcp/cliente_registro.py /tmp/demo.jsonl listar
 | 10:00–10:40 | I1 | **12. Agent Skill** | `validar_catalogo.py` sobre el fixture con defectos (código 1); `evaluar.py` da 19/19; la comparación con y sin el skill y su límite (una ejecución). |
 | 10:40–11:20 | I1 / I2 | **13. Investigación** | Playwright y la navegación asíncrona; MCP y anyio; Gastón sin LLM; PostgreSQL y autenticación (`docs/investigacion.md`). |
 | 11:20–12:10 | I2 | **14. Arquitectura** | Diagrama de `docs/arquitectura.md`: web → FastAPI → `ServicioAcademico` → `domain/`; repositorio → PostgreSQL con snapshots; MCP y Gastón sobre el mismo snapshot. SDD (R1–R27) y BDD (109 escenarios). |
-| 12:10–12:50 | I2 | **15. CI/CD** | 10 workflows; `u4-e2e-real` levanta Compose, ejecuta la aceptación, los E2E y el reinicio; `paa-calidad` (cobertura ≥ 80 %); `mcp`. |
+| 12:10–12:50 | I2 | **15. CI/CD** | 11 workflows; `artefacto` genera el ZIP del release; `u4-e2e-real` levanta Compose, ejecuta la aceptación, los E2E y el reinicio; `paa-calidad` (cobertura ≥ 80 %); `mcp`. |
 | 12:50–13:30 | I1 | **16. Seguridad** | Origin, CSRF, límites, aislamiento, `textContent`, rol MCP de lectura, rol `usfq_api` (`SQLSTATE 42501`) y `pip-audit` sin avisos. |
 | 13:30–14:30 | Ambos | **17. Errores reales corregidos** | Teoría y ejercicio libres antes de «Agrupado con»; MCP con 8 generaciones activas sobre un límite de 2; vista vieja activa en la transición de rutas (sin subir el timeout); adaptador permisivo (13/13 frente a 4/13); catálogo sintético en producción y su restauración (#61). |
 | 14:30–15:00 | Ambos | **Cierre** | Qué está verificado, qué falta (aprobaciones, video) y quién hizo qué. |

@@ -46,17 +46,21 @@ USFQ Schedule es un planificador académico para 1CMP y 1MAC de la USFQ, con el 
 
 ## Artefacto
 
-Se genera con `bash scripts/entrega/empaquetar.sh <commit>`.
-- **Contenido:** un ZIP con todos los archivos versionados de ese commit y su suma SHA-256.
+Lo genera el pipeline: el workflow [`artefacto.yml`](../../.github/workflows/artefacto.yml) ejecuta `scripts/entrega/empaquetar.sh`. También se puede generar a mano con `bash scripts/entrega/empaquetar.sh <commit> [directorio]`.
+- **Contenido:** un ZIP con todos los archivos versionados del commit y su suma SHA-256. La web no tiene paso de compilación, así que el build web son esos archivos.
 - **Exclusiones:** el script **no** incluye `.env`, credenciales, `data/privado/`, bases de datos ni el catálogo autorizado, y falla si detecta uno de esos archivos.
+- **Nombre:** `usfq-schedule-<versión>-<sha de 12 caracteres>.zip`. La versión sale de `USFQ_VERSION` (por defecto `v1.0`); el workflow usa el nombre del tag.
+
+| Cuándo | Qué hace el workflow |
+|---|---|
+| Cada PR y ejecución manual | Genera el ZIP, verifica la suma y los archivos clave, y lo sube como artefacto del run (30 días) |
+| Push de un tag `v*` o release publicado | Además adjunta el ZIP y su `.sha256` al release del tag; si el release no existe, crea un borrador |
 
 | Artefacto | Commit | SHA-256 |
 |---|---|---|
-| `usfq-schedule-v1.0-<sha>.zip` | Candidato: ver la sección «Artefacto del candidato» | Se registra al generarlo |
+| `usfq-schedule-v1.0-<sha>.zip` | El commit de `main` que se etiquete `v1.0` | Lo publica el workflow en el archivo `.sha256` del release |
 
-**Se regenera** sobre el commit etiquetado de `main` antes de adjuntarlo al release.
-
-**Brecha frente al enunciado.** La sección 4.1 (semana 9) pide que el pipeline entregue el artefacto (APK o build web). Hoy el ZIP se genera a mano con este script, y ningún workflow lo produce: los `upload-artifact` actuales solo suben capturas, cobertura y registros. La web no tiene paso de compilación, así que el build web son los archivos versionados.
+**Para publicar:** crear el tag `v1.0` sobre el commit aprobado de `main` (por ejemplo, con `gh release create v1.0 --target main --notes-file …`). El workflow adjunta el artefacto al release.
 
 **Instrucciones.**
 - **Instalación:** las del `README.md` (modo desarrollo, Docker Compose o API con un PostgreSQL existente).
@@ -64,7 +68,7 @@ Se genera con `bash scripts/entrega/empaquetar.sh <commit>`.
 
 ### Artefacto del candidato
 
-Se completa al empaquetar el commit candidato. Ver el informe de cierre de I1 en el PR definitivo.
+El workflow genera un artefacto en cada PR. El primero fue `usfq-schedule-v1.0-db611c822cf0.zip` (4,9 MB) en el [run 48122811268](https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48122811268) de #64. El artefacto del release es el que el workflow adjunta al crear el tag `v1.0`.
 
 ## Créditos
 
