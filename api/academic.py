@@ -14,6 +14,7 @@ from api.app import TimeRange
 from api.client_ip import client_ip
 from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes
 from persistence.repository import CatalogRepository
+from api import observabilidad as obs
 
 class Input(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -57,9 +58,24 @@ class Message(Input):
 class ApiFailure(Exception):
     def __init__(self,code,status=400,details=None): self.code,self.status,self.details=code,status,details
 
-def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False,catalog_source,academic_term):
+class _LimiteMemoria:
+    """Ventana de 1 minuto por instancia; solo para previews de solo lectura (no pueden escribir en PostgreSQL)."""
+    def __init__(self): self._lock=threading.Lock(); self._eventos={}
+    def permitir(self,clave,maximo):
+        import time
+        ahora=time.monotonic()
+        with self._lock:
+            recientes=[t for t in self._eventos.get(clave,[]) if ahora-t<60]
+            if len(recientes)>=maximo:
+                self._eventos[clave]=recientes; return False
+            recientes.append(ahora); self._eventos[clave]=recientes
+            if len(self._eventos)>10000: self._eventos.clear()
+            return True
+
+def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False,catalog_source,academic_term,read_only=False):
     router=APIRouter(prefix='/api/v1'); repo=CatalogRepository(engine)
     generation_slots=threading.BoundedSemaphore(2)
+    memoria=_LimiteMemoria()
     @app.exception_handler(ApiFailure)
     async def api_failure(request,exc):
         from api.app import error
@@ -70,6 +86,9 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     def rate_limit(principal,maximum):
         key=hmac.new(rate_secret,principal.encode(),hashlib.sha256).hexdigest()
+        if read_only:
+            if not memoria.permitir(key,maximum): raise ApiFailure('TOO_MANY_ATTEMPTS',429)
+            return
         with engine.begin() as c:
             c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:key,2))'),{'key':key})
             count=c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:key AND attempted_at>now()-interval '1 minute'"),{'key':key}).scalar_one()
@@ -166,25 +185,35 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) not in (None,[],False)}
         rate_limit('generate:'+str(uid),5)
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
+        reloj=obs.Cronometro()
         try:
             result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'])
             for result_schedule in result['horarios']:
                 result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
+            obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,
+                          metodo_busqueda=result['metodo'],resultado=result['estado'],horarios=len(result['horarios']),
+                          materias=len(result['pedidas']['requeridas'])+len(result['pedidas']['opcionales']),
+                          nodos=result['estadisticas']['nodos'])
             return result
+        except ErrorServicio as exc:
+            obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,resultado='error',codigo=exc.codigo)
+            raise
         finally:
             generation_slots.release()
 
-    def list_schedules(uid):
+    def list_schedules(uid,schedule_id=None):
+        # Una sola consulta (sin N+1): los NRC de cada horario se agregan en PostgreSQL.
         with engine.connect() as c:
             rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
-                                "(s.status!='published' OR s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term)) AS historical "
+                                "(s.status!='published' OR s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term)) AS historical, "
+                                "COALESCE(array_agg(o.nrc ORDER BY o.nrc) FILTER (WHERE o.nrc IS NOT NULL), CAST(ARRAY[] AS text[])) AS nrcs "
                                 "FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
-                                "WHERE h.user_id=:uid ORDER BY h.created_at DESC"),{'uid':uid,'source':catalog_source,'term':academic_term}).mappings().all()
-            out=[]
-            for row in rows:
-                nrcs=c.execute(text('SELECT nrc FROM saved_schedule_offering WHERE schedule_id=:id ORDER BY nrc'),{'id':row['id']}).scalars().all()
-                out.append({'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':nrcs,'origen':row['origin'],'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical']})
-            return out
+                                "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id "
+                                "WHERE h.user_id=:uid AND (CAST(:sid AS uuid) IS NULL OR h.id=CAST(:sid AS uuid)) "
+                                "GROUP BY h.id,s.id ORDER BY h.created_at DESC"),
+                           {'uid':uid,'source':catalog_source,'term':academic_term,'sid':schedule_id}).mappings().all()
+            return [{'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':list(row['nrcs']),'origen':row['origin'],
+                     'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical']} for row in rows]
     @router.get('/me/schedules')
     def schedules(request:Request): return list_schedules(identity(request))
     @router.post('/me/schedules',status_code=201)
@@ -204,14 +233,14 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             schedule_id=uuid.uuid4()
             c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,:score)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen,'score':score})
             for nrc in body.nrcs: c.execute(text('INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:sid,:nrc)'),{'id':schedule_id,'sid':snap['id'],'nrc':nrc})
-        return next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
+        return list_schedules(uid,schedule_id)[0]
     @router.get('/me/schedules/{schedule_id}')
     def get_schedule(schedule_id:uuid.UUID,request:Request):
         uid=identity(request)
         with engine.connect() as c:
             sid=c.execute(text('SELECT snapshot_id FROM saved_schedule WHERE id=:id AND user_id=:uid'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
         if sid is None: raise ApiFailure('NOT_FOUND',404)
-        item=next(x for x in list_schedules(uid) if x['id']==str(schedule_id))
+        item=list_schedules(uid,schedule_id)[0]
         active=repo.published_snapshot(item['periodo'],catalog_source)
         item['historico']=item['historico'] or active is None or active['id'] != sid
         if item['historico']:

@@ -8,6 +8,14 @@ import {
 } from "./ui.js";
 
 const app = document.getElementById("app");
+
+// Logo con respaldo de texto, sin manejadores en línea (la CSP solo permite scripts del mismo origen).
+const logo = document.getElementById("logo");
+const mostrarMarca = () => { logo.hidden = true; document.getElementById("wordmark").hidden = false; };
+if (logo) {
+  logo.addEventListener("error", mostrarMarca);
+  if (logo.complete && logo.naturalWidth === 0) mostrarMarca();
+}
 const nav = document.getElementById("nav");
 const chip = document.getElementById("user-chip");
 

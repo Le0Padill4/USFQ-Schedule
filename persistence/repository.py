@@ -1,7 +1,23 @@
 """Read-only access to published catalogs; algorithms stay in services/domain."""
+import threading
+import time
+from collections import OrderedDict
+
 from sqlalchemy import text
 
 CATALOG_SOURCES = ('synthetic', 'authorized')
+
+# Un snapshot publicado es inmutable: su catálogo de servicio se construye una vez por instancia
+# y se reutiliza. La clave incluye la URL de la base (sin credenciales) y el digest del snapshot,
+# así que una base recreada que reutilice el mismo id nunca recibe un catálogo ajeno.
+_CACHE_MAXIMO = 2
+_cache: "OrderedDict[tuple, object]" = OrderedDict()
+_cache_lock = threading.Lock()
+
+
+def limpiar_cache():
+    with _cache_lock:
+        _cache.clear()
 
 class CatalogRepository:
     def __init__(self,engine): self.engine=engine
@@ -83,9 +99,28 @@ class CatalogRepository:
         return self._build_service_catalog(mallas,oferta)
 
     def service_catalog_snapshot(self,snapshot_id):
+        digest=self._rows("SELECT digest FROM catalog_snapshot WHERE id=:id AND status IN ('published','retired')",id=snapshot_id)
+        if not digest: raise LookupError('CATALOGO_NO_DISPONIBLE')
+        key=(self.engine.url.render_as_string(hide_password=True),snapshot_id,digest[0]['digest'])
+        with _cache_lock:
+            if key in _cache:
+                _cache.move_to_end(key)
+                return _cache[key]
         rows=self._rows("SELECT c.raw AS mallas, s.raw AS oferta FROM catalog_snapshot s JOIN curriculum_snapshot c ON c.id=s.curriculum_id WHERE s.id=:id AND s.status IN ('published','retired')",id=snapshot_id)
         if not rows: raise LookupError('CATALOGO_NO_DISPONIBLE')
-        return self._build_service_catalog(rows[0]['mallas'],rows[0]['oferta'])
+        inicio=time.perf_counter()
+        catalogo=self._build_service_catalog(rows[0]['mallas'],rows[0]['oferta'])
+        try:
+            from api.observabilidad import registrar
+            registrar('catalogo',cache='miss',snapshot=snapshot_id,construccion_ms=round((time.perf_counter()-inicio)*1000,1),
+                      carreras=len(catalogo.mallas),secciones=sum(len(p.secciones) for p in catalogo.periodos.values()))
+        except ImportError:  # el MCP puede ejecutarse sin el paquete de la API
+            pass
+        with _cache_lock:
+            _cache[key]=catalogo
+            _cache.move_to_end(key)
+            while len(_cache)>_CACHE_MAXIMO: _cache.popitem(last=False)
+        return catalogo
 
     def _build_service_catalog(self,mallas,oferta):
         from services.catalogo import Catalogo, construir_malla, construir_periodo
