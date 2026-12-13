@@ -34,6 +34,8 @@ jobs:
         run: python tests/e2e/test_gaston_b4.py /tmp/capturas
       - name: UX B5 (onboarding multicarrera, panel, malla, oferta y docentes, .ics, estados, accesibilidad, móvil)
         run: python tests/e2e/test_ux_b5.py /tmp/capturas
+      - name: Flujo completo (visitante, registro, onboarding, malla, clases, oferta, generar, .ics, Gastón con sesión, salir)
+        run: python tests/e2e/test_flujo_completo.py /tmp/capturas
       - name: Regresión de transición de rutas (causa del fallo U4 de #52)
         run: python tests/e2e/test_transicion_rutas.py
       - uses: actions/upload-artifact@v4

@@ -38,6 +38,26 @@ Compatibles hacia atrás: todos los campos nuevos son opcionales y, si no se env
 | Sugerencias de infactibilidad | Texto fijo en la interfaz | Lista de `{id, descripcion, cambios, vista_previa}`. Cada una cambia **una** condición y se comprobó que así hay horarios. **Nunca se aplican solas**: el cliente vuelve a pedir con `cambios` solo cuando el usuario elige una |
 | `POST /schedules/validate` y detalle de horarios guardados | `problemas`, `secciones`, `creditos` | + `resumen` y `alternativas`: por materia con cruce, sin cupo, restricción o vínculos incorrectos, hasta 3 combinaciones de la misma materia (con cupo, vinculadas, sin restricción) que no se cruzan con el resto. Solo se proponen |
 
+## Cambios del bloque 4: Gastón multicarrera (propuesta, 2026-12-13)
+
+Compatibles hacia atrás. El detalle está en [`contratos_asistente.md`](contratos_asistente.md#cambios-del-bloque-4-2026-12-13).
+
+| Interfaz | Antes | Ahora |
+|---|---|---|
+| `Respuesta.intencion` | Intenciones de v1.0 | + `carreras` e `info_carrera` |
+| `Respuesta.datos` en `prerrequisitos` sin sesión | Requisito de una malla | + `por_carrera: {carrera: requisito legible}` cuando el requisito cambia entre carreras |
+| `Conversacion` | `ultima_materia`, `ultima_intencion`, `ultimo_profesor`, `ultimo_horario`, `variantes` | + `ultima_carrera`, validada en el servidor con `^[0-9][A-Z][A-Z0-9]{1,4}$`. Solo es una referencia y nunca reemplaza a la carrera de la sesión |
+| `generar` desde Gastón | Días bloqueados y preferencias | + hora de entrada y salida, modo, diversidad y secciones sin cupo (`planificador.leer`). Las sugerencias del B3 se convierten en acciones `preguntar` (`planificador.escribir`); ninguna se aplica sin clic |
+| `POST /assistant/messages` | `extra='forbid'` | Sin cambios. Se añadió una prueba de que un `contexto` forjado en el cuerpo da 422 |
+
+## Bloque 5: interfaz (2026-12-13)
+
+**Sin cambios de contrato.** «Oferta y docentes» usa endpoints existentes:
+- `GET /offerings?term=`, sin `career`, para toda la oferta;
+- `GET /instructors?term=&q=` para buscar docentes.
+
+El `.ics` se genera en el navegador a partir del detalle del horario guardado; no hay endpoint nuevo.
+
 ## Propuesta coordinada v0.3 (Estructuras de Datos, histórico)
 
 **Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador
