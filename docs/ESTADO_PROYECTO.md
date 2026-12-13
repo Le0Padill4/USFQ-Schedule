@@ -1,5 +1,15 @@
 # Estado del proyecto
 
+## Evolución integral (13 de diciembre de 2026)
+
+Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
+→ #67 (B3 generador) → #68 (B4 Gastón) → #69 (B5 UX/UI) → #70 (flujo completo y documentación).
+- **#65 a #69 se fusionaron en `main`** el 13 de diciembre de 2026. #70 añade la prueba de flujo completo y la documentación.
+- **Estado real, pruebas, CI y acciones pendientes de I2:** [`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md).
+- **Producción al desplegar B5:** Vercel sirvió `14abf38`. Supabase seguía en `0004_users` y `/ready` devolvía `503 SCHEMA_NOT_READY`. Ver el procedimiento de migración en [`despliegue.md`](despliegue.md).
+
+## Versión v1.0 (histórico)
+
 **Actualizado:** 8 de diciembre de 2026. La versión **v1.0** está fusionada en `main` (`dad7611`, #62).
 
 ## Estado

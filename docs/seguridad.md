@@ -88,6 +88,9 @@ snapshots publicados, que son inmutables y no contienen datos de usuarios.
 | Suite unitaria (`scripts/run_unittest_ci.py`) | Base de regresión: 263/263 en `main` antes de los cambios; resultados del bloque en el PR |
 | Prueba de humo local de la capa HTTP con la base inaccesible | `/health` 200 con CSP e `X-Request-ID`; `/ready` y `/api/v1/careers` → 503 `DATABASE_NOT_READY`; escritura con `Origin` ajeno → 403; purga sin secreto → 404; logs con plantilla de ruta (`/api/v1/me/schedules/{schedule_id}`) |
 | Integración con PostgreSQL (RLS, roles, preview, caché, consultas) | En CI (`u2-postgres.yml`); el entorno local no tiene PostgreSQL ni Docker |
+| B3 · límites del generador | `tiempo_maximo_ms` acotado a 500–10000 por Pydantic. Presupuesto de nodos y tiempo (`_Presupuesto`), sugerencias con tope total de 4 s. Los límites de concurrencia y frecuencia de v1.0 no cambian |
+| B4 · contexto de Gastón | El contexto personal sale de la sesión. `conversacion.ultima_carrera` se valida por formato y lo inválido se descarta (`tests/test_b4_gaston.py`). Un `contexto` forjado en el cuerpo da 422 (`integration_tests/test_u4_academic.py`, en CI). Ninguna sugerencia ni guardado se aplica sin clic y confirmación |
+| B5 · interfaz | Sin manejadores en línea, compatible con la CSP (`tests/test_b5_diseno.py`). Los enlaces externos llevan `rel="noopener noreferrer"`. El `.ics` se genera en el navegador, sin enviar el horario a terceros. Las fechas del período las escribe el estudiante |
 
 ## 4. Riesgos residuales
 

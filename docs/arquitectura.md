@@ -1,4 +1,7 @@
-# Arquitectura — USFQ Schedule v1.0
+# Arquitectura — USFQ Schedule (v1.0 y evolución integral)
+
+> **Evolución integral (13 de diciembre de 2026, PR #65 a #70; #65 fusionado, el resto abierto).** La arquitectura de capas no cambió.
+> Lo que se añadió en cada bloque está en [Evolución por bloques](#evolución-por-bloques).
 
 ## Visión general
 
@@ -14,7 +17,7 @@ flowchart TB
   subgraph Aplicación
     API[FastAPI: api/app.py y api/academic.py<br/>sesión, CSRF, Origin, límites, validación]
     SA[ServicioAcademico: services/academico.py<br/>elegibilidad, vínculos, restricciones, generación]
-    AS[Gastón: services/asistente/<br/>reglas, FAQ BM25, contexto ligero]
+    AS[Gastón: services/asistente/<br/>reglas, FAQ BM25, contexto ligero,<br/>guía de carreras y planificador]
     DOM[Dominio: domain/<br/>grafo curricular, AVL, índice NRC, CSP + B&B, heap Top-K]
     MCP[Servidor MCP: servidor_mcp/<br/>stdio, 8 herramientas de solo lectura]
   end
@@ -37,7 +40,7 @@ flowchart TB
 
 | Capa | Carpeta | Responsabilidad | No hace |
 |---|---|---|---|
-| Frontend | `public/` | Pantallas (login, onboarding, malla, clases y NRC, generador, mis horarios), calendario, Gastón; muestra siempre texto plano (`textContent`) | No decide reglas académicas: todo lo calcula la API |
+| Frontend | `public/` | Pantallas (login, onboarding multicarrera, panel, malla, clases y NRC, oferta y docentes, generador, mis horarios, perfil), calendario y exportación `.ics`, Gastón, sistema de diseño con tokens; muestra siempre texto plano (`textContent`) o HTML escapado | No decide reglas académicas: todo lo calcula la API |
 | API | `api/` | Rutas REST `/api/v1`, autenticación, sesión, CSRF, Origin, límites de intentos y de generación, validación con Pydantic (`extra='forbid'`) y errores uniformes | No contiene reglas de prerrequisitos ni de horarios |
 | Servicios | `services/` | `ServicioAcademico` (elegibilidad, prerrequisitos, oferta, componentes «Agrupado con», restricciones, 0 créditos y generación) y Gastón (`services/asistente/`) | No accede a la base de datos |
 | Dominio | `domain/` | Estructuras y algoritmos de Estructuras de Datos: `curriculum_graph` (DAG y reglas Y/O), `course_index` (AVL e índice de NRC, conflictos) y `scheduling` (CSP, branch and bound, heap Top-K, puntaje) | No depende de web ni de base de datos. No se modificó en PAA. |
@@ -96,6 +99,22 @@ El enrutador (`RUTAS` y el evento `hashchange`) elige la vista. A diferencia de 
   - servicios: `postgres`, `migrate`, `importer` (montaje de solo lectura), `api`, `frontend` (nginx), `proxy` (Caddy con TLS interno) y `mcp` (perfil opcional);
   - redes `backend` y `web` internas; PostgreSQL no publica puertos.
 - **Producción:** Vercel ejecuta `api/main.py` (`NullPool`, IP del cliente detrás del proxy de Vercel) contra Supabase PostgreSQL. La configuración y los secretos de producción son responsabilidad de I2.
+
+## Evolución por bloques
+
+| Bloque | PR | Capa | Qué se añadió |
+|---|---|---|---|
+| B1 Infraestructura y seguridad | #65 | API, persistencia, despliegue | Previews de Vercel sin escritura en producción (`api/entorno.py`), observabilidad con `X-Request-ID` y logs con allowlist, RLS y roles mínimos, encabezados de seguridad |
+| B2 Mallas multicarrera | #66 | Datos, servicios, MCP, web | 66 mallas de la malla digital pública (`scripts/mallas/`), carga perezosa (`MallasPerezosas`), validación por formato (`domain/carreras.py`), importador con `--reutilizar-oferta-publicada` |
+| B3 Generador | #67 | Dominio, servicios, API, web | Hora de entrada/salida, docentes obligatorios o preferidos, diversidad, presupuesto de tiempo, sugerencias verificadas y alternativas en el constructor. Sin cambiar los resultados de v1.0 |
+| B4 Gastón | #68 | Servicios (asistente), web | `GuiaCarreras` (`carreras.py`) responde sobre las 66 mallas con procedencia; `planificador.py` traduce frases a parámetros del generador y las sugerencias a botones (ida y vuelta probada); requisitos que cambian por carrera |
+| B5 UX/UI | #69 | Web | Tokens y componentes (`docs/sistema_diseno.md`), onboarding con búsqueda, panel, «Oferta y docentes», `.ics` (`public/js/ics.js`), estados de error y sin conexión, accesibilidad. Sin framework y sin cambios de backend |
+| Flujo y documentación | #70 | Pruebas, docs | E2E del flujo completo e informe consolidado ([`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md)) |
+
+Lo que se mantuvo:
+- **Datos y contexto:** la API, Gastón y el MCP leen el mismo snapshot, y el contexto personal sale solo de la sesión.
+- **Escritura del catálogo:** solo la hace el importador.
+- **Sin servicios de pago:** no hay un modelo de lenguaje ni otros servicios de pago.
 
 ## Referencias
 
