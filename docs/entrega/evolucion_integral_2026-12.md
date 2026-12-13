@@ -1,18 +1,21 @@
 # Evolución integral de USFQ Schedule: informe consolidado
 
 **Fecha:** 13 de diciembre de 2026 · **Base:** `main` en `dad7611` (v1.0, PR #62)
-**Estado real:** seis PR apilados, **abiertos y sin fusionar**. No se modificó producción, no se aplicaron migraciones ni se republicó el catálogo. Eso queda como acción de I2 (sección 4).
+**Estado real:**
+- **#65 (B1) fusionado en `main`** el 13 de diciembre de 2026 (`5542871`), con aprobación explícita de I1. Vercel lo desplegó en producción: `/health` y `/ready` responden 200 (`entorno: production`), y están los encabezados CSP, HSTS y Permissions-Policy.
+- **#66 a #70 siguen abiertos.** #66 apunta ya a `main`. Se fusionan **después** de que I2 aplique la migración 0006 en Supabase (sección 4).
+- No se aplicaron migraciones ni se republicó el catálogo. Eso queda como acción de I2.
 
 ## 1. Resumen
 
 | Bloque | PR | Rama | Pruebas unitarias (`run_unittest_ci`) | CI al cierre |
 |---|---|---|---|---|
 | — | — | `main` | 263 OK (línea base) | — |
-| B1 Infraestructura y seguridad | [#65](https://github.com/Le0Padill4/USFQ-Schedule/pull/65) | `evolucion/b1-infra-seguridad` | 276 OK | En verde |
+| B1 Infraestructura y seguridad | [#65](https://github.com/Le0Padill4/USFQ-Schedule/pull/65) | `evolucion/b1-infra-seguridad` | 276 OK (también en `main` tras fusionar) | En verde · **fusionado** |
 | B2 Mallas de 66 carreras | [#66](https://github.com/Le0Padill4/USFQ-Schedule/pull/66) | `evolucion/b2-mallas-multicarrera` | 299 OK | En verde (tras `d3a07e8`) |
 | B3 Generador | [#67](https://github.com/Le0Padill4/USFQ-Schedule/pull/67) | `evolucion/b3-generador` | 319 OK | En verde (tras `f109340`) |
 | B4 Gastón | [#68](https://github.com/Le0Padill4/USFQ-Schedule/pull/68) | `evolucion/b4-gaston` | 336 OK | En verde |
-| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | Falló en `web-e2e` y `browser-postgres`; corregido en `647c1c0`, con la nueva ejecución pendiente al cerrar el informe |
+| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | Falló en `web-e2e` y `browser-postgres`; corregido en `647c1c0` y `536baed`, con la nueva ejecución pendiente al cerrar el informe |
 | Flujo completo y documentación | #70 | `evolucion/b6-flujo-docs` | 343 OK | Ver el PR |
 
 - **Pruebas unitarias:** los conteos son de ejecuciones locales (Windows, Python 3.13.9). Ninguna prueba se eliminó ni se omitió: el ejecutor de CI falla si hay omitidas.
@@ -20,7 +23,7 @@
 - **Fallos de CI corregidos durante la evolución, sin eliminar pruebas:**
   - #66, job MCP: el importador rechazaba el catálogo de 66 carreras;
   - #67, `postgres`: la equivalencia comparaba `duracion_ms`;
-  - #69, `web-e2e` y `browser-postgres`: dos `.lista` en el panel y una espera faltante en la E2E.
+  - #69, `web-e2e` y `browser-postgres`: dos `.lista` en el panel, una espera faltante en la E2E y el desborde móvil con fuentes de Linux.
 
 ## 2. Entregas por bloque
 
@@ -97,9 +100,10 @@
 - **Accesibilidad:** enlace de salto, modal accesible y calendario con alternativa textual.
 - **Correcciones:** dos desbordes móviles que ya existían.
 - **Sin framework ni dependencias nuevas.**
-- **Commits:** `ddc619c` y `647c1c0`. El segundo corrige dos fallos del CI de #69:
+- **Commits:** `ddc619c`, `647c1c0` y `536baed`. Los dos últimos corrigen fallos del CI de #69:
   - el panel tenía una segunda `.lista`, y `test_restart_real` (contra PostgreSQL) chocaba con el modo estricto de Playwright al pasar a «Mis horarios»;
-  - `test_ux_b5` contaba opciones del perfil antes de que la vista se pintara.
+  - `test_ux_b5` contaba opciones del perfil antes de que la vista se pintara;
+  - en Linux, con fuentes más anchas, la fila de estadísticas del panel desbordaba 5 px a 375 px (regla `1fr 1fr 1fr` de v1.0). Ahora usa `minmax(0, 1fr)`, y `test_ux_b5` repite la medición móvil con una fuente ancha para detectarlo también en Windows.
 - **Pruebas:** `tests/test_b5_diseno.py` (7 pruebas) y E2E `tests/e2e/test_ux_b5.py`.
 - **Limitación:** la accesibilidad se comprobó con heurísticas automáticas, no con una auditoría con lector de pantalla ni con axe-core. **No se afirma conformidad WCAG completa.**
 
@@ -129,14 +133,14 @@
 
 Vercel despliega `main` en cuanto se fusiona un PR, así que el orden importa.
 
-1. **Con #65 (B1):**
+1. **Con #65 (B1, ya fusionado y desplegado):**
    - aplicar la migración **0005** en Supabase, a mano y con respaldo previo, siguiendo las comprobaciones antes y después de `docs/despliegue.md`. Activa RLS como defensa en profundidad; el código del B1 no la exige para arrancar;
    - definir `CRON_SECRET` en Vercel;
    - adoptar el rol `usfq_api` para la API (recomendado).
 2. **Antes de fusionar #66 (B2):**
    - aplicar la migración **0006**: desde el B2, `/ready` comprueba el esquema. Sin ella responde `SCHEMA_NOT_READY` y fallan los horarios guardados;
    - volver a ejecutar `persistence/sql/rol_importador.sql`.
-3. **Fusionar en orden:** #65 → #66 → #67 → #68 → #69 → #70. Los PR están apilados: al fusionar uno, el siguiente debe apuntar a `main`. GitHub lo hace solo si se borra la rama fusionada; si no, hay que cambiar la base a mano. Confirmar el CI en verde de cada uno después del cambio de base.
+3. **Fusionar en orden:** #66 → #67 → #68 → #69 → #70 (#65 ya está en `main`). Los PR están apilados: al fusionar uno, el siguiente debe apuntar a `main`. GitHub lo hace solo si se borra la rama fusionada; si no, hay que cambiar la base a mano. Confirmar el CI en verde de cada uno después del cambio de base.
 4. **Tras fusionar #66, republicar las mallas sin tocar la oferta:**
    ```bash
    python -m persistence.import_cli --catalog-mode authorized --mallas public/data/mallas.json \

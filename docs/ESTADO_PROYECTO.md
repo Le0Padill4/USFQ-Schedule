@@ -2,10 +2,11 @@
 
 ## Evolución integral (13 de diciembre de 2026)
 
-Seis PR apilados, **abiertos y sin fusionar**: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
+Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
 → #67 (B3 generador) → #68 (B4 Gastón) → #69 (B5 UX/UI) → #70 (flujo completo y documentación).
+- **#65 está fusionado y desplegado** (13 de diciembre de 2026). #66 a #70 siguen abiertos: se fusionan después de aplicar la migración 0006 en Supabase.
 - **Estado real, pruebas, CI y acciones pendientes de I2:** [`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md).
-- **Producción:** no se modificó. Las migraciones 0005 y 0006 y la republicación de mallas son acciones de I2.
+- **Producción:** corre el B1. Las migraciones 0005 y 0006 y la republicación de mallas son acciones de I2.
 
 ## Versión v1.0 (histórico)
 

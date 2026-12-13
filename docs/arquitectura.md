@@ -1,6 +1,6 @@
 # Arquitectura — USFQ Schedule (v1.0 y evolución integral)
 
-> **Evolución integral (13 de diciembre de 2026, PR #65 a #70, sin fusionar).** La arquitectura de capas no cambió.
+> **Evolución integral (13 de diciembre de 2026, PR #65 a #70; #65 fusionado, el resto abierto).** La arquitectura de capas no cambió.
 > Lo que se añadió en cada bloque está en [Evolución por bloques](#evolución-por-bloques).
 
 ## Visión general
