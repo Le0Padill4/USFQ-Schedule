@@ -19,6 +19,7 @@ from persistence.catalog_import import InvalidCatalog, _import_catalog, import_c
 from persistence.repository import CatalogRepository, limpiar_cache
 
 URL = os.environ.get('USFQ_TEST_DATABASE_URL')
+ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / 'fixtures'
 ORIGIN = 'https://schedule.test'
 SECRET = b'synthetic-test-secret-at-least-32bytes'
@@ -59,6 +60,26 @@ def con_carrera_nueva(malla):
         ],
     }
     return nueva
+
+
+class CatalogoPublicadoTest(unittest.TestCase):
+    """El catálogo del repositorio pasa las mismas validaciones que la importación (sin base de datos)."""
+
+    def test_mallas_y_oferta_del_repositorio_son_importables(self):
+        from persistence.catalog_import import validate
+        mallas = json.loads((ROOT / 'public/data/mallas.json').read_text(encoding='utf-8'))
+        oferta = json.loads((ROOT / 'public/data/oferta.json').read_text(encoding='utf-8'))
+        validate(mallas, oferta)  # lanza InvalidCatalog con el código del defecto
+
+    def test_filas_originales_de_requisitos(self):
+        from persistence.catalog_import import validate_course_info
+        fila = {'abre': '(', 'conector': '', 'materia': 'SYN', 'curso': '1001', 'descripcion': 'Sintética',
+                'nota': 'C', 'cierra': ''}
+        base = {'code': 'SYN 9', 'estado_requisito': 'no_interpretable', 'req': ''}
+        validate_course_info(dict(base, req_original=[fila]))
+        for malas in ([dict(fila, extra='x')], [dict(fila, descripcion='<b>')], [['SYN', '1001']], 'texto'):
+            with self.assertRaises(InvalidCatalog, msg=malas):
+                validate_course_info(dict(base, req_original=malas))
 
 
 @unittest.skipUnless(URL, 'USFQ_TEST_DATABASE_URL required')

@@ -120,6 +120,8 @@ La fuente cita estos códigos en requisitos sin publicar su descripción; la int
 - **1MAT**: MAT 3501E: requisito no interpretable (Y/O mezclados sin paréntesis)
 - **1NIT**: NIT 3001: requisito no interpretable (Y/O mezclados sin paréntesis)
 - **1NIT**: NIT 4003: requisito no interpretable (Y/O mezclados sin paréntesis)
+- **1PCA**: CCO 4001: la malla no publica su nombre
+- **1PCA**: DIC 2102: la malla no publica su nombre
 - **1PSC**: PSC 3008: requisito no interpretable (Y/O mezclados sin paréntesis)
 - **1PSC**: PSC 3501: requisito no interpretable (Y/O mezclados sin paréntesis)
 - **1PSC**: PSC 3401: requisito no interpretable (Y/O mezclados sin paréntesis)

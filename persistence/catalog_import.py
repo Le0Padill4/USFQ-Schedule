@@ -23,6 +23,8 @@ CROOT_INFO = {'colegio','nombre_banner','titulos_otorgados','titulo_publicado','
               'guia_especializacion','fuente','consultado','verificacion','avisos'}
 CROOT = {'career','title','modality','courses'} | CROOT_INFO
 COURSE_INFO = {'name_en','anio','estado_requisito','req_original','notas_minimas','creditos_publicados','estado_creditos'}
+# Filas originales de la tabla de prerrequisitos de la malla digital (scripts/mallas/parsear.py): sus 7 columnas.
+REQ_ORIGINAL_COLS = {'abre','conector','materia','curso','descripcion','nota','cierra'}
 COURSE = {'code','name','credits','sem','req','placeholder'} | COURSE_INFO
 CAREER_CODE = re.compile(r'[0-9][A-Z0-9]{2,5}')
 REQ_STATES = {'verificado','publicado','sin_requisitos','casilla','no_interpretable','no_consultado'}
@@ -89,8 +91,9 @@ def validate_course_info(course):
               and all(short_text(k, 40) and short_text(x, 10) for k,x in grades.items()), 'MATERIA_INFO')
     if 'req_original' in course:
         rows = course['req_original']
-        check(isinstance(rows,list) and len(rows) <= 60 and all(isinstance(r,list) and len(r) <= 10
-              and all(isinstance(x,str) and len(x) <= 200 and '<' not in x for x in r) for r in rows), 'MATERIA_INFO')
+        check(isinstance(rows,list) and len(rows) <= 60 and all(isinstance(r,dict) and set(r) <= REQ_ORIGINAL_COLS
+              and all(isinstance(x,str) and len(x) <= 200 and '<' not in x for x in r.values()) for r in rows),
+              'MATERIA_INFO')
 
 
 def validate_requirement(req):

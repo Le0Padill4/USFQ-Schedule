@@ -61,6 +61,22 @@ def diferencias_version(verificada: dict, extraida: dict) -> dict:
             "cambios": cambios}
 
 
+SIN_NOMBRE = "(sin nombre publicado)"
+
+
+def _con_nombres(datos: dict) -> dict:
+    """La malla digital publica algunas casillas sin nombre; el importador exige uno.
+
+    No se inventa: se rotula «(sin nombre publicado)» y se deja un aviso en la carrera.
+    """
+    vacias = [c["code"] for c in datos["courses"] if not str(c.get("name", "")).strip()]
+    if not vacias:
+        return datos
+    datos = dict(datos, courses=[dict(c, name=SIN_NOMBRE) if c["code"] in vacias else c for c in datos["courses"]],
+                 avisos=list(datos.get("avisos", ())) + [f"{c}: la malla no publica su nombre" for c in vacias])
+    return datos
+
+
 def combinar(base: dict, extraidas: dict, inventario: dict, procedencia: dict) -> tuple[dict, dict, dict]:
     careers, diferencias = {}, {}
     consultada_base = base.get("retrieved", "")
@@ -77,7 +93,7 @@ def combinar(base: dict, extraidas: dict, inventario: dict, procedencia: dict) -
             careers[codigo] = verificada
             diferencias[codigo] = diferencias_version(base["careers"][codigo], datos)
         else:
-            careers[codigo] = datos
+            careers[codigo] = _con_nombres(datos)
     for codigo in VERIFICADAS_V1:  # nunca se pierde una carrera verificada
         if codigo not in careers and codigo in base["careers"]:
             careers[codigo] = base["careers"][codigo]
