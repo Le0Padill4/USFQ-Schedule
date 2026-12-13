@@ -26,6 +26,18 @@ Compatibles hacia atrás. Las firmas no cambian; solo se amplía el conjunto de 
 | Restricciones «carreras incluidas/excluidas» | Nombres Banner fijos de 1CMP/1MAC | `nombre_banner` de la malla. Solo excluye si el nombre está confirmado (aparece en alguna restricción del período o es v1.0); si no, la restricción queda en `sin_verificar` |
 | Importador | Exigía 1CMP y 1MAC en modo authorized | Exige que **ninguna carrera en uso** por un perfil desaparezca (`CARRERA_EN_USO`); `--reutilizar-oferta-publicada` republica solo las mallas |
 
+## Cambios del bloque 3: generador personalizado (propuesta, 2026-12-13)
+
+Compatibles hacia atrás: todos los campos nuevos son opcionales y, si no se envían, el generador se comporta igual que en v1.0 (mismos nodos y mismos horarios; ver [`benchmarks_generador_b3.md`](benchmarks_generador_b3.md)).
+
+| Interfaz | Antes | Ahora |
+|---|---|---|
+| `Preferences` (dominio) | Pesos de día libre, días, huecos, rangos y prioridad | + `preferred_nrcs`, `avoided_nrcs` (`frozenset[str]`), `w_teacher`, `w_avoided_teacher` (enteros, 50 por defecto). Los términos `preferred_teacher` y `avoided_teacher` **solo** aparecen en la explicación si el conjunto no está vacío. B&B incluye su cota (`teacher_suf`) y la referencia los calcula igual; probado contra fuerza bruta |
+| `POST /schedules/generate`, cuerpo | — | + `hora_entrada`, `hora_salida` (`HH:MM`), `modo_horario` (`obligatorio` \| `preferencia`), `modo_profesores` (`{preferidos, evitar}`, cada uno `obligatorio` \| `preferencia`; por defecto `obligatorio`, como en v1.0), `diversidad` (bool), `tiempo_maximo_ms` (500–10000, 8000 por defecto) |
+| `POST /schedules/generate`, respuesta | `estado`, `estado_descripcion`, `horarios`… | + `motivo_parcial` (`nodos` \| `tiempo` \| `null`), `duracion_ms`, `modos`, `ventana`, `diversidad` (`null` o `{candidatos, umbral, descripcion}`), `sugerencias` y `sugerencias_completas`. Cada horario + `resumen` (`dias`, `dias_libres`, `primera_hora`, `ultima_hora`, `huecos_minutos`, `minutos_de_clase`), `profesores_evitados` y, con diversidad, `posicion_por_puntaje` |
+| Sugerencias de infactibilidad | Texto fijo en la interfaz | Lista de `{id, descripcion, cambios, vista_previa}`. Cada una cambia **una** condición y se comprobó que así hay horarios. **Nunca se aplican solas**: el cliente vuelve a pedir con `cambios` solo cuando el usuario elige una |
+| `POST /schedules/validate` y detalle de horarios guardados | `problemas`, `secciones`, `creditos` | + `resumen` y `alternativas`: por materia con cruce, sin cupo, restricción o vínculos incorrectos, hasta 3 combinaciones de la misma materia (con cupo, vinculadas, sin restricción) que no se cruzan con el resto. Solo se proponen |
+
 ## Propuesta coordinada v0.3 (Estructuras de Datos, histórico)
 
 **Estado: propuesta coordinada para I1/I2/I3.** Las reglas #27, el adaptador

@@ -334,7 +334,11 @@ class Api:
                 creditos_max=int(c.get("creditos_max", 16)), k=int(c.get("k", 5)),
                 metodo=c.get("metodo", "branch_and_bound"), incluir_llenas=bool(c.get("incluir_llenas", False)),
                 ingles_exonerado=perfil["ingles_exonerado"], exoneracion_posgrado=perfil["exoneracion_posgrado"],
-                equivalencias=u["equivalencias"], nivel=perfil["nivel"]), None
+                equivalencias=u["equivalencias"], nivel=perfil["nivel"],
+                hora_entrada=c.get("hora_entrada"), hora_salida=c.get("hora_salida"),
+                modo_horario=c.get("modo_horario", "obligatorio"), modo_profesores=c.get("modo_profesores"),
+                diversidad=bool(c.get("diversidad", False)),
+                tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000)), None
         raise ErrorApi(404, "NOT_FOUND", f"ruta desconocida: {metodo} {ruta}")
 
     def _requiere_carrera(self, perfil):

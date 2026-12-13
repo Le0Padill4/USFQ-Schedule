@@ -25,6 +25,7 @@ CAMPOS = {
     "evento", "id_solicitud", "metodo", "ruta", "estado", "duracion_ms", "codigo", "excepcion",
     "entorno", "snapshot", "periodo", "metodo_busqueda", "resultado", "horarios", "materias", "nodos",
     "cache", "construccion_ms", "carreras", "secciones", "categoria", "solo_lectura", "sesiones", "intentos",
+    "sugerencias", "motivo_parcial",  # bloque 3: conteo y nodos/tiempo; sin datos del estudiante
 }
 
 

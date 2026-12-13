@@ -49,8 +49,8 @@
 
 | Método | Ruta | Notas |
 |---|---|---|
-| POST | `/schedules/validate` | Cruces, vínculos, restricciones, habilitación y créditos |
-| POST | `/schedules/generate` | Top-K con `estado` `optimo` o `parcial`. Límite: 5 por minuto por usuario y 2 a la vez por proceso (429 `SERVER_BUSY`). Cada horario lleva `comprobante_puntaje` (HMAC) |
+| POST | `/schedules/validate` | Cruces, vínculos, restricciones, habilitación y créditos. Devuelve `resumen` (días, días libres, primera y última hora, huecos) y `alternativas`: para cada materia con problemas, hasta 3 combinaciones de la misma materia que encajan con el resto. No se aplican solas |
+| POST | `/schedules/generate` | Top-K con `estado` `optimo` o `parcial` (`motivo_parcial`: `nodos` o `tiempo`). Límite: 5 por minuto por usuario y 2 a la vez por proceso (429 `SERVER_BUSY`). Cada horario lleva `comprobante_puntaje` (HMAC) y `resumen`. Opcionales: `hora_entrada`/`hora_salida` (`HH:MM`) con `modo_horario`; `modo_profesores` `{preferidos, evitar}` (`obligatorio` o `preferencia`); `diversidad`; `tiempo_maximo_ms` (500–10000). Sin horarios, devuelve `sugerencias` verificadas que el cliente aplica solo si el usuario elige una. Detalle en [`CONTRATOS_INTEGRACION.md`](CONTRATOS_INTEGRACION.md#cambios-del-bloque-3-generador-personalizado-propuesta-2026-12-13) |
 | GET / POST | `/me/schedules` | Guardar exige un horario válido. El puntaje solo se conserva si coincide con su comprobante |
 | GET / DELETE | `/me/schedules/{id}` | Solo del propietario. Los de un snapshot anterior vuelven con `historico: true` |
 

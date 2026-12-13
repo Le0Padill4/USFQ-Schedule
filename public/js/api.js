@@ -16,9 +16,9 @@ export class ErrorApi extends Error {
 export const configurada = () => CONFIG.apiBase !== null && CONFIG.apiBase !== undefined;
 export const modo = () => CONFIG.modo || "produccion";
 
-async function pedir(metodo, ruta, cuerpo) {
+async function pedir(metodo, ruta, cuerpo, { signal } = {}) {
   if (!configurada()) throw new ErrorApi(0, "NO_BACKEND", "El backend todavía no está configurado.");
-  const opciones = { method: metodo, credentials: "include", headers: { Accept: "application/json" } };
+  const opciones = { method: metodo, credentials: "include", headers: { Accept: "application/json" }, signal };
   if (cuerpo !== undefined) {
     opciones.headers["Content-Type"] = "application/json";
     opciones.body = JSON.stringify(cuerpo);
@@ -27,7 +27,8 @@ async function pedir(metodo, ruta, cuerpo) {
   let r;
   try {
     r = await fetch(CONFIG.apiBase + ruta, opciones);
-  } catch {
+  } catch (e) {
+    if (e && e.name === "AbortError") throw new ErrorApi(0, "CANCELLED", "Búsqueda cancelada.");
     throw new ErrorApi(0, "NETWORK", "No se pudo conectar con el servidor.");
   }
   if (r.status === 204) return null;
@@ -92,5 +93,6 @@ export const api = {
   preguntarAsistente: (mensaje, conversacion) =>
     pedir("POST", "/api/v1/assistant/messages", conversacion ? { mensaje, conversacion } : { mensaje }),
   validar: (periodo, nrcs) => pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs }),
-  generar: (solicitud) => pedir("POST", "/api/v1/schedules/generate", solicitud),
+  // «signal» (AbortController) permite cancelar la espera desde la interfaz.
+  generar: (solicitud, signal) => pedir("POST", "/api/v1/schedules/generate", solicitud, { signal }),
 };

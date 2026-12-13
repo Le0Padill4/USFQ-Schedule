@@ -35,6 +35,10 @@ include = [
     "tests/test_mallas_extraccion.py",
     "tests/test_i3_mallas_web.py",
     "tests/test_b2_multicarrera.py",
+    "tests/test_b3_generador_dominio.py",
+    "tests/test_b3_generador_servicio.py",
+    "tests/e2e/test_generador_b3.py",
+    "benchmarks/generador_b3.py",
 ]
 
 [lint]

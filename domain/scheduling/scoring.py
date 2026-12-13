@@ -2,6 +2,8 @@
 
 Terminos (siempre en este orden; uno inactivo tiene peso 0):
 free_day, days_used(-), gap_minutes(-), preferred_minutes, avoided_minutes(-), optional_priority.
+Bloque 3: preferred_teacher y avoided_teacher(-) se agregan al final **solo si** la solicitud usa
+``preferred_nrcs``/``avoided_nrcs`` (así los resultados sin esa preferencia no cambian).
 ``points = raw_value * weight`` y ``score = sum(points)``. Orden de resultados: ``(-score, nrcs)``.
 """
 
@@ -67,5 +69,9 @@ def score_schedule(nrcs: tuple[str, ...], problem: Problem) -> ScheduleResult:
         ("avoided_minutes", avoided, -p.w_avoided if p.avoided_ranges else 0),
         ("optional_priority", prio, p.w_priority),
     ]
+    if p.preferred_nrcs:
+        raw.append(("preferred_teacher", sum(1 for n in nrcs if n in p.preferred_nrcs), p.w_teacher))
+    if p.avoided_nrcs:
+        raw.append(("avoided_teacher", sum(1 for n in nrcs if n in p.avoided_nrcs), -p.w_avoided_teacher))
     terms = tuple(ScoreTerm(name, value, weight, value * weight) for name, value, weight in raw)
     return ScheduleResult(nrcs, sum(t.points for t in terms), terms)

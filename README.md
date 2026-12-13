@@ -30,7 +30,7 @@ Un error se paga en la matrícula: un ejercicio que no corresponde a su teoría,
 | Componentes | Teoría con su ejercicio o laboratorio compatible según «Agrupado con» |
 | Restricciones | Restricciones de sección por carrera, publicadas por el catálogo |
 | Materias de 0 créditos | Los niveles de inglés entran al generador sin romper el rango de 12 a 16 créditos |
-| Generador | Top-K horarios sin cruces; días bloqueados, preferencias de horas, huecos y docentes; resultado «óptimo verificado» o «parcial» |
+| Generador | Top-K horarios sin cruces; días bloqueados, hora de entrada/salida y docentes como restricción **o** preferencia, huecos, horarios variados, resumen por horario, sugerencias verificadas cuando no hay horarios (se aplican solo con un clic), tiempo máximo y cancelación; resultado «óptimo verificado» o «parcial» con su motivo |
 | Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos |
 | Gastón | Compañero académico conversacional, con respuestas fundamentadas y sin modelo de lenguaje |
 | MCP | Servidor de solo lectura con 8 herramientas académicas para agentes (stdio) |
@@ -179,9 +179,10 @@ El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` 
 
 ```bash
 pip install -r requirements-u3.txt playwright && python -m playwright install chromium
-python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (289 pruebas tras el bloque 2)
+python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (318 pruebas tras el bloque 3)
 USFQ_TEST_DATABASE_URL=postgresql+psycopg://... python -m unittest discover -s integration_tests   # PostgreSQL (28)
 python tests/e2e/test_web_cuentas.py                      # E2E de cuentas, malla, generador y guardado
+python tests/e2e/test_generador_b3.py                     # E2E del generador: hora de salida, sugerencias, diversidad, cancelar
 python tests/e2e/test_gaston.py && python tests/e2e/test_asistente.py
 ruff check .
 ```

@@ -26,6 +26,9 @@ class SaveSelection(Selection):
     origen: Literal['manual','generado']
     puntaje: int | None = None
     comprobante_puntaje: str | None = Field(default=None,pattern=r'^[0-9a-f]{64}$')
+class TeacherModes(Input):
+    preferidos: Literal['obligatorio','preferencia']='obligatorio'
+    evitar: Literal['obligatorio','preferencia']='obligatorio'
 class Generation(Input):
     periodo: str = Field(min_length=1,max_length=40)
     requeridas: list[str] = Field(default_factory=list,max_length=8)
@@ -44,6 +47,13 @@ class Generation(Input):
     creditos_min: int=Field(default=12,ge=12,le=16)
     creditos_max: int=Field(default=16,ge=12,le=16)
     k: int=Field(default=10,ge=1,le=50)
+    # Bloque 3: hora de entrada/salida (dura o preferencia), modo de profesores, diversidad y tiempo máximo.
+    hora_entrada: str | None=Field(default=None,pattern=r'^([01][0-9]|2[0-3]):[0-5][0-9]$')
+    hora_salida: str | None=Field(default=None,pattern=r'^([01][0-9]|2[0-4]):[0-5][0-9]$')
+    modo_horario: Literal['obligatorio','preferencia']='obligatorio'
+    modo_profesores: TeacherModes | None=None
+    diversidad: bool=False
+    tiempo_maximo_ms: int=Field(default=8000,ge=500,le=10000)
 class Message(Input):
     mensaje: str = Field(min_length=1,max_length=500)
     # Referencias de la conversación en curso (última materia, profesor, horario); Asistente las valida y descarta lo inválido.
@@ -190,13 +200,17 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         reloj=obs.Cronometro()
         try:
-            result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'])
+            result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'],
+                hora_entrada=body.hora_entrada,hora_salida=body.hora_salida,modo_horario=body.modo_horario,
+                modo_profesores=body.modo_profesores.model_dump() if body.modo_profesores else None,
+                diversidad=body.diversidad,tiempo_maximo_ms=body.tiempo_maximo_ms)
             for result_schedule in result['horarios']:
                 result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
             obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,
                           metodo_busqueda=result['metodo'],resultado=result['estado'],horarios=len(result['horarios']),
                           materias=len(result['pedidas']['requeridas'])+len(result['pedidas']['opcionales']),
-                          nodos=result['estadisticas']['nodos'])
+                          nodos=result['estadisticas']['nodos'],sugerencias=len(result.get('sugerencias',[])),
+                          motivo_parcial=result.get('motivo_parcial'))
             return result
         except ErrorServicio as exc:
             obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,resultado='error',codigo=exc.codigo)
