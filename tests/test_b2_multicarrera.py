@@ -66,12 +66,15 @@ class AsistenteMulticarreraTest(unittest.TestCase):
     def test_sin_sesion_cita_una_malla_que_contiene_la_materia(self):
         r = Asistente(servicio(), semilla=1).responder("¿qué requisitos tiene ADM 2005?")
         self.assertIn("ADM 2005", r["texto"])
-        carrera = r["texto"].split("malla pública (")[1].split(")")[0]
-        self.assertIn(carrera, servicio().catalogo.mallas.carreras_con("ADM 2005"))
+        # Bloque 4: se citan las carreras que comparten el requisito (hasta 5 y «y N más»), no una sola.
+        citadas = r["texto"].split("malla pública (")[1].split(")")[0].split(" y ")[0].split(", ")
+        self.assertTrue(citadas)
+        for carrera in citadas:
+            self.assertIn(carrera, servicio().catalogo.mallas.carreras_con("ADM 2005"))
 
     def test_sin_sesion_prefiere_malla_verificada(self):
         r = Asistente(servicio(), semilla=1).responder("¿qué requisitos tiene CMP 3005?")
-        self.assertIn("malla pública (1CMP)", r["texto"])
+        self.assertIn("malla pública (1CMP", r["texto"])  # la verificada se cita primero
 
 
 class CambioDeCarreraDevTest(unittest.TestCase):

@@ -27,7 +27,8 @@ Respuesta = {
 
 Conversacion = {                    # lo inválido se descarta en el servidor; nunca reemplaza la sesión
   ultima_materia: "AAA 1234" | null, ultima_intencion: str | null, ultimo_profesor: str (≤ 120) | null,
-  ultimo_horario: [NRC] (≤ 20), variantes: {intencion: índice}
+  ultimo_horario: [NRC] (≤ 20), variantes: {intencion: índice},
+  ultima_carrera: "1PSC" | null     # bloque 4: solo referencia («¿y en segundo semestre?»); formato ^[0-9][A-Z][A-Z0-9]{1,4}$
 }
 ```
 
@@ -51,6 +52,16 @@ Una web nueva con un backend anterior sigue funcionando: ante 422 `INVALID_INPUT
 | `TOO_MANY_ATTEMPTS` | 429 (propuesta: 30 por minuto por usuario o IP) |
 
 **Persistencia:** no se guardan conversaciones. El contexto ligero vive en la página y viaja en cada petición; se borra al cerrar sesión o con «Conversación nueva». Si I2 decidiera guardarlas, deberían ser por usuario, con caducidad, y documentarse.
+
+## Cambios del bloque 4 (2026-12-13)
+
+Compatibles hacia atrás: no hay rutas ni campos obligatorios nuevos.
+
+- Intenciones nuevas `carreras` (listado por colegio) e `info_carrera` (resumen, créditos, semestre N, verificación). Sus `fuentes` citan la malla digital de **esa** carrera (`url` en `https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/…`, que la web ahora enlaza).
+- Las respuestas personales citan la malla de la carrera del usuario (antes siempre la de 1CMP).
+- `prerrequisitos` sin sesión: si el requisito difiere entre carreras, el texto lo dice. `datos.por_carrera` es `{carrera: requisito legible}` y las `acciones` son `preguntar` por carrera.
+- `generar` entiende hora de entrada y salida (obligatoria o «de preferencia»), horarios variados y secciones sin cupo. Si no hay horarios, las `sugerencias` del generador se ofrecen como acciones `preguntar` cuya `consulta` pide exactamente ese cambio (`services/asistente/planificador.py`). Nunca se aplican sin un clic, y guardar sigue pidiendo confirmación.
+- `Conversacion` admite `ultima_carrera`, validada en el servidor. Carrera, aprobadas y horarios del usuario siguen saliendo **solo** de la sesión.
 
 ## Fuentes de conocimiento
 

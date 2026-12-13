@@ -52,6 +52,8 @@ Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09,
 Gastón es el cerdito de saco rojo que flota en la esquina inferior derecha.
 - **Conversación:** responde saludos, agradecimientos y despedidas con variantes que no se repiten, y recuerda la última materia de la conversación («¿y qué profesores la dan?»).
 - **Consultas académicas:** salen del mismo `ServicioAcademico` que usa la API: materias disponibles, bloqueadas y faltantes, inglés, prerrequisitos, docentes, NRC y aulas, cruces y generación de horarios.
+- **Carreras (bloque 4):** responde sobre las 66 mallas (por colegio, por semestre, créditos y procedencia) y dice cuándo un requisito cambia según la carrera.
+- **Planificación (bloque 4):** entiende hora de entrada y salida, «de preferencia» y opciones variadas. Si no hay horarios, ofrece las sugerencias del generador como botones: ninguna se aplica sin tu clic.
 - **Sin sesión:** responde lo público e invita a iniciar sesión para lo personal.
 - **Límites:** **no usa un modelo de lenguaje** ni envía datos a terceros, y no guarda nada sin confirmación.
 
@@ -179,10 +181,11 @@ El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` 
 
 ```bash
 pip install -r requirements-u3.txt playwright && python -m playwright install chromium
-python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (318 pruebas tras el bloque 3)
+python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (336 pruebas tras el bloque 4)
 USFQ_TEST_DATABASE_URL=postgresql+psycopg://... python -m unittest discover -s integration_tests   # PostgreSQL (28)
 python tests/e2e/test_web_cuentas.py                      # E2E de cuentas, malla, generador y guardado
 python tests/e2e/test_generador_b3.py                     # E2E del generador: hora de salida, sugerencias, diversidad, cancelar
+python tests/e2e/test_gaston_b4.py                        # E2E de Gastón multicarrera y plan con sugerencias aceptadas por clic
 python tests/e2e/test_gaston.py && python tests/e2e/test_asistente.py
 ruff check .
 ```
