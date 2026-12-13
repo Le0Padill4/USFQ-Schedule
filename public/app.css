@@ -94,7 +94,10 @@ tr.sel td { background: var(--red-soft); }
   main { width: calc(100% - 20px); margin-top: 12px; }
   .card { padding: 14px; }
   .hero { padding: 18px; }
-  .stats { grid-template-columns: 1fr 1fr 1fr; }
+  /* minmax(0, 1fr): con 1fr la columna crece hasta el ancho mínimo del texto y, con fuentes anchas
+     (DejaVu Sans en Linux), «Bloqueadas» desbordaba la página a 375 px. */
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stat { padding: 10px; min-width: 0; overflow-wrap: anywhere; }
   .stat b { font-size: 22px; }
   table.nrc { display: block; overflow-x: auto; white-space: nowrap; }
   .malla { grid-auto-columns: 78%; }

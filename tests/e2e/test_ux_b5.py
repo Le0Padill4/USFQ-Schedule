@@ -21,9 +21,19 @@ CAPTURAS = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "docs" / "capturas
 BYDAY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
 
+MEDIR = "[document.documentElement.scrollWidth, window.innerWidth]"
+
+
 def sin_desborde(page, donde):
-    ancho = page.evaluate("[document.documentElement.scrollWidth, window.innerWidth]")
+    ancho = page.evaluate(MEDIR)
     assert ancho[0] <= ancho[1] + 1, f"{donde}: la página se desborda horizontalmente {ancho}"
+    if ancho[1] < 500:
+        # Las fuentes cambian entre sistemas: DejaVu Sans (Linux, CI) es más ancha que Segoe UI (Windows).
+        # Se repite la medición con una fuente ancha para que el desborde aparezca en cualquier sistema.
+        estilo = page.add_style_tag(content='*{font-family:Verdana,"DejaVu Sans",sans-serif !important}')
+        ancho = page.evaluate(MEDIR)
+        estilo.evaluate("e => e.remove()")
+        assert ancho[0] <= ancho[1] + 1, f"{donde}, fuente ancha: la página se desborda horizontalmente {ancho}"
 
 
 A11Y = """() => {
