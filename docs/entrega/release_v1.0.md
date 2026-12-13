@@ -1,11 +1,11 @@
 # USFQ Schedule v1.0 — notas del release (borrador preparado)
 
-**Estado: preparado, NO publicado.** Para publicarlo hacen falta:
-1. fusionar `release/v1.0` en `main`, con la revisión de I2;
-2. CI en verde en `main`;
-3. la aprobación de ambos integrantes.
+**Estado: preparado, NO publicado** (8 de diciembre de 2026). Pasos para publicarlo:
+1. ~~fusionar `release/v1.0` en `main`, con la revisión de I2~~: **hecho** en #62 (`dad7611`), aprobado por Le0Padill4;
+2. ~~CI en verde en `main`~~: **hecho**, con los 5 workflows de `main` en verde sobre `dad7611` (ver [`../../evidencias/README.md`](../../evidencias/README.md));
+3. la aprobación de ambos integrantes para crear el tag y el release: **pendiente**.
 
-**Tag propuesto:** `v1.0` sobre el commit de fusión en `main`. No se etiqueta `release/v1.0` antes de la fusión.
+**Tag propuesto:** `v1.0` sobre el commit de `main` que se publique; si se fusionan más PR de documentación antes, se etiqueta el último, con el CI en verde. El enunciado pide publicar el release «con el artefacto de la aplicación» (sección 7).
 
 ## Resumen
 
@@ -42,19 +42,25 @@ USFQ Schedule es un planificador académico para 1CMP y 1MAC de la USFQ, con el 
 | Cobertura de ramas (alcance de `paa-calidad`) | 80,0 % |
 | Ruff | Sin errores |
 | `pip-audit` | 0 vulnerabilidades conocidas |
-| CI del PR definitivo | Ver el PR `release/v1.0` → `main` |
+| CI del PR definitivo (#62) | 13/13 checks en verde, incluidos `U2 PostgreSQL integration`, `U4 real backend E2E` y `Web con cuentas (e2e)` |
 
 ## Artefacto
 
-Se genera con `bash scripts/entrega/empaquetar.sh <commit>`.
-- **Contenido:** un ZIP con todos los archivos versionados de ese commit y su suma SHA-256.
+Lo genera el pipeline: el workflow [`artefacto.yml`](../../.github/workflows/artefacto.yml) ejecuta `scripts/entrega/empaquetar.sh`. También se puede generar a mano con `bash scripts/entrega/empaquetar.sh <commit> [directorio]`.
+- **Contenido:** un ZIP con todos los archivos versionados del commit y su suma SHA-256. La web no tiene paso de compilación, así que el build web son esos archivos.
 - **Exclusiones:** el script **no** incluye `.env`, credenciales, `data/privado/`, bases de datos ni el catálogo autorizado, y falla si detecta uno de esos archivos.
+- **Nombre:** `usfq-schedule-<versión>-<sha de 12 caracteres>.zip`. La versión sale de `USFQ_VERSION` (por defecto `v1.0`); el workflow usa el nombre del tag.
+
+| Cuándo | Qué hace el workflow |
+|---|---|
+| Cada PR y ejecución manual | Genera el ZIP, verifica la suma y los archivos clave, y lo sube como artefacto del run (30 días) |
+| Push de un tag `v*` o release publicado | Además adjunta el ZIP y su `.sha256` al release del tag; si el release no existe, crea un borrador |
 
 | Artefacto | Commit | SHA-256 |
 |---|---|---|
-| `usfq-schedule-v1.0-<sha>.zip` | Candidato: ver la sección «Artefacto del candidato» | Se registra al generarlo |
+| `usfq-schedule-v1.0-<sha>.zip` | El commit de `main` que se etiquete `v1.0` | Lo publica el workflow en el archivo `.sha256` del release |
 
-**Se regenera** sobre el commit de fusión en `main` antes de adjuntarlo al release.
+**Para publicar:** crear el tag `v1.0` sobre el commit aprobado de `main` (por ejemplo, con `gh release create v1.0 --target main --notes-file …`). El workflow adjunta el artefacto al release.
 
 **Instrucciones.**
 - **Instalación:** las del `README.md` (modo desarrollo, Docker Compose o API con un PostgreSQL existente).
@@ -62,7 +68,7 @@ Se genera con `bash scripts/entrega/empaquetar.sh <commit>`.
 
 ### Artefacto del candidato
 
-Se completa al empaquetar el commit candidato. Ver el informe de cierre de I1 en el PR definitivo.
+El workflow genera un artefacto en cada PR. El primero fue `usfq-schedule-v1.0-db611c822cf0.zip` (4,9 MB) en el [run 48122811268](https://github.com/Le0Padill4/USFQ-Schedule/actions/runs/48122811268) de #64. El artefacto del release es el que el workflow adjunta al crear el tag `v1.0`.
 
 ## Créditos
 

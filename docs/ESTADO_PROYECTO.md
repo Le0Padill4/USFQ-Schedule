@@ -4,13 +4,13 @@
 
 Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
 → #67 (B3 generador) → #68 (B4 Gastón) → #69 (B5 UX/UI) → #70 (flujo completo y documentación).
-- **#65 está fusionado y desplegado** (13 de diciembre de 2026). #66 a #70 siguen abiertos: se fusionan después de aplicar la migración 0006 en Supabase.
+- **#65 a #69 se fusionaron en `main`** el 13 de diciembre de 2026. #70 añade la prueba de flujo completo y la documentación.
 - **Estado real, pruebas, CI y acciones pendientes de I2:** [`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md).
-- **Producción:** corre el B1. Las migraciones 0005 y 0006 y la republicación de mallas son acciones de I2.
+- **Producción al desplegar B5:** Vercel sirvió `14abf38`. Supabase seguía en `0004_users` y `/ready` devolvía `503 SCHEMA_NOT_READY`. Ver el procedimiento de migración en [`despliegue.md`](despliegue.md).
 
 ## Versión v1.0 (histórico)
 
-**Actualizado:** 3 de diciembre de 2026, candidato a la versión **v1.0**, rama `release/v1.0`.
+**Actualizado:** 8 de diciembre de 2026. La versión **v1.0** está fusionada en `main` (`dad7611`, #62).
 
 ## Estado
 
@@ -22,9 +22,10 @@ Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 
   - Generador Top-K y horarios guardados.
   - Gastón y servidor MCP de solo lectura.
   - Agent Skill.
-- **Integración:** la rama `release/v1.0` reúne todos los PR de PAA de ambos integrantes; parte de #61 en `1bf66c8`. La propuesta de integración a `main` está en [`entrega/integracion_final.md`](entrega/integracion_final.md).
+- **Integración:** #62 fusionó `release/v1.0` en `main` el 8 de diciembre de 2026, con la aprobación de Le0Padill4. Los 13 checks del PR terminaron en verde, y también los 5 workflows que se ejecutan con cada push a `main`. Ver [`../evidencias/README.md`](../evidencias/README.md).
+- **Requisitos del enunciado:** contrastados con el PDF oficial `Proyecto_Final.pdf` en [`entrega/matriz_paa.md`](entrega/matriz_paa.md), que incluye la lista de comprobación de la sección 11.
 - **Producción:** <https://usfq-schedule.vercel.app/>, administrada por I2. I2 está actualizando el despliegue con el catálogo real; la verificación final de la versión desplegada queda a su cargo.
-- **Release v1.0:** preparado, no publicado. Requiere fusionar a `main`, CI en verde en `main` y la aprobación de ambos integrantes. Ver [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
+- **Release v1.0:** el tag `v1.0` y el release con su artefacto **no están publicados**. Requieren la aprobación de ambos integrantes. Ver [`entrega/release_v1.0.md`](entrega/release_v1.0.md).
 
 ## Comandos disponibles
 

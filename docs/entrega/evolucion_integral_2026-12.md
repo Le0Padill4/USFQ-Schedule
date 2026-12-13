@@ -2,9 +2,8 @@
 
 **Fecha:** 13 de diciembre de 2026 · **Base:** `main` en `dad7611` (v1.0, PR #62)
 **Estado real:**
-- **#65 (B1) fusionado en `main`** el 13 de diciembre de 2026 (`5542871`), con aprobación explícita de I1. Vercel lo desplegó en producción: `/health` y `/ready` responden 200 (`entorno: production`), y están los encabezados CSP, HSTS y Permissions-Policy.
-- **#66 a #70 siguen abiertos.** #66 apunta ya a `main`. Se fusionan **después** de que I2 aplique la migración 0006 en Supabase (sección 4).
-- No se aplicaron migraciones ni se republicó el catálogo. Eso queda como acción de I2.
+- **#65 a #69 se fusionaron en `main`** el 13 de diciembre de 2026. El despliegue de B5 en Vercel correspondía al commit `14abf38`.
+- Al verificar ese despliegue, `/health` y `/api/v1/careers` respondieron 200, y `/ready` devolvió `503 SCHEMA_NOT_READY`. Supabase seguía en `0004_users`. Las acciones de base de datos se detallan en la sección 4.
 
 ## 1. Resumen
 
@@ -12,10 +11,10 @@
 |---|---|---|---|---|
 | — | — | `main` | 263 OK (línea base) | — |
 | B1 Infraestructura y seguridad | [#65](https://github.com/Le0Padill4/USFQ-Schedule/pull/65) | `evolucion/b1-infra-seguridad` | 276 OK (también en `main` tras fusionar) | En verde · **fusionado** |
-| B2 Mallas de 66 carreras | [#66](https://github.com/Le0Padill4/USFQ-Schedule/pull/66) | `evolucion/b2-mallas-multicarrera` | 299 OK | En verde (tras `d3a07e8`) |
-| B3 Generador | [#67](https://github.com/Le0Padill4/USFQ-Schedule/pull/67) | `evolucion/b3-generador` | 319 OK | En verde (tras `f109340`) |
-| B4 Gastón | [#68](https://github.com/Le0Padill4/USFQ-Schedule/pull/68) | `evolucion/b4-gaston` | 336 OK | En verde |
-| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | Falló en `web-e2e` y `browser-postgres`; corregido en `647c1c0` y `536baed`, con la nueva ejecución pendiente al cerrar el informe |
+| B2 Mallas de 66 carreras | [#66](https://github.com/Le0Padill4/USFQ-Schedule/pull/66) | `evolucion/b2-mallas-multicarrera` | 299 OK | **Fusionado** (`585ca98`), corrección de CI en `d3a07e8` |
+| B3 Generador | [#67](https://github.com/Le0Padill4/USFQ-Schedule/pull/67) | `evolucion/b3-generador` | 319 OK | **Fusionado** (`aec62bb`), corrección de CI en `f109340` |
+| B4 Gastón | [#68](https://github.com/Le0Padill4/USFQ-Schedule/pull/68) | `evolucion/b4-gaston` | 336 OK | **Fusionado** (`cc79819`) |
+| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | **Fusionado** (`14abf38`), correcciones de CI en `647c1c0` y `536baed` |
 | Flujo completo y documentación | #70 | `evolucion/b6-flujo-docs` | 343 OK | Ver el PR |
 
 - **Pruebas unitarias:** los conteos son de ejecuciones locales (Windows, Python 3.13.9). Ninguna prueba se eliminó ni se omitió: el ejecutor de CI falla si hay omitidas.
@@ -131,29 +130,28 @@
 
 ## 4. Acciones para I2
 
-Vercel despliega `main` en cuanto se fusiona un PR, así que el orden importa.
+Vercel despliega `main` al fusionar un PR. Los bloques B1 a B5 ya están en `main`. Las migraciones de Supabase se ejecutan aparte según [`../despliegue.md`](../despliegue.md).
 
 1. **Con #65 (B1, ya fusionado y desplegado):**
    - aplicar la migración **0005** en Supabase, a mano y con respaldo previo, siguiendo las comprobaciones antes y después de `docs/despliegue.md`. Activa RLS como defensa en profundidad; el código del B1 no la exige para arrancar;
    - definir `CRON_SECRET` en Vercel;
    - adoptar el rol `usfq_api` para la API (recomendado).
-2. **Antes de fusionar #66 (B2):**
-   - aplicar la migración **0006**: desde el B2, `/ready` comprueba el esquema. Sin ella responde `SCHEMA_NOT_READY` y fallan los horarios guardados;
+2. **Para dejar operativo el esquema que requiere #66 (B2):**
+   - aplicar la migración **0006** después de la 0005. Desde B2, `/ready` comprueba el esquema. La ausencia de `offer_digest` hace que `/ready` devuelva `SCHEMA_NOT_READY` y afecta a los horarios guardados;
    - volver a ejecutar `persistence/sql/rol_importador.sql`.
-3. **Fusionar en orden:** #66 → #67 → #68 → #69 → #70 (#65 ya está en `main`). Los PR están apilados: al fusionar uno, el siguiente debe apuntar a `main`. GitHub lo hace solo si se borra la rama fusionada; si no, hay que cambiar la base a mano. Confirmar el CI en verde de cada uno después del cambio de base.
-4. **Tras fusionar #66, republicar las mallas sin tocar la oferta:**
+3. **Tras actualizar el esquema, republicar las mallas sin tocar la oferta:**
    ```bash
    python -m persistence.import_cli --catalog-mode authorized --mallas public/data/mallas.json \
      --reutilizar-oferta-publicada 202620 --expected-courses @data/mallas/conteos.json
    ```
-5. **Verificar el despliegue:**
+4. **Verificar el despliegue:**
    - `/health` y `/ready` responden;
    - `/api/v1/careers` devuelve 66 carreras;
    - funcionan el registro, el onboarding con búsqueda, el generador y Gastón con una cuenta sintética;
    - el encabezado CSP está presente.
 
    Opcionalmente, crear una base o rama de Supabase para previews, que hoy son de solo lectura por diseño.
-6. **Opcional:** auditar la accesibilidad con un lector de pantalla y decidir si se incorpora axe-core en CI, que sería una dependencia nueva.
+5. **Opcional:** auditar la accesibilidad con un lector de pantalla y decidir si se incorpora axe-core en CI, que sería una dependencia nueva.
 
 ## 5. Restricciones respetadas
 
