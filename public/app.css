@@ -25,9 +25,9 @@ fieldset.sem legend { font-weight: 700; margin-bottom: 8px; }
   text-decoration: none; color: var(--ink); background: #fff; font-size: 14px; }
 .stat b { font-size: 28px; }
 .stat-red { border-color: var(--red); box-shadow: inset 0 3px 0 var(--red); }
-.lista { list-style: none; padding: 0; margin: 0; }
-.lista li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-.lista li:first-child { border-top: 0; }
+.lista, .materias-periodo { list-style: none; padding: 0; margin: 0; }
+.lista li, .materias-periodo li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.lista li:first-child, .materias-periodo li:first-child { border-top: 0; }
 .lista li.on a { color: var(--red); font-weight: 700; }
 .lista a { color: var(--ink); font-weight: 600; }
 

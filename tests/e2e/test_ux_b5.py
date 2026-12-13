@@ -146,6 +146,7 @@ def main() -> int:
             expect(barra).to_have_attribute("aria-label", re.compile(r"de \d+ créditos"))
             expect(page.locator(".panel-grid")).to_contain_text("tienen NRC en este período")
             expect(page.locator("main")).to_contain_text("Todavía no guardaste horarios")
+            expect(page.locator("main .lista")).to_have_count(0)  # una sola .lista por vista (otras E2E lo asumen)
             page.screenshot(path=str(CAPTURAS / "b5-03-panel.png"), full_page=True)
 
             # 4. Saltar al contenido sin cambiar la ruta.
@@ -241,6 +242,8 @@ def main() -> int:
 
             # 8. Perfil: carreras agrupadas por colegio con código y modalidad.
             page.click("nav >> text=Perfil")
+            # Esperar a que la vista se pinte: en CI el perfil tarda más que en local.
+            expect(page.get_by_role("heading", name="Perfil")).to_be_visible()
             assert page.locator("select[name=carrera] optgroup").count() >= 10
             expect(page.locator("select[name=carrera] option:checked")).to_have_text(re.compile(r"^1CMP · "))
 

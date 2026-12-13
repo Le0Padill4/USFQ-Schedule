@@ -499,7 +499,7 @@ async function vistaPanel() {
     <div class="panel-grid">
       <section class="card" aria-labelledby="t-periodo"><h2 id="t-periodo">${esc(E.periodoNombre || "Este período")}</h2>
         ${conNrc.length ? `<p class="small muted">${conNrc.length} de tus materias disponibles tienen NRC en este período. Las primeras según tu malla:</p>
-          <ul class="lista">${conNrc.slice(0, 5).map((m) => `<li><span><b>${esc(m.codigo)}</b> ${esc(m.nombre)}</span>
+          <ul class="materias-periodo">${conNrc.slice(0, 5).map((m) => `<li><span><b>${esc(m.codigo)}</b> ${esc(m.nombre)}</span>
             <span class="small muted">${esc(nombreSemestre(m.semestre))} · ${m.creditos} créditos · ${m.secciones_en_periodo} NRC</span></li>`).join("")}</ul>
           <div class="row"><a class="btn btn-sm btn-ghost" href="#/clases">Ver sus NRC</a><a class="btn btn-sm btn-ghost" href="#/oferta">Buscar en toda la oferta</a></div>`
           : `<div class="estado-vacio"><strong>Ninguna de tus materias disponibles tiene NRC en este período.</strong>
