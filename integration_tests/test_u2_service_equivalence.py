@@ -13,6 +13,10 @@ from services.catalogo import cargar_json
 
 URL = os.environ.get('USFQ_TEST_DATABASE_URL')
 
+def sin_tiempo(r):
+    """El resultado sin `duracion_ms` (bloque 3): es una medición del reloj, no parte del resultado académico."""
+    return {k:v for k,v in r.items() if k!='duracion_ms'}
+
 @unittest.skipUnless(URL, 'USFQ_TEST_DATABASE_URL required')
 class ServiceEquivalenceTest(unittest.TestCase):
     def test_synthetic_full_flow(self):
@@ -46,7 +50,8 @@ class ServiceEquivalenceTest(unittest.TestCase):
                 kw={'requeridas':codes,'k':3,'metodo':method}
                 expected=a.generar_horarios(term,'1CMP',[],**kw)
                 actual=b.generar_horarios(term,'1CMP',[],**kw)
-                self.assertEqual(expected,actual)
+                self.assertIsInstance(actual['duracion_ms'],int)
+                self.assertEqual(sin_tiempo(expected),sin_tiempo(actual))
                 self.assertTrue(actual['horarios'])
                 self.assertEqual(actual['horarios'][0]['creditos'],12)
                 self.assertIn('ZER 0001',[x['codigo'] for x in actual['horarios'][0]['materias']])
