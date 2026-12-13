@@ -12,11 +12,15 @@
 | B2 Mallas de 66 carreras | [#66](https://github.com/Le0Padill4/USFQ-Schedule/pull/66) | `evolucion/b2-mallas-multicarrera` | 299 OK | En verde (tras `d3a07e8`) |
 | B3 Generador | [#67](https://github.com/Le0Padill4/USFQ-Schedule/pull/67) | `evolucion/b3-generador` | 319 OK | En verde (tras `f109340`) |
 | B4 Gastón | [#68](https://github.com/Le0Padill4/USFQ-Schedule/pull/68) | `evolucion/b4-gaston` | 336 OK | En verde |
-| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | 10 en verde y 3 en curso en la última consulta |
+| B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | Falló en `web-e2e` y `browser-postgres`; corregido en `647c1c0`, con la nueva ejecución pendiente al cerrar el informe |
 | Flujo completo y documentación | #70 | `evolucion/b6-flujo-docs` | 343 OK | Ver el PR |
 
 - **Pruebas unitarias:** los conteos son de ejecuciones locales (Windows, Python 3.13.9). Ninguna prueba se eliminó ni se omitió: el ejecutor de CI falla si hay omitidas.
 - **CI:** el estado viene de la consulta al cerrar el informe. El estado vigente es el que muestra cada PR.
+- **Fallos de CI corregidos durante la evolución, sin eliminar pruebas:**
+  - #66, job MCP: el importador rechazaba el catálogo de 66 carreras;
+  - #67, `postgres`: la equivalencia comparaba `duracion_ms`;
+  - #69, `web-e2e` y `browser-postgres`: dos `.lista` en el panel y una espera faltante en la E2E.
 
 ## 2. Entregas por bloque
 
@@ -93,7 +97,9 @@
 - **Accesibilidad:** enlace de salto, modal accesible y calendario con alternativa textual.
 - **Correcciones:** dos desbordes móviles que ya existían.
 - **Sin framework ni dependencias nuevas.**
-- **Commit:** `ddc619c`.
+- **Commits:** `ddc619c` y `647c1c0`. El segundo corrige dos fallos del CI de #69:
+  - el panel tenía una segunda `.lista`, y `test_restart_real` (contra PostgreSQL) chocaba con el modo estricto de Playwright al pasar a «Mis horarios»;
+  - `test_ux_b5` contaba opciones del perfil antes de que la vista se pintara.
 - **Pruebas:** `tests/test_b5_diseno.py` (7 pruebas) y E2E `tests/e2e/test_ux_b5.py`.
 - **Limitación:** la accesibilidad se comprobó con heurísticas automáticas, no con una auditoría con lector de pantalla ni con axe-core. **No se afirma conformidad WCAG completa.**
 
