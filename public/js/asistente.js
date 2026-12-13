@@ -17,14 +17,17 @@ const IMG = {
   reposoPng: "assets/asistente/gaston-reposo.png",
   habla: "assets/asistente/gaston-habla.webp",
 };
-const DOMINIOS = ["https://www.usfq.edu.ec/", "https://catalogodecursos.usfq.edu.ec/"];
+// Fuentes enlazables: sitio de la USFQ, catálogo de cursos y la malla digital pública (bloque 4: 66 carreras).
+const DOMINIOS = ["https://www.usfq.edu.ec/", "https://catalogodecursos.usfq.edu.ec/",
+  "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/"];
 const BIENVENIDA = {
-  anonimo: "¡Hola! Soy Gastón, tu compañero académico. Puedo explicarte NRC, requisitos y profesores; si inicias sesión, también reviso tus materias y armo tu horario contigo.",
+  anonimo: "¡Hola! Soy Gastón, tu compañero académico. Puedo explicarte NRC, requisitos, profesores y las mallas de las carreras; si inicias sesión, también reviso tus materias y armo tu horario contigo.",
   sesion: "¡Hola! Soy Gastón, tu compañero académico. ¿En qué te ayudo hoy?",
 };
 const SUGERENCIAS = {
-  anonimo: ["¿Qué es un NRC?", "¿Qué significa «Agrupado con»?", "¿Cuáles son los prerrequisitos de MAT 1202?", "¿Quién eres?"],
-  sesion: ["¿Qué materias puedo tomar?", "¿Qué inglés me toca?", "Hazme un horario sin viernes", "¿Qué materias tengo bloqueadas?"],
+  anonimo: ["¿Qué es un NRC?", "¿Qué carreras hay?", "¿Cuáles son los prerrequisitos de MAT 1202?", "¿Quién eres?"],
+  sesion: ["¿Qué materias puedo tomar?", "¿Qué inglés me toca?", "Hazme un horario sin viernes que termine antes de las 17:00",
+    "¿Qué materias tengo bloqueadas?"],
 };
 const FAQ_RESPALDO = ["¿Qué materias puedo tomar?", "¿Por qué está bloqueada esta materia?", "¿Qué prerrequisitos me faltan?",
   "¿Qué nivel de inglés me corresponde?", "¿Cuántos créditos puedo tomar?", "¿Cómo funciona un NRC?",

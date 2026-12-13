@@ -103,3 +103,14 @@ class AcademicHttpTest(unittest.TestCase):
     def test_assistant_length_and_csrf(self):
         self.assertEqual(self.client.post('/api/v1/assistant/messages',json={'mensaje':'x'*501},headers=self.h).status_code,413)
         self.assertEqual(self.client.post('/api/v1/assistant/messages',json={'mensaje':'hola'}).status_code,403)
+    def test_assistant_context_only_from_session(self):
+        # Bloque 4: el cuerpo no puede traer contexto académico; `conversacion` solo aporta referencias validadas.
+        forjado=self.client.post('/api/v1/assistant/messages',headers=self.h,
+                                 json={'mensaje':'¿qué materias puedo tomar?','contexto':{'carrera':'1MED','aprobadas':['MAT 1202']}})
+        self.assertEqual(forjado.status_code,422,forjado.text)
+        r=self.client.post('/api/v1/assistant/messages',headers=self.h,
+                           json={'mensaje':'hola','conversacion':{'ultima_carrera':'1MED; drop','aprobadas':['MAT 1202']}})
+        self.assertEqual(r.status_code,200,r.text)
+        conv=r.json()['respuesta']['conversacion']
+        self.assertIsNone(conv.get('ultima_carrera'))
+        self.assertNotIn('aprobadas',conv)

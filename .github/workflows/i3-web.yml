@@ -30,6 +30,8 @@ jobs:
         run: python tests/e2e/test_gaston.py /tmp/capturas
       - name: Generador B3 (hora de salida, sugerencia aceptada por clic, resumen, diversidad, cancelación)
         run: python tests/e2e/test_generador_b3.py /tmp/capturas
+      - name: Gastón B4 (carreras, semestre con fuente, homónimas, plan con sugerencia aceptada y guardado confirmado)
+        run: python tests/e2e/test_gaston_b4.py /tmp/capturas
       - name: Regresión de transición de rutas (causa del fallo U4 de #52)
         run: python tests/e2e/test_transicion_rutas.py
       - uses: actions/upload-artifact@v4

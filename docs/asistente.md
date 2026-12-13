@@ -149,9 +149,22 @@ Si un mensaje combina un saludo o un agradecimiento con una consulta, se respond
 | profesores | ¿quién da Cálculo Integral?, ¿y qué profesores la dan? | Docentes de la oferta por NRC, **sin valoraciones ni rankings** |
 | horarios de un profesor | ¿qué horarios tiene el profesor …? | `oferta(profesor=…)` |
 | preferencia de profesor | quiero tomar clases con…, quiero evitar a… | Explica dónde indicarlo en «Generar». **No cambia preferencias.** |
-| generar | hazme un horario, sin viernes, no quiero clases temprano, a las siete, menos huecos, salir temprano | `generar_horarios(k=3)`; «sin X» bloquea el día; el resto son **preferencias del puntaje**, no garantías |
+| generar | hazme un horario, sin viernes, que termine antes de las 3, no quiero clases antes de las 9, de preferencia, opciones variadas, menos huecos, salir temprano | `generar_horarios(k=3)` con `planificador.leer`: «sin X» bloquea el día; la hora de entrada o salida es **obligatoria** salvo que digas «de preferencia»; «temprano» o «salir temprano» sin hora son preferencias del puntaje. Sin horarios, ofrece las sugerencias verificadas del generador como botones; **ninguna se aplica sin tu clic** |
 | ¿tengo cruces? | ¿tengo cruces? | `validar_horario` sobre tu primer horario guardado o el último propuesto |
 | horarios guardados | ¿dónde están mis horarios? | Lista de horarios guardados |
+
+### 3 b. Carreras y mallas (bloque 4, con o sin sesión; `services/asistente/carreras.py`)
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué carreras hay?, ¿qué carreras tiene el Colegio de …? | Las 66 mallas por colegio, cuáles están verificadas a mano y cuáles se extrajeron automáticamente |
+| ¿Qué es 1PSC?, ¿cuántos créditos tiene la carrera de …? | Título, modalidad, colegio, entradas de la malla y suma de créditos (materias y casillas). Si la malla publica un total, se compara con la suma; si no coinciden, se recomienda confirmar con Registro |
+| ¿Qué materias tiene … en primer semestre?, «¿y en segundo?» | Las materias de ese semestre con código y créditos. El seguimiento usa `ultima_carrera` |
+| ¿La malla de … está verificada? | Procedencia y fecha de consulta, y cuántos requisitos son desconocidos |
+
+- La carrera se reconoce por código o por nombre. Si hay varias con el mismo nombre (dos «Arquitectura», tres «Administración de Empresas»), Gastón pregunta cuál, con botones.
+- Una materia cuyo requisito cambia según la carrera recibe todas las variantes (hasta 3), nunca una elegida en silencio. Un nombre de materia que existe en varias carreras («Recursos Humanos») pide aclaración.
+- Sin sesión, los nombres se buscan en el JSON de las mallas, sin construir las 66 reglas. Antes, la primera pregunta construía todas (153 ms y unos 8 MB); ahora construye solo las necesarias.
 
 ### 4. Sin sesión
 
@@ -229,6 +242,8 @@ Las 22 entradas verificadas se conservan, con BM25 (k1 = 1,2; b = 0,75) y un umb
 | `tests/test_i1_gaston.py` (25 pruebas) | Saludos tolerantes; presentación (incluida la frase de referencia); agradecimientos, despedidas y charla; sin falsos positivos; variantes que no se repiten en 10 semillas y que son deterministas con semilla; nickname solo con sesión; saludo más pregunta académica; desconocidas sin inventar; FAQ con formulaciones nuevas; sin sesión, invitación a iniciar sesión para 9 consultas personales y respuesta a lo público; con sesión, bloqueadas, inglés, generación sin viernes y preferencias; cruces del último horario; referencia a la última materia; aclaración ante ambigüedad; último profesor; conversación manipulada descartada; el contexto no declara aprobadas; adaptador con conversación, nickname y cierre de sesión. |
 | `tests/test_i1_asistente.py` | Base de conocimiento, 22 FAQ, motor, seguridad, herramientas y aislamiento (actualizado al nuevo comportamiento sin sesión). |
 | `tests/e2e/test_asistente.py` | Apertura, animación al hablar, FAQ con fuentes, inyección de HTML, teclado, saludo con nickname, **contexto** («MAT 1201» → «¿y qué profesores la dan?»), agradecimiento, respuestas personalizadas, guardar con confirmación, backend caído, cierre de sesión, movimiento reducido y móvil. **También corre en U4 contra FastAPI + PostgreSQL.** |
+| `tests/test_b4_gaston.py` (17 pruebas) | Ida y vuelta del planificador (1500 casos), frases de horas y días, sugerencias limitadas a lo que Gastón puede pedir, listado y colegios, semestre con fuente y seguimiento, homónimas con botones, créditos sin inventar, códigos de materia que no son carreras, requisito que cambia por carrera, materia de otra carrera, sin construir todas las mallas, nombres repetidos, coincidencias excesivas sin adivinar, `ultima_carrera` validada, plan infactible con sugerencias que piden exactamente el cambio y son verdaderas, hora de salida cumplida y fuentes de la carrera del usuario |
+| `tests/e2e/test_gaston_b4.py` | Sin sesión: colegio, semestre con enlace a la malla digital, «¿y en segundo semestre?» y homónimas resueltas con un clic. Con sesión: plan infactible → sugerencias sin cambios → clic en «Quitar la hora de salida» → opciones → guardar con confirmación (cancelar no guarda) |
 | `tests/e2e/test_gaston.py` | Mascota sin círculo ni borde y con sombra; posición; saludo único por sesión; hover; pensando → hablando → reposo; invitación a iniciar sesión; aclaración pulsable; minimizar sin perder mensajes; acceso a `#/entrar`; conversación nueva; ocultar y mostrar recordado; reintento sin `conversacion` ante 422; movimiento reducido (sin animación ni descarga); móvil sin tapar el contenido. |
 
 Capturas: `docs/capturas/11` a `13` (asistente) y `14-gaston-flotante.png`, `15-gaston-conversacion.png`, `16-gaston-movil-cerrado.png` y `17-gaston-movil-abierto.png`.
@@ -242,6 +257,8 @@ Capturas: `docs/capturas/11` a `13` (asistente) y `14-gaston-flotante.png`, `15-
 - **Lenguaje:**
   - reglas sobre patrones, no comprensión general: no maneja negaciones complejas ni varias consultas académicas en un mismo mensaje;
   - un nombre de materia muy genérico pide aclaración.
-- **Preferencias de horario:** «temprano», «las siete» y «salir temprano» se traducen a rangos que se intentan evitar en el puntaje (07:00–08:30 y desde las 16:00). No son restricciones duras.
+- **Preferencias de horario:** «temprano», «las siete» y «salir temprano», cuando no se indica una hora, se traducen a rangos que se intentan evitar en el puntaje (07:00–08:30 y desde las 16:00). No son restricciones duras. Con una hora («antes de las 3») la restricción sí es dura, salvo que digas «de preferencia». Una hora de 1 a 6 sin «am» se entiende por la tarde.
+- **Carreras extraídas automáticamente:** Gastón lo dice en cada respuesta. Sus mallas pueden tener errores de lectura y requisitos desconocidos; no reemplazan a Registro.
+- **Oferta:** la oferta del repositorio solo cubre las materias de 1CMP y 1MAC, así que Gastón puede describir cualquier malla, pero solo planifica horarios con NRC de esa oferta.
 - **«Tomar primero»** ordena por semestre de la malla. No reemplaza la asesoría académica.
 - **Memoria:** el contexto ligero se pierde al recargar la página, y es intencional.

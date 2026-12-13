@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass, field
 
 CODIGO = re.compile(r"^[A-Z0-9][A-Z0-9 ]{1,13}$")
+CARRERA = re.compile(r"^[0-9][A-Z][A-Z0-9]{1,4}$")
 NRC = re.compile(r"^\d{3,6}$")
 INTENCIONES_CONOCIDAS = {
     "oferta_secciones",
@@ -25,7 +26,7 @@ INTENCIONES_CONOCIDAS = {
     "que_hago", "desconocido", "materias_disponibles", "por_que_bloqueada", "prerrequisitos", "ingles",
     "componentes", "generar", "horarios_guardados", "profesores", "profesor_horarios", "profesor_preferencia",
     "materias_faltantes", "materias_bloqueadas", "tomar_primero", "tengo_cruces", "puedo_tomar", "login",
-    "aclaracion", "prefijo_saludo", "prefijo_agradecimiento",
+    "aclaracion", "prefijo_saludo", "prefijo_agradecimiento", "carreras", "info_carrera",
 }
 
 
@@ -37,6 +38,7 @@ class Conversacion:
     ultimo_profesor: str | None = None
     ultimo_horario: list[str] = field(default_factory=list)
     variantes: dict[str, int] = field(default_factory=dict)
+    ultima_carrera: str | None = None  # bloque 4: «¿y en segundo semestre?» tras preguntar por una carrera
 
     @classmethod
     def desde_dict(cls, d) -> Conversacion:
@@ -56,6 +58,9 @@ class Conversacion:
         h = d.get("ultimo_horario")
         if isinstance(h, list) and len(h) <= 20 and all(isinstance(x, str) and NRC.match(x) for x in h):
             c.ultimo_horario = list(h)
+        car = d.get("ultima_carrera")
+        if isinstance(car, str) and CARRERA.match(car):
+            c.ultima_carrera = car
         v = d.get("variantes")
         if isinstance(v, dict) and len(v) <= 30:
             c.variantes = {k: x for k, x in v.items() if isinstance(k, str) and k in INTENCIONES_CONOCIDAS
@@ -65,7 +70,7 @@ class Conversacion:
     def como_dict(self) -> dict:
         return {"ultima_materia": self.ultima_materia, "ultima_intencion": self.ultima_intencion,
                 "ultimo_profesor": self.ultimo_profesor, "ultimo_horario": list(self.ultimo_horario),
-                "variantes": dict(self.variantes)}
+                "variantes": dict(self.variantes), "ultima_carrera": self.ultima_carrera}
 
 
 def elegir(clave: str, opciones: list[str], conv: Conversacion, rng: random.Random) -> str:

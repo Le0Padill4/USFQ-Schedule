@@ -124,6 +124,21 @@ class MallasPerezosas(Mapping):
     def resumen(self, carrera: str) -> dict:
         return resumen_carrera(carrera, self._datos[carrera], self._version)
 
+    def nombres_por_codigo(self) -> dict[str, tuple[str, ...]]:
+        """Todos los nombres con que las mallas publican cada código (sin construir reglas).
+
+        Una misma materia puede llamarse distinto según la carrera (p. ej. ADM 3001); para buscar por
+        nombre hay que conocerlos todos, no solo el primero.
+        """
+        if not hasattr(self, "_nombres"):
+            vistos: dict[str, dict[str, None]] = {}
+            for d in self._datos.values():
+                for c in d.get("courses", ()):
+                    if c.get("name"):
+                        vistos.setdefault(c["code"], {})[c["name"]] = None
+            self._nombres = {k: tuple(v) for k, v in vistos.items()}
+        return self._nombres
+
     def carreras_con(self, codigo: str) -> list[str]:
         """Carreras cuya malla incluye ``codigo``, sin construir reglas."""
         return [car for car, d in self._datos.items() if any(c.get("code") == codigo for c in d.get("courses", ()))]
