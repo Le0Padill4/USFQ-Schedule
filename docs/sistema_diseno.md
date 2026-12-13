@@ -1,0 +1,63 @@
+# Sistema de diseño (bloque 5)
+
+La web sigue sin framework ni paso de compilación. El sistema de diseño son **tokens CSS** en el `:root` de `public/styles.css`, componentes en `public/styles.css` y `public/app.css`, y utilidades en `public/js/ui.js`. La identidad no cambia: blanco, negro y rojo USFQ, el logo y Gastón.
+
+## Tokens (`public/styles.css`, `:root`)
+
+| Grupo | Tokens | Uso |
+|---|---|---|
+| Marca | `--red` `#c8102e`, `--red-dark` `#9e0b23`, `--red-soft` `#fbe9ec`, `--black` `#111111` | Acción principal, enlaces, barra superior, avisos |
+| Neutros | `--ink`, `--muted` `#5f5f66`, `--line`, `--line-strong`, `--paper`, `--bg`, `--on-dark`, `--on-dark-muted` | Texto, bordes y fondos |
+| Estados | `--ok`/`--ok-soft`, `--warn`/`--warn-soft`, `--error`/`--error-soft`, `--info`/`--info-soft` | Éxito, advertencia, error, información |
+| Espaciado | `--s-1`…`--s-6` (4, 8, 12, 16, 24, 32 px) | Márgenes y separaciones (múltiplos de 4) |
+| Tipografía | `--fs-xs`…`--fs-xl` (12 a 28 px) | Tamaños de texto |
+| Forma | `--radius`, `--radius-sm`, `--radius-pill`, `--shadow-1` | Tarjetas, etiquetas y botones |
+| Foco | `--focus` (3 px rojo, separado 2 px) | Todo elemento enfocable con `:focus-visible` |
+| Movimiento | `--dur-fast`, `--dur` | Transiciones. Con `prefers-reduced-motion: reduce` se anulan animaciones y transiciones en toda la página |
+
+`--muted` pasó de `#6b6b70` a `#5f5f66`: sobre `--red-soft` el anterior quedaba en 4,54:1, casi en el límite AA. Ahora da 5,42:1.
+
+### Contraste verificado (`tests/test_b5_diseno.py`)
+
+La prueba calcula el contraste WCAG 2.x de 15 pares de tokens y exige 4,5:1 (AA, texto normal). Algunos ejemplos:
+- `--ink` sobre `--paper`: 16,8:1;
+- `--muted` sobre `--bg`: 5,9:1;
+- texto blanco sobre `--red`: 5,9:1;
+- `--red-dark` (enlaces) sobre `--paper`: 8,3:1;
+- `--warn` sobre `--warn-soft`: 6,3:1.
+
+También comprueba que toda `var(--x)` usada esté definida, que la página tenga `lang="es"`, que lo primero enfocable sea «Saltar al contenido», que `<main>` sea enfocable y que no haya manejadores de eventos en línea (la CSP los bloquea).
+
+## Componentes
+
+| Componente | Clases | Notas |
+|---|---|---|
+| Tarjeta | `.card`, `.hero` | `.hero` lleva el borde rojo superior |
+| Botones | `.btn`, `.btn-red`, `.btn-ghost`, `.btn-sm` | Un solo `.btn-red` por pantalla para la acción principal |
+| Etiquetas | `.tag`, `.tag-red`, `.tag-black`, `.tag-aviso` | `.tag-aviso` = «Extraída automáticamente» |
+| Filtros | `.filtros`, `.field`, `.field.crece`, `.check` | Cada control con su `<label>`; búsquedas sin tildes (`coincide()` en `ui.js`) |
+| Selector segmentado | `.segmentado` + `aria-pressed` | «Materias y NRC» / «Docentes» |
+| Chips de filtro | `.chips` + `role="group"` + `aria-pressed` | Antes eran `role="tab"` sin panel, lo que confundía a los lectores de pantalla |
+| Ficha de malla | `.ficha-malla`, `.datos` | Versión, procedencia y fuente oficial |
+| Progreso | `.progress`, `.barra` con `role="progressbar"` | Cada barra dice «Semestre N: x de y créditos» |
+| Calendario | `calendario()` en `ui.js` → `<figure class="cal">` | El dibujo es `aria-hidden`; la misma información va en una lista para lectores de pantalla |
+| Modal | `confirmar()` en `ui.js` | Escape cancela, el foco no sale del diálogo y vuelve al botón que lo abrió |
+| Estados | `cargando()`, `vacio()`, `errorHtml(e, {reintentar})` | El error ofrece «Reintentar» (salvo backend sin configurar); hay un aviso global sin conexión (`#banda-red`) |
+| Enlace de salto | `.saltar` | Visible al recibir el foco; no cambia la ruta |
+
+## Reglas
+
+- **Sin colores sueltos:** los componentes nuevos usan tokens, y los colores literales antiguos se reemplazarán cuando se toque cada componente.
+- **`hidden` siempre oculta:** `[hidden] { display: none !important; }`, aunque el componente fije su `display`.
+- **Controles:** todo control tiene nombre accesible (etiqueta o `aria-label`). Los botones de solo ícono llevan `aria-label`.
+- **Foco tras navegar:** al cambiar de ruta, el foco va al `<main>`. Al abrir un detalle, va a su título, y al cerrarlo, vuelve al elemento que lo abrió.
+- **Ancho mínimo:** 375 px sin desplazamiento horizontal de la página. Las tablas anchas se desplazan dentro de su contenedor.
+
+## Verificación automática y sus límites
+
+`tests/e2e/test_ux_b5.py` recorre 7 vistas a 1366 px y a 375 px y comprueba:
+- que los controles tengan nombre accesible y las imágenes `alt`;
+- que no haya IDs duplicados y que haya un único `h1`;
+- que la página no se desborde horizontalmente.
+
+Son **heurísticas**: no reemplazan una auditoría con lector de pantalla ni herramientas como axe-core, que no se incorporó porque sería una dependencia nueva. No se afirma conformidad WCAG completa.

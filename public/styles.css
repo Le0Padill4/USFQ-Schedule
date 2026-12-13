@@ -1,15 +1,39 @@
 :root {
+  /* Sistema de diseño (bloque 5): docs/sistema_diseno.md. Los pares de contraste se prueban en tests/test_b5_diseno.py. */
+  /* Color de marca */
   --red: #c8102e;
   --red-dark: #9e0b23;
   --red-soft: #fbe9ec;
   --black: #111111;
+  /* Neutros */
   --ink: #1d1d1f;
-  --muted: #6b6b70;
+  --muted: #5f5f66;
   --line: #e4e4e7;
+  --line-strong: #c7c7cc;
   --paper: #ffffff;
   --bg: #f6f6f7;
-  --ok: #1d1d1f;
-  --radius: 10px;
+  --on-dark: #ffffff;
+  --on-dark-muted: #c9c9cc;
+  /* Estados */
+  --ok: #1a7f37;
+  --ok-soft: #e8f5ec;
+  --warn: #7a5200;
+  --warn-soft: #fff4c2;
+  --error: var(--red);
+  --error-soft: var(--red-soft);
+  --info: #1d1d1f;
+  --info-soft: #f1f1f2;
+  /* Espaciado (múltiplos de 4 px) */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  /* Tipografía */
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-base: 16px; --fs-lg: 20px; --fs-xl: 28px;
+  /* Formas, sombras y foco */
+  --radius: 10px; --radius-sm: 6px; --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(17, 17, 17, .06), 0 4px 12px rgba(17, 17, 17, .06);
+  --focus: 3px solid var(--red);
+  --touch: 44px;
+  /* Movimiento */
+  --dur-fast: .15s; --dur: .25s;
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -72,7 +96,7 @@ p { margin: 0 0 12px; line-height: 1.5; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .between { justify-content: space-between; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } } /* 1fr dejaba que las tablas ensancharan la página */
 .sticky { position: sticky; top: 16px; }
 
 .btn {

@@ -7,6 +7,21 @@ export function esc(v) {
   return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/** Texto para buscar: minúsculas y sin tildes («Psicología» encuentra «psicologia»). */
+export const normalizar = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** ¿Contiene `texto` todas las palabras de `consulta`? (orden libre, sin tildes). */
+export function coincide(texto, consulta) {
+  const t = normalizar(texto);
+  return normalizar(consulta).split(/\s+/).filter(Boolean).every((p) => t.includes(p));
+}
+
+/** Pospone `fn` hasta que el usuario deja de escribir. */
+export function retrasar(fn, ms = 250) {
+  let t = null;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
 export function toast(mensaje, tipo = "ok") {
   let zona = document.getElementById("toasts");
   if (!zona) {
@@ -29,8 +44,13 @@ export const cargando = (texto = "Cargando…") =>
 export const vacio = (titulo, texto = "") =>
   `<div class="card estado-vacio"><strong>${esc(titulo)}</strong>${texto ? `<p class="muted">${esc(texto)}</p>` : ""}</div>`;
 
-export const errorHtml = (e) =>
-  `<div class="notice" role="alert"><strong>${esc(e.codigo === "NO_BACKEND" ? "Backend no disponible" : "No se pudo completar la acción")}</strong><br>${esc(e.message || e)}</div>`;
+const TITULOS_ERROR = { NO_BACKEND: "Backend no disponible", NETWORK: "Sin conexión con el servidor",
+  HTTP_429: "Demasiadas solicitudes", HTTP_500: "Error del servidor", HTTP_503: "Servicio no disponible" };
+
+/** Estado de error. Con `reintentar`, incluye un botón [data-reintentar] que la vista conecta. */
+export const errorHtml = (e, { reintentar = false } = {}) =>
+  `<div class="notice estado-error" role="alert"><strong>${esc(TITULOS_ERROR[e.codigo] || "No se pudo completar la acción")}</strong><br>${esc(e.message || e)}
+  ${reintentar && e.codigo !== "NO_BACKEND" ? `<div class="row" style="margin-top:8px"><button class="btn btn-sm" type="button" data-reintentar>Reintentar</button></div>` : ""}</div>`;
 
 export function horarioTexto(reuniones) {
   if (!reuniones?.length) return "Sin horario publicado";
@@ -84,7 +104,13 @@ export function calendario(bloques, { compacto = false } = {}) {
   fin = Math.ceil(fin / 60) * 60;
   const alto = compacto ? 0.6 : 0.9; // px por minuto
   const total = (fin - ini) * alto;
-  let html = `<div class="week ${compacto ? "compact" : ""}" style="--days:${dias}" role="img" aria-label="Calendario semanal">`;
+  // El dibujo es para la vista; los lectores de pantalla reciben la misma información como lista.
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const ordenadas = [...todas].sort((a, b) => a.dia - b.dia || minutos(a.inicio) - minutos(b.inicio));
+  const resumen = `Calendario semanal: ${ordenadas.length} clases, de ${hhmm(ini)} a ${hhmm(fin)}.`;
+  let html = `<figure class="cal"><figcaption class="sr-only">${esc(resumen)}</figcaption>
+    <ul class="sr-only">${ordenadas.map((r) => `<li>${esc(DIAS[r.dia])} de ${esc(r.inicio)} a ${esc(r.fin)}: ${esc(r.b.titulo)}${r.b.detalle ? ` (${esc(r.b.detalle)})` : ""}</li>`).join("")}</ul>`;
+  html += `<div class="week ${compacto ? "compact" : ""}" style="--days:${dias}" aria-hidden="true">`;
   html += `<div class="hdr"></div>` + DIAS.slice(0, dias).map((d) => `<div class="hdr">${esc(compacto ? d.slice(0, 3) : d)}</div>`).join("");
   html += `<div class="hours" style="height:${total}px">`;
   for (let m = ini; m <= fin; m += 60) html += `<span style="top:${(m - ini) * alto}px">${String(m / 60).padStart(2, "0")}:00</span>`;
@@ -99,7 +125,7 @@ export function calendario(bloques, { compacto = false } = {}) {
     }
     html += `</div>`;
   }
-  return html + `</div>`;
+  return html + `</div></figure>`;
 }
 
 export function bloquesDeSecciones(secciones) {
@@ -122,11 +148,28 @@ export function confirmar(texto, aceptar = "Sí, continuar") {
         <button class="btn btn-ghost" data-no>Cancelar</button>
         <button class="btn btn-red" data-si>${esc(aceptar)}</button>
       </div></div>`;
-    const cerrar = (v) => { fondo.remove(); resolver(v); };
+    const previo = document.activeElement;
+    const cerrar = (v) => {
+      fondo.remove();
+      document.removeEventListener("keydown", teclas, true);
+      if (previo?.isConnected) previo.focus({ preventScroll: true }); // el foco vuelve a donde estaba
+      resolver(v);
+    };
+    // Escape cancela; Tab no sale del diálogo mientras está abierto.
+    const teclas = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cerrar(false); return; }
+      if (e.key !== "Tab") return;
+      const botones = [...fondo.querySelectorAll("button")];
+      const i = botones.indexOf(document.activeElement);
+      const siguiente = e.shiftKey ? (i <= 0 ? botones.length - 1 : i - 1) : (i + 1) % botones.length;
+      e.preventDefault();
+      botones[siguiente].focus();
+    };
     fondo.addEventListener("click", (e) => {
       if (e.target === fondo || e.target.closest("[data-no]")) cerrar(false);
       if (e.target.closest("[data-si]")) cerrar(true);
     });
+    document.addEventListener("keydown", teclas, true);
     document.body.appendChild(fondo);
     fondo.querySelector("[data-si]").focus();
   });

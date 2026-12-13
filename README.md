@@ -24,14 +24,16 @@ Un error se paga en la matrícula: un ejercicio que no corresponde a su teoría,
 | Área | Qué hace |
 |---|---|
 | Cuentas | Registro, inicio y cierre de sesión, cambio de contraseña, sesión con cookie segura y CSRF |
-| Progreso | Carrera, materias aprobadas, nivel de inglés, exoneraciones y equivalencias, guardados en PostgreSQL |
+| Onboarding | Búsqueda entre las 66 carreras por nombre o código (sin tildes) y por colegio; versión, procedencia y fuente de la malla; búsqueda y «marcar semestre» en las aprobadas |
+| Progreso | Carrera, materias aprobadas, nivel de inglés, exoneraciones y equivalencias, guardados en PostgreSQL; avance por semestre en el panel |
 | Malla | Estado de cada materia (aprobada, habilitada, bloqueada, exonerada) con el motivo del bloqueo |
-| Oferta | NRC reales del período 202620 con docente, horario, campus, edificio, aula y cupos; filtros por materia y docente |
+| Oferta | NRC reales del período 202620 con docente, horario, campus, edificio, aula y cupos; filtros por materia y docente; «Oferta y docentes» consulta toda la oferta (todas las carreras) y la ficha de cada docente con su calendario |
 | Componentes | Teoría con su ejercicio o laboratorio compatible según «Agrupado con» |
 | Restricciones | Restricciones de sección por carrera, publicadas por el catálogo |
 | Materias de 0 créditos | Los niveles de inglés entran al generador sin romper el rango de 12 a 16 créditos |
 | Generador | Top-K horarios sin cruces; días bloqueados, hora de entrada/salida y docentes como restricción **o** preferencia, huecos, horarios variados, resumen por horario, sugerencias verificadas cuando no hay horarios (se aplican solo con un clic), tiempo máximo y cancelación; resultado «óptimo verificado» o «parcial» con su motivo |
-| Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos |
+| Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos; exportación a calendario `.ics` e impresión |
+| Interfaz | Sistema de diseño con tokens ([`docs/sistema_diseno.md`](docs/sistema_diseno.md)): contraste AA verificado, foco visible, saltar al contenido, estados de carga, vacío, error con reintento y sin conexión; móvil desde 375 px; sin framework |
 | Gastón | Compañero académico conversacional, con respuestas fundamentadas y sin modelo de lenguaje |
 | MCP | Servidor de solo lectura con 8 herramientas académicas para agentes (stdio) |
 | Agent Skill | `usfq-catalog-validator`, que valida ofertas y mallas antes de importarlas |
@@ -44,6 +46,7 @@ Generadas por las pruebas E2E con cuentas y catálogo **sintéticos**:
 |---|---|---|
 | ![Inicio de sesión](docs/capturas/01-login.png) | ![Malla con bloqueos](docs/capturas/05-malla-bloqueada.png) | ![Constructor con vínculos](docs/capturas/06-constructor-vinculos.png) |
 | ![Generador](docs/capturas/07-generador.png) | ![Gastón flotante](docs/capturas/14-gaston-flotante.png) | ![Gastón en conversación](docs/capturas/15-gaston-conversacion.png) |
+| ![Onboarding: búsqueda de carrera](docs/capturas/b5-01-onboarding-busqueda.png) | ![Panel con avance por semestre](docs/capturas/b5-03-panel.png) | ![Ficha de un docente con su calendario](docs/capturas/b5-04-docente.png) |
 
 Todas están en [`docs/capturas/`](docs/capturas/), incluidas las de móvil (09, 10, 13, 16 y 17).
 
@@ -181,11 +184,12 @@ El modo autorizado exige la procedencia oficial (`catalogodecursos.usfq.edu.ec` 
 
 ```bash
 pip install -r requirements-u3.txt playwright && python -m playwright install chromium
-python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (336 pruebas tras el bloque 4)
+python scripts/run_unittest_ci.py                         # motor, servicios, Gastón, skill y contratos (343 pruebas tras el bloque 5)
 USFQ_TEST_DATABASE_URL=postgresql+psycopg://... python -m unittest discover -s integration_tests   # PostgreSQL (28)
 python tests/e2e/test_web_cuentas.py                      # E2E de cuentas, malla, generador y guardado
 python tests/e2e/test_generador_b3.py                     # E2E del generador: hora de salida, sugerencias, diversidad, cancelar
 python tests/e2e/test_gaston_b4.py                        # E2E de Gastón multicarrera y plan con sugerencias aceptadas por clic
+python tests/e2e/test_ux_b5.py                            # E2E de UX: onboarding, oferta y docentes, .ics, estados, accesibilidad
 python tests/e2e/test_gaston.py && python tests/e2e/test_asistente.py
 ruff check .
 ```
