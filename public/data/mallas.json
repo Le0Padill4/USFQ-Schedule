@@ -34059,7 +34059,7 @@
     },
     {
      "code": "CCO 4001",
-     "name": "",
+     "name": "(sin nombre publicado)",
      "credits": 0,
      "sem": 7,
      "req": "",
@@ -34069,7 +34069,7 @@
     },
     {
      "code": "DIC 2102",
-     "name": "",
+     "name": "(sin nombre publicado)",
      "credits": 0,
      "sem": 7,
      "req": "",
@@ -34139,7 +34139,10 @@
    "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1PCA",
    "consultado": "2026-12-13T15:16:18Z",
    "verificacion": "extraida_automaticamente",
-   "avisos": []
+   "avisos": [
+    "CCO 4001: la malla no publica su nombre",
+    "DIC 2102: la malla no publica su nombre"
+   ]
   },
   "1PER": {
    "career": "1PER",

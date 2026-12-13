@@ -110,5 +110,16 @@ class MallaTest(unittest.TestCase):
         self.assertIsNone(creditos_enteros(""))
 
 
+class NombresNoPublicadosTest(unittest.TestCase):
+    def test_casilla_sin_nombre_se_rotula_sin_inventar(self):
+        from scripts.mallas.construir_catalogo import SIN_NOMBRE, _con_nombres
+        datos = {"career": "9SYN", "courses": [{"code": "SYN 1", "name": ""}, {"code": "SYN 2", "name": "Sintética"}]}
+        r = _con_nombres(datos)
+        self.assertEqual([c["name"] for c in r["courses"]], [SIN_NOMBRE, "Sintética"])
+        self.assertEqual(r["avisos"], ["SYN 1: la malla no publica su nombre"])
+        self.assertEqual(datos["courses"][0]["name"], "")  # no modifica la entrada
+        self.assertIs(_con_nombres(r), r)  # ya rotulada: no duplica avisos
+
+
 if __name__ == "__main__":
     unittest.main()
