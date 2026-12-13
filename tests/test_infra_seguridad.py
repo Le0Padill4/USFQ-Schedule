@@ -73,15 +73,8 @@ class EntornoTest(unittest.TestCase):
         with self.assertRaises(ConfiguracionInvalida):
             detectar({"USFQ_DATABASE_URL": PROD, "USFQ_ENVIRONMENT": "staging"})
 
-    def test_motor_de_solo_lectura_inicia_transacciones_read_only(self):
-        from api.entorno import Entorno, motor
-        lectura = motor(Entorno("preview", PROD, True, True))
-        escritura = motor(Entorno("production", PROD, False, True))
-        self.assertEqual(len(lectura.dispatch.begin), 1)
-        self.assertEqual(len(escritura.dispatch.begin), 0)
-        self.assertEqual(type(lectura.pool).__name__, "NullPool")
-        lectura.dispose()
-        escritura.dispose()
+    # La prueba de ``motor`` (necesita SQLAlchemy) está en integration_tests/test_infra_bloque1.py:
+    # los jobs de pruebas unitarias del CI no instalan dependencias de base de datos.
 
 
 class ObservabilidadTest(unittest.TestCase):

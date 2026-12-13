@@ -59,6 +59,20 @@ def psql(admin_url, script, **variables):
     subprocess.run(args + ['-f', str(ROOT / script)], check=True, capture_output=True, text=True)
 
 
+class MotorTest(unittest.TestCase):
+    """Sin base de datos: solo la configuración del engine (no abre conexiones)."""
+
+    def test_motor_de_solo_lectura_inicia_transacciones_read_only(self):
+        prod = 'postgresql+psycopg://usfq_api:x@prod.example:6543/postgres'
+        lectura = motor(Entorno('preview', prod, True, True))
+        escritura = motor(Entorno('production', prod, False, True))
+        self.assertEqual(len(lectura.dispatch.begin), 1)
+        self.assertEqual(len(escritura.dispatch.begin), 0)
+        self.assertEqual(type(lectura.pool).__name__, 'NullPool')
+        lectura.dispose()
+        escritura.dispose()
+
+
 @unittest.skipUnless(URL, 'USFQ_TEST_DATABASE_URL required')
 class ObservabilidadYSeguridadHttpTest(unittest.TestCase):
     def setUp(self):
