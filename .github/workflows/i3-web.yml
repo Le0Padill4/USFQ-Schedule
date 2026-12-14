@@ -40,6 +40,8 @@ jobs:
         run: python tests/e2e/test_cuentas_plataforma.py /tmp/capturas
       - name: Mi plan de carrera (proyección, carga, en curso, fijadas y escenarios)
         run: python tests/e2e/test_plan_carrera.py /tmp/capturas
+      - name: Comparador de horarios (métricas, preferencias, duplicar y editar)
+        run: python tests/e2e/test_comparador.py /tmp/capturas
       - name: Regresión de transición de rutas (causa del fallo U4 de #52)
         run: python tests/e2e/test_transicion_rutas.py
       - uses: actions/upload-artifact@v4

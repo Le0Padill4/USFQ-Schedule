@@ -5,6 +5,7 @@ import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
 import { vistaPlan } from "./plan.js";
+import { comparacionHtml } from "./comparar.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
@@ -1181,12 +1182,40 @@ function pintarResultados(res) {
 // ------------------------------------------------------------------ horarios guardados
 async function vistaHorarios() {
   const lista = await api.horarios();
-  const id = new URLSearchParams(location.hash.split("?")[1] || "").get("id");
-  app.innerHTML = `<div class="grid-2"><section class="card"><h1>Mis horarios</h1>
-    ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}"><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>`
+  const params = new URLSearchParams(location.hash.split("?")[1] || "");
+  const id = params.get("id");
+  const comparar = (params.get("comparar") || "").split(",").filter((x) => lista.some((h) => h.id === x && !h.historico));
+  const comparables = lista.filter((h) => !h.historico);
+  app.innerHTML = `<div class="grid-2 ${comparar.length >= 2 && !id ? "comparando" : ""}"><section class="card"><h1>Mis horarios</h1>
+    ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}">
+      <div class="row">${h.historico ? "" : `<input type="checkbox" class="sel-comparar" value="${esc(h.id)}" aria-label="Comparar ${esc(h.nombre)}" ${comparar.includes(h.id) ? "checked" : ""}>`}
+      <a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a></div>
+      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
+      ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
+        <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
       : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
-    </section><section id="det">${id ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
+    </section><section id="det">${id || comparar.length >= 2 ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
+  const marcados = () => [...app.querySelectorAll(".sel-comparar:checked")].map((x) => x.value);
+  const actualizarBarra = () => {
+    const n = marcados().length;
+    const b = app.querySelector("#btn-comparar");
+    if (!b) return;
+    b.disabled = n < 2 || n > 3;
+    app.querySelector("#n-comparar").textContent = n > 3 ? "Compara hasta 3 horarios a la vez." : n < 2 ? "Marca 2 o 3 horarios para compararlos." : `${n} horarios marcados.`;
+  };
+  app.querySelectorAll(".sel-comparar").forEach((x) => x.addEventListener("change", actualizarBarra));
+  app.querySelector("#btn-comparar")?.addEventListener("click", () => ir("/horarios?comparar=" + marcados().join(",")));
+  actualizarBarra();
+  if (comparar.length >= 2 && !id) {
+    try {
+      const [horarios, pref] = await Promise.all([Promise.all(comparar.slice(0, 3).map((x) => api.horario(x))),
+        api.preferencias().catch(() => ({}))]);
+      app.querySelector("#det").innerHTML = comparacionHtml(horarios, pref);
+    } catch (e) {
+      app.querySelector("#det").innerHTML = errorHtml(e);
+    }
+    return;
+  }
   if (!id) return;
   try {
     const h = await api.horario(id);
@@ -1217,8 +1246,28 @@ async function vistaHorarios() {
           <div class="form-error" role="alert"></div>
         </details>
         <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>
+        ${d.valido && h.periodo === E.periodo ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>
+        <button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
+    // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
+    app.querySelector("#editar")?.addEventListener("click", () => {
+      const porMateria = new Map();
+      for (const s of d.secciones) porMateria.set(s.codigo, [...(porMateria.get(s.codigo) || []), s]);
+      E.seleccion = [...porMateria].map(([codigo, secs]) => ({ codigo, nrcs: secs.map((x) => x.nrc), secciones: secs,
+        alternativas: [] }));
+      E.ultimaValidacion = null;
+      toast(`«${h.nombre}» cargado en el constructor; guárdalo con otro nombre al terminar`);
+      ir("/clases");
+    });
+    app.querySelector("#duplicar")?.addEventListener("click", async () => {
+      try {
+        const copia = await api.guardarHorario({ nombre: `${h.nombre} (copia)`.slice(0, 60), periodo: h.periodo,
+          nrcs: h.nrcs, origen: "manual" });
+        toast("Horario duplicado");
+        ir("/horarios?id=" + encodeURIComponent(copia.id));
+      } catch (e) { toast(e.message, "error"); }
+    });
     app.querySelector("#f-ics")?.addEventListener("submit", (ev) => {
       ev.preventDefault();
       const datos = new FormData(ev.target);
