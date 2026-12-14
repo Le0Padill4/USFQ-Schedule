@@ -1,5 +1,4 @@
 """La migración 0007 es opcional para desplegar: sin ella `/ready` no falla y las funciones nuevas se apagan."""
-import importlib.util
 import unittest
 from unittest import mock
 
@@ -32,7 +31,6 @@ class _Motor:
         return _Conexion(self)
 
 
-@unittest.skipUnless(importlib.util.find_spec('sqlalchemy'), 'SQLAlchemy no instalado (job mínimo)')
 class FuncionesTest(unittest.TestCase):
     def test_sin_migracion_reintenta_cada_cierto_tiempo(self):
         motor = _Motor(existe=False)

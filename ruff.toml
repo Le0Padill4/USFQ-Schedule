@@ -28,7 +28,7 @@ include = [
     "api/seguridad_http.py",
     "api/entorno.py",
     "api/funciones.py",
-    "tests/test_funciones_plataforma.py",
+    "integration_tests/test_funciones_plataforma.py",
     "integration_tests/test_plataforma_0007.py",
     "persistence/migrations/versions/0007_plataforma.py",
     "tests/test_infra_seguridad.py",
