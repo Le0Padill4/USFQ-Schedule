@@ -32,3 +32,18 @@ GRANT SELECT ON TABLE academic_term, career, catalog_snapshot, course_equivalenc
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE app_user, user_session, login_attempt, user_profile,
     user_passed_course, user_equivalence, user_preference, saved_schedule, saved_schedule_offering
     TO usfq_api;
+
+-- Plataforma (migración 0007): solo si ya está aplicada. La API no puede conceder administración
+-- (app_role es de solo lectura) ni borrar o cambiar la auditoría (admin_audit: leer y añadir).
+DO $$
+BEGIN
+    IF to_regclass('career_plan') IS NOT NULL THEN
+        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE user_recovery, user_recovery_code, career_plan TO usfq_api;
+        GRANT SELECT, INSERT, UPDATE ON TABLE feedback_report TO usfq_api;
+        GRANT SELECT ON TABLE app_role TO usfq_api;
+        GRANT SELECT, INSERT ON TABLE admin_audit TO usfq_api;
+        EXECUTE 'GRANT USAGE ON SEQUENCE ' || pg_get_serial_sequence('feedback_report', 'id') || ', '
+             || pg_get_serial_sequence('admin_audit', 'id') || ' TO usfq_api';
+        GRANT EXECUTE ON FUNCTION usfq_publicar_snapshot(bigint, uuid), usfq_admin_fallos_importacion(uuid) TO usfq_api;
+    END IF;
+END $$;
