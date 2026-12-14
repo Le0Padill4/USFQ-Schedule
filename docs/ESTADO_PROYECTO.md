@@ -10,9 +10,10 @@
 
 Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
 → #67 (B3 generador) → #68 (B4 Gastón) → #69 (B5 UX/UI) → #70 (flujo completo y documentación).
-- **#65 a #69 se fusionaron en `main`** el 13 de diciembre de 2026. #70 añade la prueba de flujo completo y la documentación.
+- **#65 a #70 están fusionados en `main`** (13 de diciembre de 2026).
 - **Estado real, pruebas, CI y acciones pendientes de I2:** [`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md).
-- **Producción al desplegar B5:** Vercel sirvió `14abf38`. Supabase seguía en `0004_users` y `/ready` devolvía `503 SCHEMA_NOT_READY`. Ver el procedimiento de migración en [`despliegue.md`](despliegue.md).
+- **Producción (verificado el 14 de diciembre de 2026, 01:14 UTC):** corre el B5 y `/ready` responde 200. I2 aplicó la 0006 en la base de producción; hasta entonces `/ready` respondía `503 SCHEMA_NOT_READY` y fallaba la lista de horarios guardados.
+- **Pendiente de I2:** confirmar `alembic_version`, roles, `CRON_SECRET`, republicar las mallas (hoy hay 2 carreras de las 66) y probar con una cuenta sintética. Ver la sección 4 del informe y [`despliegue.md`](despliegue.md).
 
 ## Versión v1.0 (histórico)
 
