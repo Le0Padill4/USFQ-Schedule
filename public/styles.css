@@ -215,3 +215,24 @@ details.blocked li { margin: 6px 0; line-height: 1.4; }
 .documento { max-width: 760px; margin: 0 auto; }
 .documento h2 { margin-top: var(--s-5); }
 .documento li { margin-bottom: var(--s-2); line-height: 1.5; }
+
+/* «Mi plan de carrera» */
+.plan-controles { display: grid; gap: 12px; margin-top: 12px; }
+.plan-controles input[type="number"] { max-width: 160px; }
+.plan-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; margin: 8px 0; max-height: 280px; overflow: auto; }
+.plan-checks .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.plan-stats { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.plan-semestres { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin: 16px 0; }
+.plan-semestre h3 { margin: 0; }
+.plan-semestre .plan-tope { width: 64px; }
+.plan-materias { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.plan-materias li { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px; }
+.plan-materias li.critica { border-left: 4px solid var(--red); }
+.plan-materias li.en-curso { border-style: dashed; }
+.plan-materias select { font: inherit; font-size: 12px; justify-self: start; }
+.plan-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; }
+.plan-criticas { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.lista.plan-lista li { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lista.plan-lista li > button.link { margin-right: auto; }
+.lista.plan-lista li.on button.link { color: var(--ink); }
+button.link { background: none; border: 0; padding: 0; color: var(--red); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }

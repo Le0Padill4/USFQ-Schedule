@@ -310,4 +310,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             return {'respuesta':answer}
         finally:
             generation_slots.release()
+    from api.planes import install_planes
+    install_planes(router,engine=engine,identity=identity,snapshot=snapshot,service=service,state_for=state_for,
+                   rate_limit=rate_limit,funciones=app.state.funciones,ApiFailure=ApiFailure)
     app.include_router(router)
