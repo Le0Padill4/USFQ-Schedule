@@ -88,6 +88,9 @@ MESSAGES={
     'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.',
     'PREVIEW_READ_ONLY':'Este despliegue de prueba es de solo lectura: no guarda cuentas ni datos.',
     'FEATURE_NOT_READY':'Esta función todavía no está disponible. Intenta más tarde.',
+    'CONFIRMATION_MISMATCH':'Escribe tu usuario exactamente para confirmar.',
+    'INVALID_RECOVERY_CODE':'Ese código no coincide con ninguno de los que generaste.',
+    'INVALID_RECOVERY':'Usuario o código de recuperación incorrectos.',
     'INTERNAL_ERROR':'Ocurrió un error inesperado. Intenta de nuevo.'}
 def error(code,status,headers=None,details=None):
     data={'codigo':code,'mensaje':MESSAGES.get(code,'No se pudo completar la solicitud.')}
@@ -446,6 +449,20 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
         sessions,attempts=purge_expired(engine)
         obs.registrar('mantenimiento',resultado='purga',sesiones=sessions,intentos=attempts)
         return {'sesiones':sessions,'intentos':attempts}
+
+    def limite_simple(principal,maximo):
+        key=hmac.new(rate_secret,principal.encode(),hashlib.sha256).hexdigest()
+        with engine.begin() as c:
+            if lock_and_check(c,[(key,maximo)]): return True
+            record_attempt(c,[(key,maximo)])
+        return False
+
+    from api.cuentas import install_cuentas
+    install_cuentas(app,engine,session=session,check_csrf=check_csrf,hasher=hasher,dummy=dummy,error=error,
+                    token_hash=token_hash,rate_keys=rate_keys,lock_and_check=lock_and_check,
+                    record_attempt=record_attempt,new_session=new_session,set_session=set_session,cookie=COOKIE,
+                    funciones=funciones,profile_data=profile_data,vercel_proxy=vercel_proxy,
+                    rate_limit_simple=limite_simple)
 
     from api.academic import install_academic
     install_academic(app,engine,session,check_csrf,rate_secret,vercel_proxy=vercel_proxy,

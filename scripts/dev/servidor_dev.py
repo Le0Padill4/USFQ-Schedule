@@ -88,6 +88,7 @@ class Almacen:
         self.usuarios: dict[str, dict] = {}
         self.sesiones: dict[str, dict] = {}
         self.intentos: dict[str, list[float]] = {}
+        self.reportes: list[dict] = []
 
 
 class Api:
@@ -147,7 +148,7 @@ class Api:
 
     def _abrir(self, usuario: str) -> tuple[dict, str]:
         token = secrets.token_urlsafe(32)
-        self.db.sesiones[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(16)}
+        self.db.sesiones[token] = {"usuario": usuario, "csrf": secrets.token_urlsafe(16), "creada": time.time()}
         u = self.db.usuarios[usuario]
         return {"usuario": usuario, "nickname": u["perfil"]["nickname"]}, token
 
@@ -216,12 +217,18 @@ class Api:
                 raise ErrorApi(400, "INVALID_INPUT", "conversación inválida")
             return 200, {"respuesta": self.asistente.responder(cuerpo.get("mensaje"), ctx, conversacion)}, None
 
+        if ruta == "/api/v1/auth/recover" and metodo == "POST":
+            return self._recuperar(cuerpo or {}, ip)
+
         # Rutas con sesión
         u = self._usuario(token)
         if metodo in {"POST", "PUT", "PATCH", "DELETE"}:
             if not csrf or csrf != self.db.sesiones[token]["csrf"]:
                 raise ErrorApi(403, "CSRF", "falta o no coincide el token CSRF")
         perfil = u["perfil"]
+        cuenta = self._cuenta(metodo, ruta, cuerpo or {}, token, u, ip)
+        if cuenta is not None:
+            return cuenta
         if ruta == "/api/v1/me/profile":
             if metodo == "GET":
                 return 200, perfil, None
@@ -340,6 +347,112 @@ class Api:
                 diversidad=bool(c.get("diversidad", False)),
                 tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000)), None
         raise ErrorApi(404, "NOT_FOUND", f"ruta desconocida: {metodo} {ruta}")
+
+    # ---------------------------------------------------------------- cuentas (mismo contrato que api/cuentas.py)
+    @staticmethod
+    def _sid(token: str) -> str:
+        return hashlib.sha256(("sesion-dev:" + token).encode()).hexdigest()[:20]
+
+    def _clave_valida(self, u, password, ip):
+        self._limitar("clave:" + u["usuario"])
+        if not hmac.compare_digest(u["hash"], _hash(str(password or ""), u["sal"])):
+            raise ErrorApi(401, "INVALID_CREDENTIALS", "Usuario o contraseña incorrectos.")
+
+    def _recuperar(self, cuerpo, ip):
+        usuario = str(cuerpo.get("usuario", "")).strip().lower()
+        self._limitar("ip:" + ip)
+        self._limitar("u:" + usuario)
+        u = self.db.usuarios.get(usuario)
+        rec = (u or {}).get("recuperacion") or {}
+        codigo = re.sub(r"[\s-]", "", str(cuerpo.get("codigo", ""))).upper()
+        nueva = str(cuerpo.get("nueva", ""))
+        if len(nueva) < 10:
+            raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+        if not u or not rec.get("verificada") or rec["codigos"].get(codigo) is not False:
+            raise ErrorApi(401, "INVALID_RECOVERY", "Usuario o código de recuperación incorrectos.")
+        rec["codigos"][codigo] = True
+        u["sal"] = secrets.token_bytes(16)
+        u["hash"] = _hash(nueva, u["sal"])
+        for t in [t for t, ses in self.db.sesiones.items() if ses["usuario"] == usuario]:
+            del self.db.sesiones[t]
+        datos, token = self._abrir(usuario)
+        datos["codigos_restantes"] = sum(not usado for usado in rec["codigos"].values())
+        return 200, datos, token
+
+    def _cuenta(self, metodo, ruta, cuerpo, token, u, ip):
+        if ruta == "/api/v1/auth/change-password" and metodo == "POST":
+            self._clave_valida(u, cuerpo.get("actual"), ip)
+            if len(str(cuerpo.get("nueva", ""))) < 10:
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+            u["sal"] = secrets.token_bytes(16)
+            u["hash"] = _hash(str(cuerpo["nueva"]), u["sal"])
+            for t in [t for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"]]:
+                del self.db.sesiones[t]
+            return 204, None, ""
+        if ruta == "/api/v1/me/sessions" and metodo == "GET":
+            propias = [(t, ses) for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"]]
+            return 200, {"sesiones": [{"id": self._sid(t), "creada": time.strftime(
+                "%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(ses.get("creada", 0))), "expira": None, "actual": t == token}
+                for t, ses in propias]}, None
+        m = re.fullmatch(r"/api/v1/me/sessions/([0-9a-f]{20})", ruta)
+        if m and metodo == "DELETE":
+            for t, ses in list(self.db.sesiones.items()):
+                if ses["usuario"] == u["usuario"] and self._sid(t) == m.group(1):
+                    del self.db.sesiones[t]
+                    return 204, None, ("" if t == token else None)
+            raise ErrorApi(404, "NOT_FOUND", "El recurso no existe.")
+        if ruta == "/api/v1/me/sessions/revoke-others" and metodo == "POST":
+            otras = [t for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"] and t != token]
+            for t in otras:
+                del self.db.sesiones[t]
+            return 200, {"cerradas": len(otras)}, None
+        if ruta == "/api/v1/me/export" and metodo == "GET":
+            self._limitar("export:" + u["usuario"], 5)
+            rec = u.get("recuperacion") or {}
+            return 200, {
+                "formato": "usfq-schedule-exportacion@1", "cuenta": {"usuario": u["usuario"]},
+                "perfil": u["perfil"], "progreso": {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]},
+                "preferencias": u["preferencias"],
+                "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje", "creado") if k in h}
+                             for h in u["horarios"].values()],
+                "planes": [{k: p[k] for k in ("nombre", "carrera", "datos")} for p in u.get("planes", {}).values()],
+                "reportes": [dict(r) for r in self.db.reportes if r.get("usuario") == u["usuario"]],
+                "recuperacion": {"activa": bool(rec), "verificada": bool(rec.get("verificada")),
+                                 "codigos_restantes": sum(not x for x in rec.get("codigos", {}).values())},
+            }, None
+        if ruta == "/api/v1/me/account/delete" and metodo == "POST":
+            if str(cuerpo.get("confirmacion", "")).strip().lower() != u["usuario"]:
+                raise ErrorApi(422, "CONFIRMATION_MISMATCH", "Escribe tu usuario exactamente para confirmar.")
+            self._clave_valida(u, cuerpo.get("password"), ip)
+            for t in [t for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"]]:
+                del self.db.sesiones[t]
+            for r in self.db.reportes:
+                if r.get("usuario") == u["usuario"]:
+                    r["usuario"] = None
+            del self.db.usuarios[u["usuario"]]
+            return 204, None, ""
+        if ruta == "/api/v1/me/recovery" and metodo == "GET":
+            rec = u.get("recuperacion") or {}
+            return 200, {"disponible": True, "activa": bool(rec), "verificada": bool(rec.get("verificada")),
+                         "restantes": sum(not x for x in rec.get("codigos", {}).values())}, None
+        if ruta == "/api/v1/me/recovery/codes" and metodo == "POST":
+            self._clave_valida(u, cuerpo.get("password"), ip)
+            alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+            codigos = []
+            for _ in range(10):
+                c = "".join(secrets.choice(alfabeto) for _ in range(12))
+                codigos.append(f"{c[:4]}-{c[4:8]}-{c[8:]}")
+            u["recuperacion"] = {"verificada": False, "codigos": {c.replace("-", ""): False for c in codigos}}
+            return 200, {"codigos": codigos, "verificada": False}, None
+        if ruta == "/api/v1/me/recovery/confirm" and metodo == "POST":
+            self._limitar("clave:" + u["usuario"])
+            rec = u.get("recuperacion") or {}
+            codigo = re.sub(r"[\s-]", "", str(cuerpo.get("codigo", ""))).upper()
+            if rec.get("codigos", {}).get(codigo) is not False:
+                raise ErrorApi(422, "INVALID_RECOVERY_CODE", "Ese código no coincide con ninguno de los que generaste.")
+            rec["verificada"] = True
+            return 200, {"verificada": True}, None
+        return None
 
     def _requiere_carrera(self, perfil):
         if not perfil["carrera"]:

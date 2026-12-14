@@ -201,3 +201,17 @@ details.blocked li { margin: 6px 0; line-height: 1.4; }
   main { width: 100%; margin: 0; }
   .card { border: 0; padding: 0; }
 }
+
+/* ---------- cuentas (bloque de plataforma) */
+.seccion-seguridad { margin-top: var(--s-5); }
+.seguridad { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.seguridad .card { margin: 0; }
+.lista-sesiones { list-style: none; padding: 0; margin: 0 0 var(--s-3); display: grid; gap: var(--s-2); }
+.lista-sesiones li { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); font-size: var(--fs-sm); }
+.codigos { columns: 2; font-size: var(--fs-md); padding-left: var(--s-5); }
+.codigos code { letter-spacing: .05em; }
+.zona-peligro { border: 1px solid var(--red); }
+.form-inline { margin-top: var(--s-2); }
+.documento { max-width: 760px; margin: 0 auto; }
+.documento h2 { margin-top: var(--s-5); }
+.documento li { margin-bottom: var(--s-2); line-height: 1.5; }

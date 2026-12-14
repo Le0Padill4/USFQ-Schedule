@@ -95,4 +95,22 @@ export const api = {
   validar: (periodo, nrcs) => pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs }),
   // «signal» (AbortController) permite cancelar la espera desde la interfaz.
   generar: (solicitud, signal) => pedir("POST", "/api/v1/schedules/generate", solicitud, { signal }),
+  // Cuentas (api/cuentas.py). Las contraseñas y códigos solo viajan en el cuerpo de la petición.
+  cambiarClave: async (actual, nueva) => { await pedir("POST", "/api/v1/auth/change-password", { actual, nueva }); csrf = null; },
+  sesiones: () => pedir("GET", "/api/v1/me/sessions"),
+  cerrarSesion: (id) => pedir("DELETE", "/api/v1/me/sessions/" + encodeURIComponent(id)),
+  cerrarOtras: () => pedir("POST", "/api/v1/me/sessions/revoke-others"),
+  exportar: () => pedir("GET", "/api/v1/me/export"),
+  eliminarCuenta: async (password, confirmacion) => {
+    await pedir("POST", "/api/v1/me/account/delete", { password, confirmacion });
+    csrf = null;
+  },
+  recuperacion: () => pedir("GET", "/api/v1/me/recovery"),
+  generarCodigos: (password) => pedir("POST", "/api/v1/me/recovery/codes", { password }),
+  confirmarCodigo: (codigo) => pedir("POST", "/api/v1/me/recovery/confirm", { codigo }),
+  async recuperar(usuario, codigo, nueva) {
+    const r = await pedir("POST", "/api/v1/auth/recover", { usuario, codigo, nueva });
+    const s = await api.sesion();
+    return { ...s, codigos_restantes: r.codigos_restantes };
+  },
 };
