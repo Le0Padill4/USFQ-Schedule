@@ -3,6 +3,7 @@
 import { api, configurada, modo } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
+import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
@@ -105,8 +106,23 @@ const RUTAS = {
   "/entrar": vistaEntrar, "/registro": vistaRegistro, "/onboarding": vistaOnboarding, "/panel": vistaPanel,
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
+  "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
+  "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
 };
-const PUBLICAS = new Set(["/entrar", "/registro"]);
+const PUBLICAS = new Set(["/entrar", "/registro", "/recuperar"]);
+const LIBRES = new Set(["/privacidad", "/terminos"]); // con o sin sesión, sin exigir el onboarding
+function entrarConSesion(sesion) {
+  E.sesion = sesion;
+  E.perfil = null;
+  ir("/panel");
+}
+// Tras cerrar sesión desde el perfil (cambio de contraseña, sesión revocada o cuenta eliminada).
+function sesionTerminada() {
+  window.dispatchEvent(new Event("usfq:salir"));
+  Object.assign(E, { sesion: null, perfil: null, malla: null, eleg: null, progreso: null, oferta: null,
+    seleccion: [], generados: null });
+  ir("/entrar");
+}
 
 function ir(ruta) {
   if (location.hash !== "#" + ruta) location.hash = ruta;
@@ -124,7 +140,8 @@ async function enrutar() {
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
   const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
   if (!E.sesion && ((ruta === "/registro" && app.querySelector("#f-reg")) ||
-      (ruta === "/entrar" && app.querySelector("#f-entrar")))) return;
+      (ruta === "/entrar" && app.querySelector("#f-entrar")) ||
+      (ruta === "/recuperar" && app.querySelector("#f-recuperar")))) return;
   if (!configurada()) return pintarSinBackend();
   // Si la ruta cambió, la vista anterior se retira YA: mientras se espera a la red no debe aceptar datos que
   // luego se perderían al pintar la nueva (causa del fallo de U4: el usuario se escribía en el login viejo).
@@ -140,9 +157,10 @@ async function enrutar() {
       if (!vigente()) return;
       E.sesion = sesion;
     }
-    if (!E.sesion && !PUBLICAS.has(ruta)) return ir("/entrar");
-    if (E.sesion && PUBLICAS.has(ruta)) return ir("/panel");
-    if (E.sesion) {
+    const rutaBase = ruta.split("?")[0];
+    if (!E.sesion && !PUBLICAS.has(rutaBase) && !LIBRES.has(rutaBase)) return ir("/entrar");
+    if (E.sesion && PUBLICAS.has(rutaBase)) return ir("/panel");
+    if (E.sesion && !LIBRES.has(rutaBase)) {
       if (!E.perfil) await cargarPerfil();
       if (!vigente()) return;
       if (!E.perfil.onboarding_completo && ruta !== "/onboarding") return ir("/onboarding");
@@ -210,6 +228,7 @@ function vistaEntrar() {
       <div class="form-error" role="alert"></div>
       <button class="btn btn-red" type="submit">Entrar</button>
     </form>
+    <p class="small"><a href="#/recuperar">¿Olvidaste tu contraseña?</a></p>
     <p class="small">¿No tienes cuenta? <a href="#/registro">Crea una</a></p>
   </section>`;
   const f = app.querySelector("#f-entrar");
@@ -245,6 +264,8 @@ function vistaRegistro() {
         <span class="small muted">Al menos 10 caracteres.</span></label>
       <label class="field">Repite la contraseña<input name="password2" type="password" autocomplete="new-password" required></label>
       <div class="form-error" role="alert"></div>
+      <p class="small muted">Al crear la cuenta aceptas los <a href="#/terminos">términos de uso</a> y el
+        <a href="#/privacidad">aviso de privacidad</a>.</p>
       <button class="btn btn-red" type="submit">Crear cuenta</button>
     </form>
     <p class="small">¿Ya tienes cuenta? <a href="#/entrar">Inicia sesión</a></p>
@@ -1239,7 +1260,9 @@ async function vistaPerfil() {
       <p class="small muted">Malla: ${esc(versionMalla(p.version_malla))}${E.malla?.verificacion ? " · " + esc((VERIFICACION[E.malla.verificacion] || [""])[0].toLowerCase()) : ""} · Usuario: ${esc(E.sesion.usuario)}</p>
       <div class="form-error" role="alert"></div>
       <div class="row"><button class="btn btn-red">Guardar cambios</button><a class="btn btn-ghost" href="#/onboarding" id="rehacer">Revisar materias aprobadas</a></div>
-    </form></section>`;
+    </form></section>
+    <section id="seguridad" class="seccion-seguridad" aria-labelledby="t-seguridad"></section>`;
+  seccionSeguridad(app.querySelector("#seguridad"), { usuario: E.sesion.usuario, alSalir: sesionTerminada });
   app.querySelector("#rehacer").addEventListener("click", async (ev) => {
     ev.preventDefault();
     await api.guardarPerfil({ onboarding_completo: false });
