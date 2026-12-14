@@ -113,6 +113,15 @@ export const api = {
   crearPlan: (plan) => pedir("POST", "/api/v1/me/plans", plan),
   actualizarPlan: (id, plan) => pedir("PUT", "/api/v1/me/plans/" + encodeURIComponent(id), plan),
   borrarPlan: (id) => pedir("DELETE", "/api/v1/me/plans/" + encodeURIComponent(id)),
+  reportar: (r) => pedir("POST", "/api/v1/me/reports", r),
+  misReportes: () => pedir("GET", "/api/v1/me/reports"),
+  adminEstado: () => pedir("GET", "/api/v1/admin/status"),
+  adminResumen: () => pedir("GET", "/api/v1/admin/overview"),
+  adminReportes: (estado) => pedir("GET", "/api/v1/admin/reports" + q({ estado })),
+  adminCambiarReporte: (id, estado, nota) => pedir("PATCH", "/api/v1/admin/reports/" + encodeURIComponent(id), { estado, nota }),
+  adminAuditoria: () => pedir("GET", "/api/v1/admin/audit"),
+  adminPublicar: (id) => pedir("POST", `/api/v1/admin/snapshots/${encodeURIComponent(id)}/publish`),
+  adminValidar: (mallas, oferta) => pedir("POST", "/api/v1/admin/imports/validate", { mallas, oferta }),
   async recuperar(usuario, codigo, nueva) {
     const r = await pedir("POST", "/api/v1/auth/recover", { usuario, codigo, nueva });
     const s = await api.sesion();

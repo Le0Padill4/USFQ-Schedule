@@ -313,4 +313,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     from api.planes import install_planes
     install_planes(router,engine=engine,identity=identity,snapshot=snapshot,service=service,state_for=state_for,
                    rate_limit=rate_limit,funciones=app.state.funciones,ApiFailure=ApiFailure)
+    from api.admin import install_admin
+    install_admin(router,engine=engine,identity=identity,rate_limit=rate_limit,funciones=app.state.funciones,
+                  ApiFailure=ApiFailure,catalog_source=catalog_source,academic_term=academic_term)
     app.include_router(router)

@@ -6,6 +6,7 @@ import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
 import { vistaPlan } from "./plan.js";
 import { comparacionHtml } from "./comparar.js";
+import { vistaAdmin, vistaReportar } from "./admin.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
@@ -86,6 +87,8 @@ async function cargarBase() {
 }
 async function cargarPerfil() {
   E.perfil = await api.perfil();
+  // Solo decide si se muestra el enlace: cada ruta /admin la autoriza el backend.
+  E.admin = await api.adminEstado().then((r) => r.admin, () => false);
   if (E.perfil.carrera && (!E.malla || E.malla.carrera !== E.perfil.carrera)) {
     E.malla = await api.malla(E.perfil.carrera);
     E.oferta = null;
@@ -106,6 +109,7 @@ const RUTAS = {
   "/entrar": vistaEntrar, "/registro": vistaRegistro, "/onboarding": vistaOnboarding, "/panel": vistaPanel,
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
+  "/admin": () => vistaAdmin(app), "/reportar": () => vistaReportar(app, { perfil: E.perfil }),
   "/plan": async () => { if (!E.eleg) await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg }); },
   "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
   "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
@@ -120,7 +124,7 @@ function entrarConSesion(sesion) {
 // Tras cerrar sesión desde el perfil (cambio de contraseña, sesión revocada o cuenta eliminada).
 function sesionTerminada() {
   window.dispatchEvent(new Event("usfq:salir"));
-  Object.assign(E, { sesion: null, perfil: null, malla: null, eleg: null, progreso: null, oferta: null,
+  Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
     seleccion: [], generados: null });
   ir("/entrar");
 }
@@ -185,7 +189,8 @@ window.addEventListener("hashchange", enrutar);
 function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", "Panel"], ["/malla", "Malla"], ["/clases", "Clases y NRC"], ["/oferta", "Oferta y docentes"],
-    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/plan", "Mi plan"], ["/perfil", "Perfil"]];
+    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/plan", "Mi plan"], ["/perfil", "Perfil"],
+    ...(E.admin ? [["/admin", "Admin"]] : [])];
   nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
     `<a href="#${r}" ${ruta === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
   chip.innerHTML = E.sesion
@@ -201,7 +206,7 @@ function pintarCabecera(ruta) {
 async function salir() {
   await api.salir();
   window.dispatchEvent(new Event("usfq:salir"));
-  Object.assign(E, { sesion: null, perfil: null, malla: null, eleg: null, progreso: null, oferta: null,
+  Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
     seleccion: [], generados: null });
   toast("Sesión cerrada");
   ir("/entrar");
