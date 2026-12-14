@@ -73,6 +73,7 @@ def main() -> int:
 
             # Duplicar y editar: el original no cambia.
             page.locator(".lista a").first.click()
+            expect(page.locator("#det #borrar")).to_be_visible()  # el detalle reemplazó a la comparación
             nombre = page.locator("#det h2").inner_text()
             nrcs = page.locator("#det table.nrc tbody td.num").all_inner_texts()
             page.get_by_role("button", name="Duplicar").click()
