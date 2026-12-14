@@ -4,8 +4,14 @@ Cubre la republicación de mallas reutilizando la oferta publicada, la continuid
 de los horarios guardados (snapshot con oferta equivalente), la conservación del
 historial al cambiar de carrera y la importación en lotes de muchas carreras.
 """
+import importlib.util
 import json
 import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 import uuid
 from copy import deepcopy
@@ -13,6 +19,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 from api.app import create_app
 from persistence.catalog_import import InvalidCatalog, _import_catalog, import_catalog, republish_curriculum
@@ -238,6 +245,156 @@ class MallasMulticarreraTest(unittest.TestCase):
                                      {'m': mid}).scalar_one()
         self.assertEqual(cursos, sum(conteos.values()))
         self.assertEqual(alternativas, 6 + 40 * 44 * 2)  # fixture: 3 en 1CMP y 3 en 1MAC; luego 2 por materia
+
+
+# Conteos de datos de usuarios (sin contenido personal): la republicación no debe cambiarlos.
+TABLAS_DE_USUARIOS = ('app_user', 'user_session', 'user_profile', 'user_passed_course', 'user_equivalence',
+                      'user_preference', 'saved_schedule', 'saved_schedule_offering')
+
+
+def _endurecer_rls(engine):
+    ruta = ROOT / 'persistence/migrations/versions/0005_rls_supabase.py'
+    spec = importlib.util.spec_from_file_location('m0005', ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    with engine.begin() as c:
+        c.execute(text(modulo.ENDURECER))  # idempotente
+
+
+def _psql(admin_url, script, **variables):
+    libpq = make_url(admin_url).set(drivername='postgresql').render_as_string(hide_password=False)
+    args = ['psql', libpq, '-q', '-v', 'ON_ERROR_STOP=1']
+    for k, v in variables.items():
+        args += ['-v', f'{k}={v}']
+    subprocess.run(args + ['-f', str(ROOT / script)], check=True, capture_output=True, text=True)
+
+
+@unittest.skipUnless(URL and shutil.which('psql'), 'USFQ_TEST_DATABASE_URL y psql requeridos')
+class RepublicacionComoImportadorTest(unittest.TestCase):
+    """Ensayo del procedimiento de producción: el mismo comando, con usfq_importador y RLS activo."""
+
+    cliente = MallasMulticarreraTest.cliente
+    registrar = MallasMulticarreraTest.registrar
+    borrar_usuario = MallasMulticarreraTest.borrar_usuario
+
+    def setUp(self):
+        self.engine = create_engine(URL)
+        self.addCleanup(self.engine.dispose)
+        self.addCleanup(limpiar_cache)
+        self.term = 'TEST-' + uuid.uuid4().hex
+        _endurecer_rls(self.engine)
+        self.clave = secrets.token_urlsafe(24)
+        _psql(URL, 'persistence/sql/rol_importador.sql', clave=self.clave)
+        self.url_importador = make_url(URL).set(username='usfq_importador', password=self.clave).render_as_string(
+            hide_password=False)
+
+    def conteos_usuarios(self):
+        with self.engine.connect() as c:
+            return {t: c.execute(text(f'SELECT count(*) FROM {t}')).scalar_one() for t in TABLAS_DE_USUARIOS}
+
+    def oferta_publicada(self):
+        with self.engine.connect() as c:
+            sid, digest = c.execute(text("SELECT id, offer_digest FROM catalog_snapshot WHERE term_id=:t "
+                                         "AND status='published'"), {'t': self.term}).one()
+            filas = c.execute(text('SELECT nrc, course_code, raw::text, capacity, enrolled, component, link_raw '
+                                   'FROM offering WHERE snapshot_id=:s ORDER BY nrc'), {'s': sid}).all()
+            docentes = c.execute(text('SELECT nrc, position, label FROM offering_instructor WHERE snapshot_id=:s '
+                                      'ORDER BY nrc, position'), {'s': sid}).all()
+            reuniones = c.execute(text('SELECT nrc, day, start_minute, end_minute FROM meeting WHERE snapshot_id=:s '
+                                       'ORDER BY 1, 2, 3, 4'), {'s': sid}).all()
+            restricciones = c.execute(text('SELECT nrc, kind, position, value FROM offering_restriction '
+                                           'WHERE snapshot_id=:s ORDER BY 1, 2, 3'), {'s': sid}).all()
+            vinculos = c.execute(text('SELECT nrc, position, code FROM offering_link WHERE snapshot_id=:s '
+                                      'ORDER BY 1, 2'), {'s': sid}).all()
+        return sid, digest, (filas, docentes, reuniones, restricciones, vinculos)
+
+    def verificacion_sql(self):
+        """scripts/produccion/verificar_catalogo.sql (solo lectura): {sección: filas}."""
+        libpq = make_url(URL).set(drivername='postgresql').render_as_string(hide_password=False)
+        r = subprocess.run(['psql', libpq, '-X', '-A', '-t', '-q', '-v', 'ON_ERROR_STOP=1',
+                            '-v', f'periodo={self.term}',
+                            '-f', str(ROOT / 'scripts/produccion/verificar_catalogo.sql')],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        secciones, actual = {}, None
+        for linea in r.stdout.splitlines():
+            if linea.startswith('== '):
+                actual = linea.split('.')[0][3:]
+                secciones[actual] = []
+            elif linea and actual:
+                secciones[actual].append(linea)
+        return secciones
+
+    def republicar(self, mallas, conteos, ofertas=2):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta_m, ruta_c = Path(tmp) / 'mallas.json', Path(tmp) / 'conteos.json'
+            ruta_m.write_text(json.dumps(mallas, ensure_ascii=False), encoding='utf-8')
+            ruta_c.write_text(json.dumps(conteos), encoding='utf-8')
+            env = dict(os.environ, USFQ_DATABASE_URL=self.url_importador)
+            return subprocess.run(
+                [sys.executable, '-m', 'persistence.import_cli', '--catalog-mode', 'authorized',
+                 '--mallas', str(ruta_m),
+                 '--reutilizar-oferta-publicada', self.term, '--expected-offerings', str(ofertas),
+                 '--expected-courses', '@' + str(ruta_c)],
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
+
+    def test_republicacion_con_el_rol_importador_conserva_oferta_y_usuarios(self):
+        malla, oferta = catalogo_autorizado(self.term)
+        anterior = import_catalog(self.engine, malla, oferta, expected_offerings=2,
+                                  expected_courses={'1CMP': 2, '1MAC': 2}, teacher_names='authorized',
+                                  catalog_source='authorized')
+        client = self.cliente()
+        name, _ = self.registrar(client, '1CMP')
+        horario = uuid.uuid4()
+        with self.engine.begin() as c:
+            user = c.execute(text('SELECT id FROM app_user WHERE username=:n'), {'n': name}).scalar_one()
+            c.execute(text("INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin) "
+                           "VALUES (:id,:u,:s,'Antes de republicar','manual')"),
+                      {'id': horario, 'u': user, 's': anterior})
+            c.execute(text("INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:s,'001')"),
+                      {'id': horario, 's': anterior})
+        usuarios_antes = self.conteos_usuarios()
+        sid_antes, digest_antes, oferta_antes = self.oferta_publicada()
+        sql_antes = self.verificacion_sql()
+
+        nueva = con_carrera_nueva(malla)
+        conteos = {'1CMP': 2, '1MAC': 2, '9SYN': 3}
+        r = self.republicar(nueva, conteos)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn(f'Oferta reutilizada del snapshot {anterior}', r.stdout)
+        self.assertNotIn('Persona de Prueba', r.stdout + r.stderr)  # sin nombres de docentes en la salida
+
+        sid, digest, oferta_despues = self.oferta_publicada()
+        self.assertNotEqual(sid, sid_antes)
+        self.assertEqual(digest, digest_antes)  # misma huella: los horarios guardados no pasan a históricos
+        self.assertEqual(oferta_despues, oferta_antes)  # NRC, docentes, horarios, cupos, restricciones y vínculos
+        self.assertEqual(self.conteos_usuarios(), usuarios_antes)
+        sql_despues = self.verificacion_sql()  # el mismo SQL que se usa en producción
+        self.assertEqual(sql_despues['5'], sql_antes['5'])  # usuarios: conteos y huellas idénticos
+        self.assertEqual([f.split('|')[1:] for f in sql_despues['3']], [f.split('|')[1:] for f in sql_antes['3']])
+        self.assertEqual(sql_antes['4'][0].split('|')[0], '2')
+        self.assertEqual(sql_despues['4'][0].split('|')[0], '3')
+        with self.engine.connect() as c:
+            estados = dict(c.execute(text('SELECT id, status FROM catalog_snapshot WHERE term_id=:t'),
+                                     {'t': self.term}).all())
+        self.assertEqual(estados, {sid_antes: 'retired', sid: 'published'})  # el anterior se conserva (rollback)
+
+        guardados = client.get('/api/v1/me/schedules').json()
+        self.assertEqual([(h['id'], h['historico']) for h in guardados], [(str(horario), False)])
+        carreras = {c['id'] for c in client.get('/api/v1/careers').json()['carreras']}
+        self.assertEqual(carreras, {'1CMP', '1MAC', '9SYN'})
+
+        # Idempotente: repetir el mismo comando no crea otro snapshot ni cambia nada.
+        r = self.republicar(nueva, conteos)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertEqual(self.oferta_publicada()[0], sid)
+        self.assertEqual(self.conteos_usuarios(), usuarios_antes)
+
+        # Un conteo de NRC distinto del publicado (p. ej. 1181 contra otra base) se rechaza sin publicar nada.
+        r = self.republicar(nueva, conteos, ofertas=1181)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('CONTEO_OFERTAS', r.stderr + r.stdout)
+        self.assertEqual(self.oferta_publicada()[0], sid)
 
 
 if __name__ == '__main__':

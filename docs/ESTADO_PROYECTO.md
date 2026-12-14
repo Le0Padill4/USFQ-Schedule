@@ -1,5 +1,11 @@
 # Estado del proyecto
 
+## Publicación de las 66 mallas (14 de diciembre de 2026)
+
+- **Producción:** sigue con 2 carreras. La oferta (1181 NRC, 352 docentes y 1182 bloques) está verificada por la API pública.
+- **Procedimiento:** preparado y probado en CI. Lo ejecuta I2 con acceso a Supabase: [`publicacion_66_mallas.md`](publicacion_66_mallas.md).
+- **Cobertura por carrera** con la oferta de producción: [`mallas_cobertura_produccion.md`](mallas_cobertura_produccion.md).
+
 ## Evolución integral (13 de diciembre de 2026)
 
 Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
