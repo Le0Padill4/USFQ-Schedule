@@ -4,6 +4,7 @@ import { api, configurada, modo } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
+import { vistaPlan } from "./plan.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
@@ -106,6 +107,7 @@ const RUTAS = {
   "/entrar": vistaEntrar, "/registro": vistaRegistro, "/onboarding": vistaOnboarding, "/panel": vistaPanel,
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
+  "/plan": async () => { if (!E.eleg) await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg }); },
   "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
   "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
 };
@@ -184,7 +186,7 @@ window.addEventListener("hashchange", enrutar);
 function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", "Panel"], ["/malla", "Malla"], ["/clases", "Clases y NRC"], ["/oferta", "Oferta y docentes"],
-    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/perfil", "Perfil"]];
+    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/plan", "Mi plan"], ["/perfil", "Perfil"]];
   nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
     `<a href="#${r}" ${ruta === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
   chip.innerHTML = E.sesion
@@ -517,6 +519,7 @@ async function vistaPanel() {
       <div class="row">
         <a class="btn btn-red" href="#/generar">Generar mis mejores horarios</a>
         <a class="btn btn-ghost" href="#/clases">Armar horario a mano</a>
+        <a class="btn btn-ghost" href="#/plan">Ver mi plan de carrera</a>
       </div>
     </section>
     <div class="panel-grid">

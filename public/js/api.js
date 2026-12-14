@@ -108,6 +108,11 @@ export const api = {
   recuperacion: () => pedir("GET", "/api/v1/me/recovery"),
   generarCodigos: (password) => pedir("POST", "/api/v1/me/recovery/codes", { password }),
   confirmarCodigo: (codigo) => pedir("POST", "/api/v1/me/recovery/confirm", { codigo }),
+  proyectarPlan: (parametros) => pedir("POST", "/api/v1/me/plan/projection", parametros),
+  planes: () => pedir("GET", "/api/v1/me/plans"),
+  crearPlan: (plan) => pedir("POST", "/api/v1/me/plans", plan),
+  actualizarPlan: (id, plan) => pedir("PUT", "/api/v1/me/plans/" + encodeURIComponent(id), plan),
+  borrarPlan: (id) => pedir("DELETE", "/api/v1/me/plans/" + encodeURIComponent(id)),
   async recuperar(usuario, codigo, nueva) {
     const r = await pedir("POST", "/api/v1/auth/recover", { usuario, codigo, nueva });
     const s = await api.sesion();

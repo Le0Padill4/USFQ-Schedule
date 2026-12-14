@@ -32,6 +32,7 @@ sys.path.insert(0, str(RAIZ))
 
 from services import ErrorServicio, ServicioAcademico  # noqa: E402
 from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes  # noqa: E402
+from services.plan_carrera import planificar  # noqa: E402
 
 PUBLICO = RAIZ / "public"
 COOKIE = "usfq_dev_sesion"
@@ -379,6 +380,37 @@ class Api:
         datos["codigos_restantes"] = sum(not usado for usado in rec["codigos"].values())
         return 200, datos, token
 
+    def _proyectar(self, u, parametros):
+        if not u["perfil"]["carrera"]:
+            raise ErrorApi(409, "NO_CAREER", "Selecciona una carrera primero.")
+        p = parametros if isinstance(parametros, dict) else {}
+        extra = set(p) - {"creditos_max", "cargas", "fijadas", "en_curso"}
+        if extra:
+            raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+        return planificar(self.s, u["perfil"]["carrera"], u["aprobadas"], en_curso=p.get("en_curso") or [],
+                          ingles_exonerado=u["perfil"]["ingles_exonerado"],
+                          exoneracion_posgrado=u["perfil"]["exoneracion_posgrado"], equivalencias=u["equivalencias"],
+                          creditos_max=p.get("creditos_max"), cargas=p.get("cargas") or {},
+                          fijadas=p.get("fijadas") or {})
+
+    def _guardar_plan(self, u, pid, cuerpo):
+        cuerpo = cuerpo if isinstance(cuerpo, dict) else {}
+        nombre = str(cuerpo.get("nombre", "")).strip()
+        if not 1 <= len(nombre) <= 60:
+            raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+        parametros = cuerpo.get("parametros") or {}
+        self._proyectar(u, parametros)  # valida con la malla
+        ahora = datetime.now(UTC).isoformat()
+        previo = u.setdefault("planes", {}).get(pid, {})
+        plan = {"id": pid, "nombre": nombre, "carrera": u["perfil"]["carrera"],
+                "parametros": {"creditos_max": parametros.get("creditos_max"),
+                               "cargas": parametros.get("cargas") or {}, "fijadas": parametros.get("fijadas") or {},
+                               "en_curso": parametros.get("en_curso") or []},
+                "notas": str(cuerpo.get("notas", ""))[:1000], "creado": previo.get("creado", ahora),
+                "actualizado": ahora}
+        u["planes"][pid] = plan
+        return plan
+
     def _cuenta(self, metodo, ruta, cuerpo, token, u, ip):
         if ruta == "/api/v1/auth/change-password" and metodo == "POST":
             self._clave_valida(u, cuerpo.get("actual"), ip)
@@ -389,6 +421,24 @@ class Api:
             for t in [t for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"]]:
                 del self.db.sesiones[t]
             return 204, None, ""
+        if ruta == "/api/v1/me/plan/projection" and metodo == "POST":
+            return 200, self._proyectar(u, cuerpo), None
+        if ruta == "/api/v1/me/plans" and metodo == "GET":
+            return 200, {"disponible": True, "planes": list(u.get("planes", {}).values())}, None
+        if ruta == "/api/v1/me/plans" and metodo == "POST":
+            planes = u.setdefault("planes", {})
+            if len(planes) >= 10:
+                raise ErrorApi(409, "PLAN_LIMIT", "Llegaste al máximo de planes guardados.")
+            return 201, self._guardar_plan(u, str(uuid.uuid4()), cuerpo), None
+        m = re.fullmatch(r"/api/v1/me/plans/([0-9a-f-]{36})", ruta)
+        if m and metodo in ("PUT", "DELETE"):
+            planes = u.setdefault("planes", {})
+            if m.group(1) not in planes:
+                raise ErrorApi(404, "NOT_FOUND", "El recurso no existe.")
+            if metodo == "DELETE":
+                del planes[m.group(1)]
+                return 204, None, None
+            return 200, self._guardar_plan(u, m.group(1), cuerpo), None
         if ruta == "/api/v1/me/sessions" and metodo == "GET":
             propias = [(t, ses) for t, ses in self.db.sesiones.items() if ses["usuario"] == u["usuario"]]
             return 200, {"sesiones": [{"id": self._sid(t), "creada": time.strftime(
