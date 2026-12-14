@@ -2,8 +2,8 @@
 
 ## Publicación de las 66 mallas (14 de diciembre de 2026)
 
-- **Producción:** sigue con 2 carreras. La oferta (1181 NRC, 352 docentes y 1182 bloques) está verificada por la API pública.
-- **Procedimiento:** preparado y probado en CI. Lo ejecuta I2 con acceso a Supabase: [`publicacion_66_mallas.md`](publicacion_66_mallas.md).
+- **Producción:** publicadas el 14 de diciembre de 2026 por I2 (snapshot 3). `/api/v1/careers` devuelve 66 carreras, y la oferta (1181 NRC, 352 docentes, 1182 bloques) es idéntica a la anterior según su huella pública.
+- **Procedimiento y verificación:** [`publicacion_66_mallas.md`](publicacion_66_mallas.md).
 - **Cobertura por carrera** con la oferta de producción: [`mallas_cobertura_produccion.md`](mallas_cobertura_produccion.md).
 
 ## Evolución integral (13 de diciembre de 2026)

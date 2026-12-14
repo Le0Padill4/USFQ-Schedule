@@ -1,8 +1,26 @@
 # Publicación de las 66 mallas en producción
 
-**Estado:** preparado y probado; **pendiente de ejecutar por Leonardo (I2)**, que es quien tiene acceso a Supabase.
-Desde el entorno de desarrollo de I1 no hay credenciales de Supabase ni de Vercel, y no se intentó obtenerlas.
-No se escribió nada en producción.
+**Estado:** **publicado.** Leonardo (I2) ejecutó el procedimiento en Supabase el 14 de diciembre de 2026. I1 no tiene credenciales de Supabase ni de Vercel y no escribió nada en producción; lo verificó desde fuera, solo con lecturas (sección 0).
+
+## 0. Verificación después de publicar (14 de diciembre de 2026, 22:12 UTC)
+
+Medido por I1 con la API pública y el sitio, sin credenciales:
+
+| Comprobación | Antes | Después |
+|---|---|---|
+| `/ready` | 200, snapshot 2, `202620`, `authorized` | 200, **snapshot 3**, `202620`, `authorized` |
+| `/api/v1/careers` | 2 carreras | **66** carreras: las mismas de `public/data/mallas.json`, 3518 materias, 2 verificadas a mano y 64 extraídas |
+| `/api/v1/careers/{código}/curriculum` | — | 66 de 66 responden 200 con el número de materias del repositorio |
+| Huella de la oferta (`catalogo_publico huella`) | 1181 NRC, 352 docentes, 1182 bloques, `747d760a…d7ea` | **idéntica, campo por campo** |
+| Gastón como visitante en el sitio | 2 carreras | «¿Qué carreras hay?» → 66 mallas por colegio; responde con la malla de 1PSC y 1ODT y dice que fueron extraídas automáticamente |
+
+No hubo redespliegue en Vercel: la API tomó el snapshot 3 sola.
+
+**No verificado por I1:**
+- Las secciones 1 a 6 de `verificar_catalogo.sql` antes y después: solo las tiene Leonardo. En particular, los conteos de usuarios y que los horarios guardados sigan vigentes.
+- La repetición del comando para comprobar la idempotencia.
+- El onboarding, el generador y Gastón con sesión en producción: requieren una cuenta sintética en el sitio público.
+- El nuevo texto para materias sin secciones: llega a producción cuando se fusione el PR #72.
 
 La republicación ya está implementada (PR #66): reutiliza la oferta publicada, no vuelve a extraer NRC, docentes,
 aulas, horarios ni cupos, y no toca datos de usuarios. Este documento es el procedimiento exacto para ejecutarla de
