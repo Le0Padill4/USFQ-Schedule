@@ -2,13 +2,9 @@
 import re
 import unittest
 
-try:
-    from api.cuentas import ALFABETO, normalizar, nuevo_codigo, sesion_id
-except ImportError:  # job mínimo de CI: sin FastAPI, Argon2 ni SQLAlchemy
-    ALFABETO = None
+from api.cuentas import ALFABETO, normalizar, nuevo_codigo, sesion_id
 
 
-@unittest.skipIf(ALFABETO is None, 'dependencias de la API no instaladas (job mínimo)')
 class CodigosTest(unittest.TestCase):
     def test_formato_y_alfabeto_sin_caracteres_ambiguos(self):
         codigos = {nuevo_codigo() for _ in range(200)}
