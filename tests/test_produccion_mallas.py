@@ -54,6 +54,22 @@ class SinSeccionesTest(unittest.TestCase):
         self.assertIn("Sin secciones disponibles en el catálogo académico cargado", r["texto"])
         self.assertIn("no quiere decir que la universidad no las ofrezca", r["texto"])
 
+    def test_gaston_avisa_cuantas_materias_sin_secciones_no_lista(self):
+        # Hallado al probar producción con una cuenta sintética: 1PSC con el semestre 1 aprobado tiene
+        # 10 materias sin secciones y Gastón listaba 8 sin decir que faltaban.
+        s = servicio()
+        aprobadas = [c["codigo"] for c in s.malla("1PSC")["materias"] if c.get("semestre") == "1"]
+        e = s.elegibilidad("1PSC", aprobadas, periodo="202620")
+        sin = [m for m in e["materias"] if m["estado"] == "habilitada" and not m["marcador"]
+               and not m.get("secciones_en_periodo")]
+        r = Asistente(s, semilla=1).responder("¿Qué materias puedo tomar?", Contexto(
+            carrera="1PSC", periodo="202620", aprobadas=aprobadas, nickname="Sintética"))
+        linea = next(x for x in r["texto"].splitlines() if x.startswith("Sin secciones"))
+        listadas = len(linea.split(":", 1)[1].split(".")[0].split(" y ")[0].split(","))
+        self.assertEqual(listadas, min(8, len(sin)))
+        self.assertGreater(len(sin), 8)
+        self.assertIn(f" y {len(sin) - 8} más.", linea)
+
     def test_la_interfaz_usa_el_mismo_texto(self):
         js = (ROOT / "public/js/app.js").read_text(encoding="utf-8")
         self.assertIn('"Esta materia no tiene secciones disponibles en el catálogo académico cargado"', js)

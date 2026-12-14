@@ -584,9 +584,10 @@ class Asistente:
         if len(con_nrc) > 12:
             partes.append(f"… y {len(con_nrc) - 12} más en «Clases y NRC».")
         if sin_nrc:
+            mas = f" y {len(sin_nrc) - 8} más" if len(sin_nrc) > 8 else ""
             partes.append(f"Sin secciones disponibles en el catálogo académico cargado: "
-                          f"{', '.join(m['codigo'] for m in sin_nrc[:8])}. Eso no quiere decir que la universidad "
-                          "no las ofrezca.")
+                          f"{', '.join(m['codigo'] for m in sin_nrc[:8])}{mas}. Eso no quiere decir que la "
+                          "universidad no las ofrezca.")
         return Respuesta("\n".join(partes), "motor", "materias_disponibles", self._fuentes(ctx),
                          {"disponibles": [m["codigo"] for m in disp]}, [CLASES, GENERAR], animo="exito")
 

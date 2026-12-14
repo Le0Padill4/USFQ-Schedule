@@ -16,11 +16,29 @@ Medido por I1 con la API pública y el sitio, sin credenciales:
 
 No hubo redespliegue en Vercel: la API tomó el snapshot 3 sola.
 
+**Prueba con una cuenta sintética en el sitio de producción** (`prueba.mallas66.i1`; la contraseña la escribió Leonardo):
+
+| Paso | Resultado |
+|---|---|
+| Onboarding | La búsqueda «psicologia», sin tilde, muestra 3 de 66: 1PSI, 2PSI y 1PSC, con modalidad, materias y «Extraída automáticamente». Al elegir 1PSC se ven la versión de la malla, su procedencia y el enlace a la fuente oficial |
+| Progreso | Con el semestre 1 marcado (7 materias, 15 créditos), el panel muestra 7 aprobadas, 26 disponibles y 16 bloqueadas. 7 de las disponibles tienen NRC en 202620 |
+| Generador | 10 horarios **óptimos verificados** de 12 créditos con NRC reales de producción. Avisa de 61 restricciones sin verificar |
+| Horario guardado | Se guardó, aparece en «Mis horarios» como vigente (no histórico) y se eliminó desde la interfaz |
+| Gastón con sesión | «¿Qué materias puedo tomar?» responde con la malla y el progreso de 1PSC: 17 disponibles, de las cuales 7 tienen NRC |
+
+Observaciones:
+- **26 frente a 17 disponibles.** El panel cuenta como disponibles 9 marcadores de electivas (ARTE, ELECTIVA 1…), y Gastón solo cuenta materias con código. No es un error de datos, pero las dos cifras pueden confundir.
+- **Gastón cortaba la lista de materias sin secciones en 8 sin decir que había más.** Corregido en el PR #72: ahora añade «y N más» (`test_gaston_avisa_cuantas_materias_sin_secciones_no_lista`).
+- **No se puede borrar una cuenta desde la aplicación.** Se eliminó el horario y se cerró la sesión. Para borrar la cuenta, Leonardo debe ejecutar como dueño la orden de abajo; las tablas del usuario se borran en cascada.
+
+```sql
+DELETE FROM app_user WHERE username = 'prueba.mallas66.i1' RETURNING id;  -- debe devolver una fila
+```
+
 **No verificado por I1:**
-- Las secciones 1 a 6 de `verificar_catalogo.sql` antes y después: solo las tiene Leonardo. En particular, los conteos de usuarios y que los horarios guardados sigan vigentes.
+- Las secciones 1 a 6 de `verificar_catalogo.sql` antes y después: solo las tiene Leonardo. En particular, los conteos de usuarios y que los horarios guardados previos sigan vigentes.
 - La repetición del comando para comprobar la idempotencia.
-- El onboarding, el generador y Gastón con sesión en producción: requieren una cuenta sintética en el sitio público.
-- El nuevo texto para materias sin secciones: llega a producción cuando se fusione el PR #72.
+- El nuevo texto para materias sin secciones: llega a producción cuando se fusione el PR #72. Hoy producción todavía muestra «Sin NRC en este período».
 
 La republicación ya está implementada (PR #66): reutiliza la oferta publicada, no vuelve a extraer NRC, docentes,
 aulas, horarios ni cupos, y no toca datos de usuarios. Este documento es el procedimiento exacto para ejecutarla de
