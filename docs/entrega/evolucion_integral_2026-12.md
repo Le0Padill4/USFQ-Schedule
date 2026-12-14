@@ -2,8 +2,15 @@
 
 **Fecha:** 13 de diciembre de 2026 · **Base:** `main` en `dad7611` (v1.0, PR #62)
 **Estado real:**
-- **#65 a #69 se fusionaron en `main`** el 13 de diciembre de 2026. El despliegue de B5 en Vercel correspondía al commit `14abf38`.
-- Al verificar ese despliegue, `/health` y `/api/v1/careers` respondieron 200, y `/ready` devolvió `503 SCHEMA_NOT_READY`. Supabase seguía en `0004_users`. Las acciones de base de datos se detallan en la sección 4.
+- **#65 a #70 están fusionados en `main`.** #65 a #69 se fusionaron el 13 de diciembre de 2026 entre las 20:49 y las 21:16 UTC; I2 fusionó #70 a las 22:05 UTC (`09f56e2`).
+- **Incidente, ya resuelto:** al desplegar B2 a B5 (`14abf38`), la base de producción seguía en `0004_users`.
+  - **Síntomas:** `/ready` respondía `503 SCHEMA_NOT_READY`, y la lista de horarios guardados fallaba porque su consulta usa `catalog_snapshot.offer_digest`, la columna de la 0006.
+  - **Datos:** no se perdió nada; el despliegue no escribe en la base.
+  - **Solución:** I2 aplicó la 0006 en la base de producción.
+- **Verificación externa (14 de diciembre de 2026, 01:14 UTC, solo lecturas):**
+  - `/health` y `/ready` responden 200 con el código del B5, que sirve `/js/ics.js` y devuelve `verificacion` en `/api/v1/careers`;
+  - `/ready` comprueba en cada petición que exista `offer_digest`.
+- **Pendiente (sección 4):** confirmar `alembic_version`, roles, `CRON_SECRET`, republicación de mallas (`/api/v1/careers` devuelve 2 carreras de las 66) y prueba con cuenta sintética.
 
 ## 1. Resumen
 
@@ -15,7 +22,7 @@
 | B3 Generador | [#67](https://github.com/Le0Padill4/USFQ-Schedule/pull/67) | `evolucion/b3-generador` | 319 OK | **Fusionado** (`aec62bb`), corrección de CI en `f109340` |
 | B4 Gastón | [#68](https://github.com/Le0Padill4/USFQ-Schedule/pull/68) | `evolucion/b4-gaston` | 336 OK | **Fusionado** (`cc79819`) |
 | B5 UX/UI | [#69](https://github.com/Le0Padill4/USFQ-Schedule/pull/69) | `evolucion/b5-ux` | 343 OK | **Fusionado** (`14abf38`), correcciones de CI en `647c1c0` y `536baed` |
-| Flujo completo y documentación | #70 | `evolucion/b6-flujo-docs` | 343 OK | Ver el PR |
+| Flujo completo y documentación | [#70](https://github.com/Le0Padill4/USFQ-Schedule/pull/70) | `evolucion/b6-flujo-docs` | 343 OK | **Fusionado** por I2 (`09f56e2`) |
 
 - **Pruebas unitarias:** los conteos son de ejecuciones locales (Windows, Python 3.13.9). Ninguna prueba se eliminó ni se omitió: el ejecutor de CI falla si hay omitidas.
 - **CI:** el estado viene de la consulta al cerrar el informe. El estado vigente es el que muestra cada PR.
@@ -132,18 +139,24 @@
 
 Vercel despliega `main` al fusionar un PR. Los bloques B1 a B5 ya están en `main`. Las migraciones de Supabase se ejecutan aparte según [`../despliegue.md`](../despliegue.md).
 
+**Estado al 14 de diciembre de 2026, 01:14 UTC:**
+- **Hecho:** la 0006 está en la base de producción (`/ready` en 200 con el B5).
+- **Por confirmar:** que `SELECT version_num FROM alembic_version` devuelva `0006_oferta_equivalente`. Si la columna se añadió a mano, la 0005 (RLS) podría no estar aplicada.
+- **Lo demás sigue pendiente.**
+
 1. **Con #65 (B1, ya fusionado y desplegado):**
    - aplicar la migración **0005** en Supabase, a mano y con respaldo previo, siguiendo las comprobaciones antes y después de `docs/despliegue.md`. Activa RLS como defensa en profundidad; el código del B1 no la exige para arrancar;
    - definir `CRON_SECRET` en Vercel;
    - adoptar el rol `usfq_api` para la API (recomendado).
 2. **Para dejar operativo el esquema que requiere #66 (B2):**
-   - aplicar la migración **0006** después de la 0005. Desde B2, `/ready` comprueba el esquema. La ausencia de `offer_digest` hace que `/ready` devuelva `SCHEMA_NOT_READY` y afecta a los horarios guardados;
+   - aplicar la migración **0006** después de la 0005. Desde B2, `/ready` comprueba el esquema. La ausencia de `offer_digest` hace que `/ready` devuelva `SCHEMA_NOT_READY` y afecta a los horarios guardados. **Hecho:** la columna existe en producción;
    - volver a ejecutar `persistence/sql/rol_importador.sql`.
 3. **Tras actualizar el esquema, republicar las mallas sin tocar la oferta:**
    ```bash
    python -m persistence.import_cli --catalog-mode authorized --mallas public/data/mallas.json \
      --reutilizar-oferta-publicada 202620 --expected-courses @data/mallas/conteos.json
    ```
+   En PowerShell, `'@data/mallas/conteos.json'` va entre comillas: `@` al inicio de un argumento es un operador.
 4. **Verificar el despliegue:**
    - `/health` y `/ready` responden;
    - `/api/v1/careers` devuelve 66 carreras;

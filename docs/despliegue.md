@@ -48,6 +48,22 @@ fusionar código que las necesite:
 USFQ_DATABASE_URL='postgresql+psycopg://postgres:<clave>@db.<ref>.supabase.co:5432/postgres' alembic upgrade head
 ```
 
+En PowerShell:
+
+```powershell
+$env:USFQ_DATABASE_URL='postgresql+psycopg://postgres:<clave>@db.<ref>.supabase.co:5432/postgres'; alembic upgrade head
+```
+
+**Antes de fusionar**, comprueba la migración en la base que usa producción. El `<ref>` está en
+`USFQ_DATABASE_URL` de Vercel → Settings → Environment Variables → Production, y la comprobación se hace en el
+editor SQL de **ese** proyecto de Supabase:
+
+```sql
+SELECT version_num FROM alembic_version;  -- la última migración que el código necesita
+```
+
+Al desplegar B2 a B5 (13 de diciembre de 2026), la base de producción seguía en `0004_users`. `/ready` respondió `503 SCHEMA_NOT_READY`, y la lista de horarios guardados falló hasta aplicar la 0006. `alembic upgrade head --sql` solo imprime el SQL; no lo aplica.
+
 | Migración | Cambio | Riesgo en producción |
 |---|---|---|
 | `0005_rls_supabase` | RLS + política en todas las tablas; revoca `anon`/`authenticated` | Ninguno si la API usa el dueño o `usfq_api`. Ver «Comprobaciones» |
