@@ -68,6 +68,25 @@ Al desplegar B2 a B5 (13 de diciembre de 2026), la base de producción seguía e
 |---|---|---|
 | `0005_rls_supabase` | RLS + política en todas las tablas; revoca `anon`/`authenticated` | Ninguno si la API usa el dueño o `usfq_api`. Ver «Comprobaciones» |
 | `0006_oferta_equivalente` | Columna generada `catalog_snapshot.offer_digest` (md5 de la oferta) + índice | Reescribe `catalog_snapshot` (pocas filas, bloqueo breve). **Aplicar antes de desplegar el bloque 2**: sin ella `/ready` responde `SCHEMA_NOT_READY` y fallan los horarios guardados. Rollback: `alembic downgrade 0005_rls_supabase` |
+| `0007_plataforma` | Tablas nuevas con RLS: códigos de recuperación, planes de carrera, reportes de estudiantes, `app_role` (administradores) y `admin_audit`. Funciones `SECURITY DEFINER` para publicar un snapshot ya validado y leer el conteo de fallos de importación, solo para administradores. Si `usfq_api` existe, recibe sus permisos | Solo crea tablas y funciones; no toca datos. **No bloquea el despliegue**: sin ella `/ready` sigue en 200 con `"plataforma": false`, y solo las funciones nuevas responden `503 FEATURE_NOT_READY`. Rollback: `alembic downgrade 0006_oferta_equivalente` (borra esas tablas y sus datos) |
+
+### Aplicar la 0007 y nombrar administradores
+
+```powershell
+$env:USFQ_DATABASE_URL = '<URL del dueño, pooler en modo sesión (5432)>'
+alembic current          # debe decir 0006_oferta_equivalente
+alembic upgrade head     # 0007_plataforma
+psql $env:ADMIN_URL -v ON_ERROR_STOP=1 -v clave="$env:USFQ_API_DB_PASSWORD" -f persistence/sql/rol_api.sql   # solo si la API usa usfq_api
+```
+
+Después, `https://usfq-schedule.vercel.app/ready` debe mostrar `"plataforma": true`, sin volver a desplegar.
+
+**Administradores.** La aplicación no puede conceder administración, para que nadie se la dé a sí mismo. Se concede como dueño, con un usuario que ya exista:
+
+```sql
+INSERT INTO app_role(user_id, role) SELECT id, 'admin' FROM app_user WHERE username = '<usuario>';
+-- Retirar: DELETE FROM app_role WHERE user_id = (SELECT id FROM app_user WHERE username = '<usuario>');
+```
 
 ### Comprobaciones antes y después de `0005`
 

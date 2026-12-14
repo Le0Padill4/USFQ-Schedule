@@ -35,6 +35,12 @@ FORBIDDEN = [
     'SELECT count(*) FROM import_run',
     'SELECT count(*) FROM import_failure',
     'CREATE ROLE rol_api_intruso',
+    # 0007: nadie se vuelve administrador desde la API y la auditoría no se altera.
+    "INSERT INTO app_role(user_id, role) SELECT id, 'admin' FROM app_user LIMIT 1",
+    'UPDATE admin_audit SET action = action',
+    'DELETE FROM admin_audit',
+    'DELETE FROM feedback_report',
+    "UPDATE catalog_snapshot SET status = 'retired'",
 ]
 
 

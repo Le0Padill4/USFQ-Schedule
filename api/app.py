@@ -87,6 +87,7 @@ MESSAGES={
     'INVALID_SCHEDULE':'El horario tiene problemas.', 'SERVER_BUSY':'El servicio está ocupado. Intenta más tarde.',
     'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.',
     'PREVIEW_READ_ONLY':'Este despliegue de prueba es de solo lectura: no guarda cuentas ni datos.',
+    'FEATURE_NOT_READY':'Esta función todavía no está disponible. Intenta más tarde.',
     'INTERNAL_ERROR':'Ocurrió un error inesperado. Intenta de nuevo.'}
 def error(code,status,headers=None,details=None):
     data={'codigo':code,'mensaje':MESSAGES.get(code,'No se pudo completar la solicitud.')}
@@ -104,10 +105,13 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
     if catalog_source not in CATALOG_SOURCES:
         raise ValueError('USFQ_CATALOG_MODE debe ser authorized o synthetic')
     repo = CatalogRepository(engine)
+    from api.funciones import Funciones
+    funciones = Funciones(engine)
     origin=urlsplit(allowed_origin)
     if origin.scheme!='https' or not origin.hostname or origin.username or origin.password or origin.path or origin.query or origin.fragment or len(rate_secret)<32:
         raise ValueError('HTTPS origin and at least 32 bytes of rate secret required')
     app=FastAPI()
+    app.state.funciones=funciones
     hasher=PasswordHasher(time_cost=2,memory_cost=19456,parallelism=1)
     dummy=hasher.hash(secrets.token_urlsafe(32))
 
@@ -427,8 +431,9 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
         except Exception as exc:
             obs.registrar('disponibilidad',obs.logging.ERROR,resultado='esquema_desactualizado',excepcion=type(exc).__name__)
             return error('SCHEMA_NOT_READY',503)
+        # «plataforma»: migración 0007 aplicada (cuentas completas, planes, reportes y administración).
         return {'status':'ready','entorno':environment,'solo_lectura':read_only,'periodo':active['term_id'],
-                'snapshot':active['id'],'fuente':catalog_source}
+                'snapshot':active['id'],'fuente':catalog_source,'plataforma':funciones.plataforma()}
 
     @app.get('/api/v1/internal/maintenance/purge',include_in_schema=False)
     def purge(request:Request):
