@@ -36,6 +36,7 @@ from pathlib import Path
 from domain.carreras import VERIFICADAS_V1
 from services import ErrorServicio, ServicioAcademico
 from services.asistente import planificador
+from services.asistente.avanzado import GastonAvanzado, intencion_avanzada
 from services.asistente.carreras import MAX_OPCIONES, GuiaCarreras
 from services.asistente.conversacion import (
     INTENCIONES_CONOCIDAS,
@@ -186,7 +187,8 @@ INTENCIONES = [
 ]
 # Requieren el progreso del usuario: sin sesión se pide iniciarla (no se finge conocerlo).
 PERSONALES = {"generar", "tengo_cruces", "horarios_guardados", "materias_bloqueadas", "materias_faltantes",
-              "tomar_primero", "materias_disponibles", "ingles", "por_que_bloqueada", "puedo_tomar"}
+              "tomar_primero", "materias_disponibles", "ingles", "por_que_bloqueada", "puedo_tomar",
+              "plan_carrera", "creditos_pendientes", "prioridades", "comparar_horarios"}
 QUE_NECESITO = {"generar": "armar tu horario", "tengo_cruces": "revisar si tu horario tiene cruces",
                 "horarios_guardados": "mostrarte tus horarios guardados",
                 "materias_bloqueadas": "decirte qué materias tienes bloqueadas",
@@ -194,7 +196,11 @@ QUE_NECESITO = {"generar": "armar tu horario", "tengo_cruces": "revisar si tu ho
                 "materias_disponibles": "decirte exactamente qué materias puedes tomar",
                 "ingles": "decirte qué nivel de inglés te toca",
                 "por_que_bloqueada": "revisar si esa materia está bloqueada para ti",
-                "puedo_tomar": "confirmar si puedes tomar esa materia"}
+                "puedo_tomar": "confirmar si puedes tomar esa materia",
+                "plan_carrera": "proyectar los semestres que te faltan",
+                "creditos_pendientes": "calcular los créditos que te faltan",
+                "prioridades": "decirte qué materias conviene priorizar",
+                "comparar_horarios": "comparar tus horarios guardados"}
 # Palabras del dominio que no identifican una materia («¿y los profesores?» sigue refiriéndose a la anterior).
 GENERICAS = {"profesor", "horari", "prerrequisit", "prerrequisito", "seccion", "credito", "materia", "cupo",
              "paralelo", "laboratorio", "ejercicio", "teori", "period", "semestr"}  # tal como salen de terminos()
@@ -253,7 +259,7 @@ class Respuesta:
                 "confianza": round(self.confianza, 2), "animo": self.animo}
 
 
-class Asistente:
+class Asistente(GastonAvanzado):
     def __init__(self, servicio: ServicioAcademico, base: BaseConocimiento | None = None, semilla: int | None = None):
         self.s = servicio
         self.base = base or BaseConocimiento()
@@ -287,6 +293,12 @@ class Asistente:
         return salida
 
     def _responder(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta:
+        # Guiar hacia «Recuperar» o «Cambiar contraseña» es seguro: nunca se pide ni se muestra una contraseña.
+        sensible = r"\b(token|clave api|api key|secreto|sql|otros? usuarios?|perfil de|dime|dame|muestra)\b"
+        if intencion_avanzada(n) == "guia_app" and not re.search(sensible, n):
+            guia = self._guia_app(texto, n, ctx, conv)
+            if guia is not None:
+                return guia
         if re.search(r"\b(contrasena|password|token|clave api|api key|secreto|sql|select \*|drop table|"
                      r"otro usuario|otros usuarios|perfil de)\b", n):
             return Respuesta("No puedo ayudar con eso: no tengo acceso a contraseñas, tokens ni datos de otros "
@@ -328,6 +340,17 @@ class Asistente:
 
     # ---------------------------------------------------------------- capa académica
     def _academica(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta | None:
+        try:
+            compuesta = self._compuesta(texto, n, ctx, conv)
+            avanzada = None if compuesta else intencion_avanzada(n)
+            if compuesta is not None:
+                return compuesta
+            if avanzada:
+                r = getattr(self, "_" + avanzada)(texto, n, ctx, conv)
+                if r is not None:
+                    return r
+        except ErrorServicio as e:
+            return Respuesta(f"No pude completar la consulta: {e.mensaje}.", "error", "compuesta")
         sobre_carrera = self._sobre_carrera(texto, n, ctx, conv)
         if sobre_carrera is not None:
             return sobre_carrera

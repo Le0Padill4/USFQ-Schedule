@@ -27,6 +27,7 @@ INTENCIONES_CONOCIDAS = {
     "componentes", "generar", "horarios_guardados", "profesores", "profesor_horarios", "profesor_preferencia",
     "materias_faltantes", "materias_bloqueadas", "tomar_primero", "tengo_cruces", "puedo_tomar", "login",
     "aclaracion", "prefijo_saludo", "prefijo_agradecimiento", "carreras", "info_carrera",
+    "plan_carrera", "creditos_pendientes", "prioridades", "comparar_horarios", "guia_app", "compuesta",
 }
 
 

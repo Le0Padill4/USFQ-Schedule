@@ -26,8 +26,8 @@ const BIENVENIDA = {
 };
 const SUGERENCIAS = {
   anonimo: ["¿Qué es un NRC?", "¿Qué carreras hay?", "¿Cuáles son los prerrequisitos de MAT 1202?", "¿Quién eres?"],
-  sesion: ["¿Qué materias puedo tomar?", "¿Qué inglés me toca?", "Hazme un horario sin viernes que termine antes de las 17:00",
-    "¿Qué materias tengo bloqueadas?"],
+  sesion: ["¿Qué materias puedo tomar?", "¿Cuántos semestres me faltan?", "Hazme un horario sin viernes que termine antes de las 17:00",
+    "¿Cuántos créditos me faltan y qué materias debo priorizar?", "Compara mis horarios"],
 };
 const FAQ_RESPALDO = ["¿Qué materias puedo tomar?", "¿Por qué está bloqueada esta materia?", "¿Qué prerrequisitos me faltan?",
   "¿Qué nivel de inglés me corresponde?", "¿Cuántos créditos puedo tomar?", "¿Cómo funciona un NRC?",
