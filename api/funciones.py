@@ -7,8 +7,6 @@ aplicación caída por una migración pendiente (incidente de la 0006, diciembre
 import threading
 import time
 
-from sqlalchemy import text
-
 _REINTENTO_S = 30
 
 
@@ -28,6 +26,7 @@ class Funciones:
                 return self._plataforma
             self._revisado = time.monotonic()
             try:
+                from sqlalchemy import text  # perezoso: el job mínimo de CI no instala SQLAlchemy
                 with self.engine.connect() as c:
                     self._plataforma = bool(c.execute(text(
                         "SELECT to_regclass('career_plan') IS NOT NULL AND to_regclass('admin_audit') IS NOT NULL"
