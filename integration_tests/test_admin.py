@@ -16,6 +16,12 @@ ORIGIN = 'https://schedule.test'
 
 
 @unittest.skipUnless(URL, 'USFQ_TEST_DATABASE_URL required')
+class FuentesDeCatalogoTest(unittest.TestCase):
+    def test_importador_y_repositorio_comparten_fuentes(self):
+        from persistence import catalog_import, repository
+        self.assertEqual(catalog_import.CATALOG_SOURCES, repository.CATALOG_SOURCES)
+
+
 class AdminTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(URL)
