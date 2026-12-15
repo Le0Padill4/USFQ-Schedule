@@ -61,6 +61,43 @@
 | GET | `/assistant/faq` | 22 preguntas frecuentes |
 | POST | `/assistant/messages` | `mensaje` (1–500) y `conversacion` opcional (≤ 4000 bytes). Límite: 30 por minuto por usuario o IP. Con sesión exige CSRF. Contrato en [`contratos_asistente.md`](contratos_asistente.md) |
 
+## Evolución 2 (diciembre de 2026)
+
+Las rutas que dependen de la migración `0007_plataforma` responden `503 FEATURE_NOT_READY` mientras no esté
+aplicada; el resto de la app sigue funcionando (`/ready` informa `"plataforma": true|false`).
+
+| Método | Ruta | Notas |
+|---|---|---|
+| GET | `/me/sessions` | Sesiones activas (creada, expira) con un id derivado del hash; marca la actual |
+| DELETE | `/me/sessions/{id}` | Cierra una sesión propia |
+| POST | `/me/sessions/revoke-others` | Cierra todas menos la actual |
+| GET | `/me/export` | Descarga en JSON los datos propios (cuenta, perfil, progreso, preferencias, horarios y, con 0007, planes, reportes y estado de recuperación); sin hashes ni tokens; 5 por minuto |
+| POST | `/me/account/delete` | `password` y `confirmacion` (el propio usuario, si no `422 CONFIRMATION_MISMATCH`); borra la cuenta y sus datos en cascada y cierra la sesión |
+| GET | `/me/recovery` | Estado de los códigos de recuperación (0007) |
+| POST | `/me/recovery/codes` | Genera 10 códigos de un solo uso (se muestran una vez; se guarda solo su hash) (0007) |
+| POST | `/me/recovery/confirm` | Confirma que se guardaron los códigos (0007) |
+| POST | `/auth/recover` | `usuario`, `codigo`, `nueva`: cambia la contraseña con un código y revoca todas las sesiones; con límite de intentos (0007) |
+| POST | `/me/plan/projection` | Proyección orientativa de «Mi plan de carrera» (no necesita 0007) |
+| GET/POST | `/me/plans` | Escenarios guardados (máximo 10, `409 PLAN_LIMIT`) (0007) |
+| PUT/DELETE | `/me/plans/{id}` | Edita o borra un escenario propio (0007) |
+| POST/GET | `/me/reports` | Reportes del estudiante (materia, requisito, horario, experiencia, otro) (0007) |
+| GET | `/admin/status` | `{"admin": bool}` para mostrar u ocultar el panel |
+| GET | `/admin/overview` | Snapshots, períodos, métricas agregadas (k-anonimato 5), `CRON_SECRET` configurado (sí/no), fallos de importación |
+| GET/PATCH | `/admin/reports`, `/admin/reports/{id}` | Bandeja de reportes sin datos del usuario; el cambio de estado queda auditado |
+| GET | `/admin/audit` | Últimos 100 eventos de auditoría |
+| POST | `/admin/snapshots/{id}/publish` | Vuelve a publicar un snapshot validado (`usfq_publicar_snapshot`); `409 SNAPSHOT_NO_PUBLICABLE` / `CARRERA_EN_USO` |
+| POST | `/admin/imports/validate` | Validación en seco de `mallas` + `oferta` (no escribe nada) |
+
+Las rutas `/admin/*` responden `403 FORBIDDEN` a quien no tenga el rol `admin` en `app_role`.
+
+| Código | HTTP | Significado |
+|---|---|---|
+| `FEATURE_NOT_READY` | 503 | Falta aplicar la migración `0007_plataforma` |
+| `FORBIDDEN` | 403 | Se requiere el rol de administración |
+| `PLAN_LIMIT` | 409 | Ya hay 10 escenarios guardados |
+| `SNAPSHOT_NO_PUBLICABLE` | 409 | Ese snapshot no se puede publicar |
+| `CARRERA_EN_USO` | 409 | La publicación dejaría sin malla a una carrera con estudiantes |
+
 ## Códigos de error frecuentes
 
 | Código | HTTP | Significado |
