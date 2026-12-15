@@ -23,7 +23,7 @@ Un error se paga en la matrícula: un ejercicio que no corresponde a su teoría,
 
 | Área | Qué hace |
 |---|---|
-| Cuentas | Registro, inicio y cierre de sesión, cambio de contraseña, sesión con cookie segura y CSRF |
+| Cuentas | Registro, inicio y cierre de sesión, cambio de contraseña, sesión con cookie segura y CSRF; códigos de recuperación de un solo uso (sin correo), sesiones activas, exportación de datos, eliminación de la cuenta, aviso de privacidad y términos |
 | Onboarding | Búsqueda entre las 66 carreras por nombre o código (sin tildes) y por colegio; versión, procedencia y fuente de la malla; búsqueda y «marcar semestre» en las aprobadas |
 | Progreso | Carrera, materias aprobadas, nivel de inglés, exoneraciones y equivalencias, guardados en PostgreSQL; avance por semestre en el panel |
 | Malla | Estado de cada materia (aprobada, habilitada, bloqueada, exonerada) con el motivo del bloqueo |
@@ -32,9 +32,13 @@ Un error se paga en la matrícula: un ejercicio que no corresponde a su teoría,
 | Restricciones | Restricciones de sección por carrera, publicadas por el catálogo |
 | Materias de 0 créditos | Los niveles de inglés entran al generador sin romper el rango de 12 a 16 créditos |
 | Generador | Top-K horarios sin cruces; días bloqueados, hora de entrada/salida y docentes como restricción **o** preferencia, huecos, horarios variados, resumen por horario, sugerencias verificadas cuando no hay horarios (se aplican solo con un clic), tiempo máximo y cancelación; resultado «óptimo verificado» o «parcial» con su motivo |
-| Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos; exportación a calendario `.ics` e impresión |
-| Interfaz | Sistema de diseño con tokens ([`docs/sistema_diseno.md`](docs/sistema_diseno.md)): contraste AA verificado, foco visible, saltar al contenido, estados de carga, vacío, error con reintento y sin conexión; móvil desde 375 px; sin framework |
-| Gastón | Compañero académico conversacional, con respuestas fundamentadas y sin modelo de lenguaje |
+| Horarios guardados | Guardado con confirmación y puntaje firmado (HMAC); los horarios de un catálogo anterior se conservan como históricos; exportación a calendario `.ics` con recordatorio opcional, impresión, duplicar y editar en el constructor |
+| Comparador | Compara 2 o 3 horarios guardados lado a lado: créditos, días, huecos, entrada y salida, docentes, preferencias cumplidas y una explicación de las diferencias |
+| Mi plan de carrera | Proyección orientativa semestre a semestre hasta completar la malla, según prerrequisitos, carga elegida, materias en curso y fijadas; ruta crítica, materias sin ubicar con su motivo y escenarios guardados |
+| Interfaz | Sistema de diseño con tokens ([`docs/sistema_diseno.md`](docs/sistema_diseno.md)): contraste AA verificado (también en modo oscuro), foco visible, saltar al contenido, estados de carga, vacío, error con reintento y sin conexión; móvil desde 375 px; español e inglés; sin framework |
+| PWA | Instalable, con actualización controlada y arranque sin conexión; el service worker nunca guarda respuestas de la API ([`docs/pwa.md`](docs/pwa.md)) |
+| Reportes y administración | Los estudiantes reportan datos incorrectos o problemas, y los errores de la página se reportan solo con su confirmación. Panel protegido por rol: métricas agregadas, bandeja de reportes, auditoría, validación en seco de importaciones y publicación auditada de snapshots |
+| Gastón | Compañero académico conversacional, con respuestas fundamentadas y sin modelo de lenguaje; responde preguntas compuestas, créditos pendientes, prioridades, comparación de horarios, plan de carrera y guía de la app |
 | MCP | Servidor de solo lectura con 8 herramientas académicas para agentes (stdio) |
 | Agent Skill | `usfq-catalog-validator`, que valida ofertas y mallas antes de importarlas |
 
@@ -256,9 +260,12 @@ Al ser una sola ejecución por condición, no es una muestra estadística.
 - **Fuente oficial:** no es un sistema oficial; la oferta es un snapshot del 3 de diciembre de 2026 y cambia en la fuente.
 - **Vinculaciones:** «Agrupado con» se interpreta de forma empírica. Correquisitos y equivalencias que no figuran en las fuentes revisadas no se acreditan.
 - **Cotejo histórico:** falta el archivo de 1.164 NRC del 1 de diciembre para cotejarlo por NRC con la consulta actual.
-- **Gastón:** usa reglas, así que no entiende negaciones complejas ni varias consultas en un mismo mensaje.
+- **Gastón:** usa reglas, así que no entiende negaciones complejas; divide las preguntas compuestas por signos de interrogación o punto y coma.
+- **Plan de carrera:** es una proyección orientativa; no garantiza que las materias se ofrezcan en esos semestres ni una fecha de graduación.
+- **Períodos:** solo existe el período 202620; los nuevos entran solo desde un archivo autorizado ([`docs/importacion_oferta.md`](docs/importacion_oferta.md)).
+- **Inglés:** traduce la estructura de la app; los datos académicos se muestran en español, como los publica la USFQ.
 - **MCP:** no recibe preferencias en `generate_schedules`; el transporte HTTP remoto está deshabilitado por falta de autenticación.
-- **Límites de peticiones:** detrás de un proxy se comparten por IP del proxy. La purga de sesiones existe (`python -m api.maintenance`), pero no está programada.
+- **Límites de peticiones:** detrás de un proxy se comparten por IP del proxy. La purga diaria de sesiones corre como cron de Vercel y necesita `CRON_SECRET`.
 
 Más detalle en [`docs/seguridad.md`](docs/seguridad.md) y en la [retrospectiva](docs/retrospectiva.md).
 
