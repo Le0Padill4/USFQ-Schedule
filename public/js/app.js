@@ -7,12 +7,46 @@ import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from
 import { vistaPlan } from "./plan.js";
 import { comparacionHtml } from "./comparar.js";
 import { vistaAdmin, vistaReportar } from "./admin.js";
+import { cambiarIdioma, idioma, t, traducirDocumento } from "./i18n.js";
+import { iniciarPwa } from "./pwa.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
 } from "./ui.js";
 
 const app = document.getElementById("app");
+iniciarPwa();
+traducirDocumento();
+
+// Tema (sistema → claro → oscuro) e idioma: preferencias de interfaz, sin datos de la cuenta.
+const btnTema = document.getElementById("btn-tema");
+const pintarTema = () => {
+  const pref = document.documentElement.dataset.temaPreferido || "sistema";
+  btnTema.textContent = t("tema." + pref);
+  btnTema.setAttribute("aria-label", t("tema." + pref));
+};
+btnTema?.addEventListener("click", () => {
+  const orden = ["sistema", "claro", "oscuro"];
+  const actual = document.documentElement.dataset.temaPreferido || "sistema";
+  window.usfqTema?.elegir(orden[(orden.indexOf(actual) + 1) % orden.length]);
+  pintarTema();
+});
+const btnIdioma = document.getElementById("btn-idioma");
+const pintarIdioma = () => {
+  btnIdioma.textContent = t("idioma.corto");
+  btnIdioma.setAttribute("aria-label", t("idioma.cambiar"));
+  btnIdioma.lang = idioma() === "en" ? "es" : "en";
+};
+btnIdioma?.addEventListener("click", () => {
+  cambiarIdioma(idioma() === "en" ? "es" : "en");
+  pintarIdioma();
+  pintarTema();
+  vistaPintada = null;
+  app.innerHTML = ""; // repinta también el acceso (el enrutador conserva un formulario ya pintado)
+  enrutar();
+});
+pintarTema();
+pintarIdioma();
 
 // Logo con respaldo de texto, sin manejadores en línea (la CSP solo permite scripts del mismo origen).
 const logo = document.getElementById("logo");
@@ -190,13 +224,13 @@ window.addEventListener("hashchange", enrutar);
 
 function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
-  const enlaces = [["/panel", "Panel"], ["/malla", "Malla"], ["/clases", "Clases y NRC"], ["/oferta", "Oferta y docentes"],
-    ["/generar", "Generar"], ["/horarios", "Mis horarios"], ["/plan", "Mi plan"], ["/perfil", "Perfil"],
-    ...(E.admin ? [["/admin", "Admin"]] : [])];
+  const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
+    ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
+    ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
   nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
     `<a href="#${r}" ${ruta === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
   chip.innerHTML = E.sesion
-    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">Salir</button>`
+    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
     : "";
   chip.querySelector("#btn-salir")?.addEventListener("click", salir);
   const banda = document.getElementById("banda-modo");
@@ -210,7 +244,7 @@ async function salir() {
   window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
     seleccion: [], generados: null });
-  toast("Sesión cerrada");
+  toast(t("toast.cerrada"));
   ir("/entrar");
 }
 
@@ -228,16 +262,16 @@ function pintarSinBackend() {
 function vistaEntrar() {
   app.innerHTML = `<section class="auth card hero">
     <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
-    <h1>Inicia sesión</h1>
-    <p class="muted">Usa tu cuenta del planificador. <strong>No uses tu usuario ni tu contraseña institucional de la USFQ.</strong></p>
+    <h1>${t("entrar.titulo")}</h1>
+    <p class="muted">${t("entrar.aviso")}</p>
     <form id="f-entrar" class="form" novalidate>
-      <label class="field">Usuario<input name="usuario" autocomplete="username" required></label>
-      <label class="field">Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="field">${t("campo.usuario")}<input name="usuario" autocomplete="username" required></label>
+      <label class="field">${t("campo.clave")}<input name="password" type="password" autocomplete="current-password" required></label>
       <div class="form-error" role="alert"></div>
-      <button class="btn btn-red" type="submit">Entrar</button>
+      <button class="btn btn-red" type="submit">${t("entrar.boton")}</button>
     </form>
-    <p class="small"><a href="#/recuperar">¿Olvidaste tu contraseña?</a></p>
-    <p class="small">¿No tienes cuenta? <a href="#/registro">Crea una</a></p>
+    <p class="small"><a href="#/recuperar">${t("entrar.olvide")}</a></p>
+    <p class="small">${t("entrar.sin_cuenta")} <a href="#/registro">${t("entrar.crear")}</a></p>
   </section>`;
   const f = app.querySelector("#f-entrar");
   f.addEventListener("submit", async (ev) => {
@@ -249,7 +283,7 @@ function vistaEntrar() {
     try {
       E.sesion = await api.entrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")));
       E.perfil = null;
-      toast(`Hola, ${E.sesion.nickname}`);
+      toast(t("toast.hola", { n: E.sesion.nickname }));
       ir("/panel");
     } catch (e) {
       err.textContent = e.message;
@@ -261,22 +295,20 @@ function vistaEntrar() {
 function vistaRegistro() {
   app.innerHTML = `<section class="auth card hero">
     <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
-    <h1>Crea tu cuenta</h1>
-    <p class="muted">Crea una cuenta propia del planificador.
-      No uses tu contraseña institucional.</p>
+    <h1>${t("reg.titulo")}</h1>
+    <p class="muted">${t("reg.aviso")}</p>
     <form id="f-reg" class="form" novalidate>
-      <label class="field">Usuario<input name="usuario" autocomplete="username" required pattern="[a-z0-9._-]{3,40}">
-        <span class="small muted">3 a 40 caracteres: letras minúsculas, números, punto, guion o guion bajo.</span></label>
-      <label class="field">Nickname<input name="nickname" required minlength="3" maxlength="20"></label>
-      <label class="field">Contraseña<input name="password" type="password" autocomplete="new-password" required minlength="10">
-        <span class="small muted">Al menos 10 caracteres.</span></label>
-      <label class="field">Repite la contraseña<input name="password2" type="password" autocomplete="new-password" required></label>
+      <label class="field">${t("campo.usuario")}<input name="usuario" autocomplete="username" required pattern="[a-z0-9._-]{3,40}">
+        <span class="small muted">${t("reg.usuario_ayuda")}</span></label>
+      <label class="field">${t("campo.nickname")}<input name="nickname" required minlength="3" maxlength="20"></label>
+      <label class="field">${t("campo.clave")}<input name="password" type="password" autocomplete="new-password" required minlength="10">
+        <span class="small muted">${t("reg.clave_ayuda")}</span></label>
+      <label class="field">${t("campo.clave2")}<input name="password2" type="password" autocomplete="new-password" required></label>
       <div class="form-error" role="alert"></div>
-      <p class="small muted">Al crear la cuenta aceptas los <a href="#/terminos">términos de uso</a> y el
-        <a href="#/privacidad">aviso de privacidad</a>.</p>
-      <button class="btn btn-red" type="submit">Crear cuenta</button>
+      <p class="small muted">${t("reg.acepta")}</p>
+      <button class="btn btn-red" type="submit">${t("reg.boton")}</button>
     </form>
-    <p class="small">¿Ya tienes cuenta? <a href="#/entrar">Inicia sesión</a></p>
+    <p class="small">${t("reg.ya")} <a href="#/entrar">${t("reg.entrar")}</a></p>
   </section>`;
   const f = app.querySelector("#f-reg");
   f.addEventListener("submit", async (ev) => {
@@ -284,13 +316,13 @@ function vistaRegistro() {
     const d = new FormData(f);
     const err = f.querySelector(".form-error");
     err.textContent = "";
-    if (d.get("password") !== d.get("password2")) { err.textContent = "Las contraseñas no coinciden."; return; }
+    if (d.get("password") !== d.get("password2")) { err.textContent = t("reg.no_coinciden"); return; }
     f.querySelector("button").disabled = true;
     try {
       E.sesion = await api.registrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")),
         String(d.get("nickname")).trim());
       E.perfil = null;
-      toast("Cuenta creada");
+      toast(t("toast.creada"));
       ir("/onboarding");
     } catch (e) {
       err.textContent = e.message;

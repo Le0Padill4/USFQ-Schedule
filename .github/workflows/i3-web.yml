@@ -44,6 +44,8 @@ jobs:
         run: python tests/e2e/test_comparador.py /tmp/capturas
       - name: Panel de administración y reportes (autorización, validación en seco, auditoría)
         run: python tests/e2e/test_admin_reportes.py /tmp/capturas
+      - name: PWA, modo oscuro e inglés (service worker sin /api/ en caché, sin conexión)
+        run: python tests/e2e/test_pwa_tema.py /tmp/capturas
       - name: Regresión de transición de rutas (causa del fallo U4 de #52)
         run: python tests/e2e/test_transicion_rutas.py
       - uses: actions/upload-artifact@v4

@@ -1,0 +1,44 @@
+/* Modo oscuro: solo se activa con :root[data-tema="oscuro"], que pone js/tema.js antes de pintar (según la
+   elección guardada o prefers-color-scheme). Mantiene la identidad: barra negra, rojo USFQ en botones y acentos.
+   Los pares de contraste se prueban en tests/test_b5_diseno.py (PARES_OSCURO). */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --red-soft: #3a1219;
+  --black: #2c2c31;
+  --ink: #ececf0;
+  --muted: #a8a8b0;
+  --line: #303036;
+  --line-strong: #4a4a52;
+  --paper: #1c1c21;
+  --bg: #121215;
+  --on-dark-muted: #c9c9cc;
+  --ok: #5ccf7d;
+  --ok-soft: #10301b;
+  --warn: #f2c94c;
+  --warn-soft: #3a3000;
+  --info: #ececf0;
+  --info-soft: #26262c;
+  --link: #ff8fa0;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .35);
+}
+
+/* Superficies que usaban blanco literal */
+:root[data-tema="oscuro"] :is(.btn-ghost, .choice, .check, .course, .stat, .chip, .lg.habilitada, .tile, .modal,
+  .sticky-bottom, .gaston-mostrar, .asis-panel, .asis-asistente, .asis-sug, .asis-pensando, .asis-faq, .asis-form,
+  .field input, .field select, input, select, textarea) { background: var(--paper); color: var(--ink); }
+:root[data-tema="oscuro"] :is(input, select, textarea, .asis-sug, .tabla-materias select) { border-color: var(--line-strong); }
+:root[data-tema="oscuro"] table.nrc th { background: #222227; }
+:root[data-tema="oscuro"] .notice.neutral { background: var(--info-soft); }
+:root[data-tema="oscuro"] :is(.lg.bloqueada, .tile.bloqueada) { background: #24242a; border-color: var(--line-strong); }
+:root[data-tema="oscuro"] .tile.aprobada { background: var(--ink); color: #111114; border-color: var(--ink); }
+:root[data-tema="oscuro"] .btn:hover { background: #3a3a40; }
+:root[data-tema="oscuro"] .banda:not(.banda-red) { background: var(--warn-soft); color: var(--warn); border-bottom-color: #5a4a00; }
+:root[data-tema="oscuro"] .gaston-burbuja, :root[data-tema="oscuro"] .gaston-cerrar { background: var(--paper); color: var(--ink); }
+
+/* Texto rojo: en fondo oscuro se usa un rojo claro con contraste AA (los fondos rojos no cambian) */
+:root[data-tema="oscuro"] :is(main, .foot, .asis-panel) a:not(.btn, .stat, .choice, .tile) { color: var(--link); }
+:root[data-tema="oscuro"] :is(.lista li.on a, button.link, .enlace, .reason, .seats.zero, .form-error, .problemas,
+  .tile.habilitada .est, .banda-red) { color: var(--link); }
+:root[data-tema="oscuro"] a.stat { color: var(--ink); }
+:root[data-tema="oscuro"] .asis-sug:hover { color: var(--link); }
+:root[data-tema="oscuro"] .ok { color: var(--ok); }
