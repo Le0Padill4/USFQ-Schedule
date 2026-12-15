@@ -2,6 +2,7 @@
 // vista solo muestra lo que la API devuelve. Las métricas son agregadas y los reportes no muestran usuarios.
 import { api } from "./api.js";
 import { confirmar, errorHtml, esc, toast } from "./ui.js";
+import { tomarErrorPendiente } from "./errores.js";
 
 const ESTADOS = { abierto: "Abierto", en_revision: "En revisión", resuelto: "Resuelto", descartado: "Descartado" };
 const TIPOS = { materia: "Materia", requisito: "Requisito", horario: "Horario", experiencia: "Experiencia", otro: "Otro" };
@@ -10,6 +11,7 @@ const siNo = (v) => `<span class="tag ${v ? "tag-black" : "tag-aviso"}">${v ? "S
 
 export async function vistaReportar(app, { perfil }) {
   let mios = { disponible: true, reportes: [] };
+  const fallo = tomarErrorPendiente(); // solo si el estudiante eligió «Revisar reporte»
   try { mios = await api.misReportes(); } catch (e) { if (e.estado === 401) throw e; }
   const lista = () => mios.reportes.length ? `<ul class="lista">${mios.reportes.map((r) => `<li>
       <div class="row between"><b>${esc(TIPOS[r.tipo] || r.tipo)}${r.materia ? ` · ${esc(r.materia)}` : ""}${r.nrc ? ` · NRC ${esc(r.nrc)}` : ""}</b>
@@ -22,13 +24,14 @@ export async function vistaReportar(app, { perfil }) {
     <p class="muted">¿Una materia, requisito u horario no coincide con lo publicado por la USFQ? Cuéntanos. Lo revisa el
       equipo del proyecto; no se envía a la universidad ni modifica tu inscripción.</p>
     ${mios.disponible ? `<form id="f-reporte" class="form">
-      <label class="field">Tipo<select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+      ${fallo ? '<p class="notice neutral small">Revisa el texto: se envía solo si pulsas «Enviar reporte».</p>' : ""}
+      <label class="field">Tipo<select name="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}"${fallo && k === "otro" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <div class="row">
         <label class="field">Código de materia (opcional)<input name="materia" maxlength="40" placeholder="Ej.: MAT 1201"></label>
         <label class="field">NRC (opcional)<input name="nrc" maxlength="40" inputmode="numeric"></label>
       </div>
       <label class="field">¿Qué pasa?<textarea name="mensaje" minlength="5" maxlength="1000" rows="4" required
-        placeholder="Describe lo que ves y lo que esperabas. No incluyas contraseñas ni datos personales."></textarea></label>
+        placeholder="Describe lo que ves y lo que esperabas. No incluyas contraseñas ni datos personales.">${fallo ? esc(`Error técnico en ${fallo.ruta}: ${fallo.mensaje}\nQué estaba haciendo: `) : ""}</textarea></label>
       <div class="form-error" role="alert"></div>
       <button class="btn btn-red">Enviar reporte</button>
     </form>` : '<p class="notice">Los reportes todavía no están disponibles. Intenta más tarde.</p>'}

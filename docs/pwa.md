@@ -37,3 +37,17 @@
   existentes, actualización controlada y encabezado `no-cache`.
 - `tests/e2e/test_pwa_tema.py` (i3-web): tema persistente y según el sistema, inglés, service worker activo sin
   respuestas de `/api/` en caché después de usar la app con sesión, y arranque sin conexión.
+
+## Recordatorios y reportes de error (con consentimiento)
+
+- **Recordatorios:** al exportar un horario a `.ics`, el estudiante puede elegir un aviso de 10, 15, 30 o 60
+  minutos antes de cada clase (`VALARM`). Viene apagado («Sin recordatorio»). Lo muestra su propio
+  calendario: USFQ Schedule no envía notificaciones push, no guarda suscripciones y **no vigila cupos** de la
+  fuente institucional.
+- **Reportes de error:** si la página falla con sesión iniciada, aparece una vez por carga el aviso «Algo falló
+  en esta pantalla». Solo si el estudiante pulsa «Revisar reporte», el texto técnico se precarga en «Reportar un
+  problema», con la ruta sin parámetros y sin correos ni números de 7 o más dígitos. Se envía únicamente al
+  pulsar «Enviar reporte». No se guarda en ningún almacenamiento ni viaja en la URL, y los errores de la API, que
+  ya se muestran en pantalla, no lo activan.
+- Pruebas: `tests/e2e/test_recordatorios_errores.py` (i3-web) y la comprobación de que el `.ics` por defecto no
+  trae `VALARM` en `tests/e2e/test_ux_b5.py`.

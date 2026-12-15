@@ -1,5 +1,33 @@
 # Importación de la oferta académica
 
+> **Decisión definitiva (2026-12-13): no se vuelve a extraer la oferta.** La consulta descrita más abajo
+> («Fuente», «Paso 1») es **histórica**: así se obtuvo el catálogo real 202620 que sigue publicado. No se debe
+> repetir, ni automatizada ni a mano. Los NRC, docentes, horarios y lugares reales importados se conservan.
+
+## Nuevos períodos: solo desde una fuente autorizada
+
+Un período nuevo entra solo si llega un archivo de una fuente autorizada, por ejemplo una exportación oficial
+entregada por la universidad o por el profesor del curso con autorización expresa. Nunca se obtiene consultando
+el catálogo institucional.
+
+1. **Normalizar** el archivo recibido al formato del importador (`scripts/oferta/normalizar_oferta.py`) en
+   `data/privado/`, que está fuera del repositorio.
+2. **Validar en seco** en el panel de administración (`#/admin` → «Validar una importación», o
+   `POST /api/v1/admin/imports/validate`). No escribe nada: informa NRC, carreras, materias y el primer error,
+   sin repetir los datos. También se puede usar `usfq-catalog-validator --catalogo-autorizado`.
+3. **Importar** con `python -m persistence.import_cli`. Lo hace I2 con la URL de la base, según
+   `docs/despliegue.md`. La importación es atómica: valida, guarda el snapshot y lo publica en una sola
+   transacción, y retira el anterior.
+4. **Volver atrás si hace falta:** desde el panel («Publicar» en un snapshot anterior) o con
+   `usfq_publicar_snapshot`. Queda auditado y se rechaza (`CARRERA_EN_USO`) si dejaría sin malla a una carrera
+   con estudiantes.
+5. Cambiar `USFQ_ACADEMIC_TERM` en Vercel al nuevo período y verificar `/ready`.
+
+Si el archivo trae errores, la app sigue sirviendo el período publicado: un error de la fuente nunca bloquea
+el producto. **Hoy solo existe el período 202620**, así que la interfaz no muestra un selector de período: no
+hay otro período real que elegir y no se inventa ninguno.
+
+
 ## Fuente
 
 Catálogo de cursos USFQ (`https://catalogodecursos.usfq.edu.ec/dashboard/home`).

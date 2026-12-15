@@ -9,6 +9,7 @@ import { comparacionHtml } from "./comparar.js";
 import { vistaAdmin, vistaReportar } from "./admin.js";
 import { cambiarIdioma, idioma, t, traducirDocumento } from "./i18n.js";
 import { iniciarPwa } from "./pwa.js";
+import { iniciarReporteErrores } from "./errores.js";
 import {
   DIAS, DIAS_CORTOS, bloquesDeSecciones, calendario, cargando, coincide, confirmar, docentesTexto, errorHtml, esc,
   horarioSeccion, horarioTexto, cuposTexto, retrasar, toast, vacio,
@@ -17,6 +18,7 @@ import {
 const app = document.getElementById("app");
 iniciarPwa();
 traducirDocumento();
+iniciarReporteErrores({ conSesion: () => Boolean(E.sesion), ir });
 
 // Tema (sistema → claro → oscuro) e idioma: preferencias de interfaz, sin datos de la cuenta.
 const btnTema = document.getElementById("btn-tema");
@@ -1278,11 +1280,16 @@ async function vistaHorarios() {
           <form id="f-ics" class="filtros">
             <label class="field">Primer día de clases<input type="date" name="desde" required></label>
             <label class="field">Último día de clases<input type="date" name="hasta" required></label>
+            <label class="field">Recordatorio<select name="aviso">
+              <option value="0" selected>Sin recordatorio</option><option value="10">10 minutos antes</option>
+              <option value="15">15 minutos antes</option><option value="30">30 minutos antes</option>
+              <option value="60">1 hora antes</option></select></label>
             <button class="btn btn-sm btn-red">Descargar .ics</button>
           </form>
           <p class="small muted">USFQ Schedule no conoce las fechas oficiales del período: tómalas del calendario académico de la USFQ.
             Cada clase se repite semanalmente entre esas fechas (si un bloque publicado trae sus propias fechas, se usan esas);
-            los feriados y las recuperaciones no se descuentan.</p>
+            los feriados y las recuperaciones no se descuentan. El recordatorio es opcional: lo muestra tu propio calendario;
+            USFQ Schedule no envía notificaciones ni vigila cupos.</p>
           <div class="form-error" role="alert"></div>
         </details>
         <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>
@@ -1313,7 +1320,8 @@ async function vistaHorarios() {
       const datos = new FormData(ev.target);
       const error = ev.target.parentElement.querySelector(".form-error");
       try {
-        const { ics, eventos } = crearIcs({ nombre: h.nombre, secciones: d.secciones, desde: datos.get("desde"), hasta: datos.get("hasta") });
+        const { ics, eventos } = crearIcs({ nombre: h.nombre, secciones: d.secciones, desde: datos.get("desde"),
+          hasta: datos.get("hasta"), aviso: Number(datos.get("aviso") || 0) });
         if (!eventos) throw new Error("Ninguna clase cae entre esas fechas.");
         error.textContent = "";
         const archivo = `horario-${h.nombre.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "usfq"}.ics`;

@@ -234,7 +234,9 @@ def main() -> int:
                 formulario.locator("button").click()
             descarga = info.value
             assert descarga.suggested_filename.endswith(".ics"), descarga.suggested_filename
-            eventos = revisar_ics(Path(descarga.path()).read_bytes().decode("utf-8"), "2027-01-11", "2027-05-07")
+            texto_ics = Path(descarga.path()).read_bytes().decode("utf-8")
+            assert "BEGIN:VALARM" not in texto_ics, "el recordatorio es opcional y viene apagado"
+            eventos = revisar_ics(texto_ics, "2027-01-11", "2027-05-07")
             reuniones = page.locator("#det .cal ul.sr-only li").count()
             assert eventos == reuniones, (eventos, reuniones)
             page.screenshot(path=str(CAPTURAS / "b5-05-horario-ics.png"), full_page=True)
