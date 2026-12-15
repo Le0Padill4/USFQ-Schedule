@@ -5,7 +5,9 @@ import re
 from datetime import date
 from services.requisitos import analizar, a_grupos, RequisitoInvalido
 
-CATALOG_SOURCES = ('synthetic', 'authorized')  # fuente única; persistence.repository la reexporta
+# Copia de persistence.repository.CATALOG_SOURCES (sin importarlo: necesita SQLAlchemy y el contenedor MCP no
+# incluye este módulo). integration_tests/test_admin.py comprueba que sean iguales.
+CATALOG_SOURCES = ('synthetic', 'authorized')
 
 
 def text(sql):

@@ -16,7 +16,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_web_cuentas import RAIZ, arrancar, opciones_contexto, registrar, vigilar_api  # noqa: E402
+from test_web_cuentas import RAIZ, arrancar, opciones_contexto, opciones_navegador, registrar, vigilar_api  # noqa: E402
 
 CAPTURAS = Path(sys.argv[1]) if len(sys.argv) > 1 else RAIZ / "docs" / "capturas"
 
@@ -38,7 +38,7 @@ def main() -> int:
     sufijo = secrets.token_hex(3)
     try:
         with sync_playwright() as pw:
-            nav = pw.chromium.launch()
+            nav = pw.chromium.launch(**opciones_navegador())
             ctx = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, locale="es-EC"))
             page = ctx.new_page()
             vigilar_api(page, fallos_api)

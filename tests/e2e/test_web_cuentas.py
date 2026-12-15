@@ -44,6 +44,14 @@ def opciones_contexto(**extra) -> dict:
     return extra
 
 
+def opciones_navegador(**extra) -> dict:
+    """Con un certificado de prueba autofirmado, Chromium rechaza el service worker aunque el contexto ignore
+    errores HTTPS. Este indicador lo acepta para que la PWA también se pruebe contra el backend real."""
+    if os.environ.get("USFQ_WEB_INSECURE") == "1" or os.environ.get("USFQ_TEST_HTTPS") == "1":
+        extra["args"] = [*extra.get("args", []), "--ignore-certificate-errors"]
+    return extra
+
+
 def vigilar_api(page, fallos: list[str]) -> None:
     """Anota las respuestas de la API con 404 o 5xx (rutas pendientes o errores del backend)."""
     def anotar(r):
@@ -90,7 +98,7 @@ def main() -> int:
     diagnostico: list[dict] = []
     try:
         with sync_playwright() as pw:
-            nav = pw.chromium.launch()
+            nav = pw.chromium.launch(**opciones_navegador())
             ctx = nav.new_context(**opciones_contexto(viewport={"width": 1366, "height": 900}, locale="es-EC"))
             page = ctx.new_page()
             vigilar_api(page, fallos_api)
