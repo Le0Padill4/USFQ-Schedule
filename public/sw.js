@@ -1,0 +1,55 @@
+// Service worker de USFQ Schedule. Reglas de privacidad (docs/pwa.md):
+// - Nunca intercepta ni guarda /api/: sesiones, progreso, horarios y datos de la cuenta van siempre a la red.
+// - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
+// - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
+// - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
+const VERSION = "usfq-schedule-v1";
+const ESTATICOS = [
+  "./", "index.html", "styles.css", "app.css", "tema-oscuro.css", "config.js", "manifest.webmanifest",
+  "js/tema.js", "js/app.js", "js/api.js", "js/ui.js", "js/ics.js", "js/asistente.js", "js/cuentas.js", "js/plan.js",
+  "js/comparar.js", "js/admin.js", "js/i18n.js", "js/pwa.js",
+  "assets/logo-usfq.png", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+];
+
+self.addEventListener("install", (ev) => {
+  ev.waitUntil(caches.open(VERSION).then((c) => c.addAll(ESTATICOS)).catch(() => undefined));
+});
+
+self.addEventListener("activate", (ev) => {
+  ev.waitUntil(caches.keys().then((claves) =>
+    Promise.all(claves.filter((k) => k.startsWith("usfq-schedule-") && k !== VERSION).map((k) => caches.delete(k)))));
+});
+
+self.addEventListener("message", (ev) => {
+  if (ev.data && ev.data.tipo === "ACTUALIZAR") self.skipWaiting();
+});
+
+function esPublico(url, peticion) {
+  if (url.origin !== self.location.origin || peticion.method !== "GET") return false;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/ready" || url.pathname === "/health") return false;
+  if (peticion.headers.get("authorization")) return false;
+  return peticion.mode === "navigate" || /\.(?:html|css|js|png|svg|webmanifest|woff2?)$/.test(url.pathname);
+}
+
+self.addEventListener("fetch", (ev) => {
+  const url = new URL(ev.request.url);
+  if (!esPublico(url, ev.request)) return; // el navegador la resuelve: nada de esto se guarda
+  ev.respondWith((async () => {
+    try {
+      const resp = await fetch(ev.request);
+      if (resp.ok && resp.type === "basic" && !resp.headers.get("set-cookie")) {
+        const copia = resp.clone();
+        caches.open(VERSION).then((c) => c.put(ev.request, copia)).catch(() => undefined);
+      }
+      return resp;
+    } catch (error) {
+      const guardada = await caches.match(ev.request, { ignoreSearch: true });
+      if (guardada) return guardada;
+      if (ev.request.mode === "navigate") {
+        const inicio = await caches.match("index.html");
+        if (inicio) return inicio;
+      }
+      throw error;
+    }
+  })());
+});

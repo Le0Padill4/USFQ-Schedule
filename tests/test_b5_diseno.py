@@ -11,7 +11,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 PUBLICO = RAIZ / "public"
-CSS = [PUBLICO / "styles.css", PUBLICO / "app.css"]
+CSS = [PUBLICO / "styles.css", PUBLICO / "app.css", PUBLICO / "tema-oscuro.css"]
 JS = sorted((PUBLICO / "js").glob("*.js"))
 
 # (texto, fondo, dónde se usa)
@@ -30,6 +30,17 @@ PARES = [
     ("red-dark", "red-soft", "aviso sin conexión"),
     ("warn", "warn-soft", "etiqueta «Extraída automáticamente»"),
     ("ok", "paper", "mensajes de éxito"),
+    ("info", "info-soft", "avisos neutrales"),
+]
+# Modo oscuro (tema-oscuro.css): el texto rojo usa --link; los fondos rojos con texto blanco no cambian.
+PARES_OSCURO = [
+    ("ink", "paper", "texto general"), ("ink", "bg", "texto sobre el fondo"), ("muted", "paper", "texto secundario"),
+    ("muted", "bg", "texto secundario en el fondo"), ("muted", "red-soft", "texto secundario en avisos"),
+    ("on-dark", "red", "botón principal"), ("on-dark", "red-dark", "botón principal al pasar el cursor"),
+    ("on-dark", "black", "botón oscuro y calendario"), ("on-dark-muted", "black", "navegación inactiva"),
+    ("link", "paper", "enlaces y errores"), ("link", "bg", "enlaces del pie"),
+    ("link", "red-soft", "aviso sin conexión"),
+    ("warn", "warn-soft", "avisos de advertencia"), ("ok", "paper", "mensajes de éxito"),
     ("info", "info-soft", "avisos neutrales"),
 ]
 
@@ -75,6 +86,42 @@ class ContrasteTest(unittest.TestCase):
             with self.subTest(par=f"{texto} sobre {fondo}", uso=uso):
                 self.assertRegex(t[texto], r"^#[0-9a-fA-F]{3,6}$")
                 self.assertGreaterEqual(contraste(t[texto], t[fondo]), 4.5)
+
+
+def tokens_oscuros() -> dict[str, str]:
+    base = tokens()
+    css = (PUBLICO / "tema-oscuro.css").read_text(encoding="utf-8")
+    bloque = re.search(r':root\[data-tema="oscuro"\]\s*\{(.*?)\n\}', css, re.S)
+    assert bloque, "tema-oscuro.css define los tokens oscuros"
+    base.update({k: v.strip() for k, v in re.findall(r"--([a-z0-9-]+)\s*:\s*([^;]+);", bloque.group(1))})
+    return base
+
+
+class ModoOscuroTest(unittest.TestCase):
+    def test_pares_oscuros_cumplen_aa(self):
+        t = tokens_oscuros()
+        for texto, fondo, uso in PARES_OSCURO:
+            with self.subTest(par=f"{texto} sobre {fondo}", uso=uso):
+                self.assertRegex(t[texto], r"^#[0-9a-fA-F]{3,6}$")
+                self.assertGreaterEqual(contraste(t[texto], t[fondo]), 4.5)
+
+    def test_solo_se_activa_con_el_atributo(self):
+        css = re.sub(r"/\*.*?\*/", "", (PUBLICO / "tema-oscuro.css").read_text(encoding="utf-8"), flags=re.S)
+        selectores = [b.split("{")[0].strip() for b in css.split("}") if "{" in b]
+        self.assertTrue(selectores)
+        for lista in selectores:
+            partes, nivel, actual = [], 0, ""
+            for ch in lista:  # comas de primer nivel (las de :is(...) no separan reglas)
+                nivel += (ch == "(") - (ch == ")")
+                if ch == "," and nivel == 0:
+                    partes.append(actual)
+                    actual = ""
+                else:
+                    actual += ch
+            partes.append(actual)
+            for parte in partes:
+                with self.subTest(selector=parte.strip()):
+                    self.assertTrue(parte.strip().startswith(':root[data-tema="oscuro"]'))
 
 
 class TokensTest(unittest.TestCase):
