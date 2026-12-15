@@ -1,5 +1,11 @@
 # Estado del proyecto
 
+## Publicación de las 66 mallas (14 de diciembre de 2026)
+
+- **Producción:** publicadas el 14 de diciembre de 2026 por I2 (snapshot 3). `/api/v1/careers` devuelve 66 carreras, y la oferta (1181 NRC, 352 docentes, 1182 bloques) es idéntica a la anterior según su huella pública.
+- **Procedimiento y verificación:** [`publicacion_66_mallas.md`](publicacion_66_mallas.md).
+- **Cobertura por carrera** con la oferta de producción: [`mallas_cobertura_produccion.md`](mallas_cobertura_produccion.md).
+
 ## Evolución integral (13 de diciembre de 2026)
 
 Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 carreras)
@@ -7,7 +13,7 @@ Seis PR apilados: #65 (B1 infraestructura y seguridad) → #66 (B2 mallas de 66 
 - **#65 a #70 están fusionados en `main`** (13 de diciembre de 2026).
 - **Estado real, pruebas, CI y acciones pendientes de I2:** [`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md).
 - **Producción (verificado el 14 de diciembre de 2026, 01:14 UTC):** corre el B5 y `/ready` responde 200. I2 aplicó la 0006 en la base de producción; hasta entonces `/ready` respondía `503 SCHEMA_NOT_READY` y fallaba la lista de horarios guardados.
-- **Pendiente de I2:** confirmar `alembic_version`, roles, `CRON_SECRET`, republicar las mallas (hoy hay 2 carreras de las 66) y probar con una cuenta sintética. Ver la sección 4 del informe y [`despliegue.md`](despliegue.md).
+- **Después:** las 66 mallas se publicaron el 14 de diciembre de 2026 (ver arriba) y se probaron con una cuenta sintética. Ver [`despliegue.md`](despliegue.md).
 
 ## Versión v1.0 (histórico)
 

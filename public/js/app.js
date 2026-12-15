@@ -72,6 +72,8 @@ estadoRed();
 const nav = document.getElementById("nav");
 const chip = document.getElementById("user-chip");
 
+// «Sin NRC» describe el catálogo cargado (1.181 NRC de 19 áreas), no la oferta de la universidad.
+const SIN_SECCIONES = "Esta materia no tiene secciones disponibles en el catálogo académico cargado";
 const NIVELES = ["Primer Año, Semestre 1", "Primer Año, Semestre 2", "Segundo Año, Semestre 3",
   "Segundo Año, Semestre 4", "Tercer Año, Semestre 5", "Tercer Año, Semestre 6", "Cuarto Año, Semestre 7",
   "Cuarto Año, Semestre 8", "Quinto Año, Semestre 9", "Quinto Año, Semestre 10"];
@@ -663,7 +665,8 @@ function detalleMateria(codigo, filtro, repintar) {
   box.innerHTML = `<div class="drawer card" role="region" aria-labelledby="det-t">
     <div class="row between"><h2 id="det-t" tabindex="-1">${esc(m.codigo)} · ${esc(m.nombre)}</h2><button class="btn btn-sm btn-ghost" data-cerrar>Cerrar</button></div>
     <p><span class="tag ${m.estado === "bloqueada" ? "tag-red" : m.estado === "habilitada" ? "tag-black" : ""}">${esc(m.estado)}</span>
-      ${m.creditos} créditos · ${esc(nombreSemestre(m.semestre))}${m.secciones_en_periodo !== undefined ? ` · ${m.secciones_en_periodo} NRC en ${esc(E.periodoNombre)}` : ""}</p>
+      ${m.creditos} créditos · ${esc(nombreSemestre(m.semestre))}${m.secciones_en_periodo ? ` · ${m.secciones_en_periodo} NRC en ${esc(E.periodoNombre)}` : ""}</p>
+    ${m.secciones_en_periodo === 0 && !m.marcador ? `<p class="small muted">${SIN_SECCIONES}.</p>` : ""}
     <p><strong>Requisito:</strong> ${m.requisito ? esc(m.requisito) : "ninguno"}</p>
     ${m.motivo ? `<div class="notice"><strong>Motivo:</strong> ${esc(m.motivo)}.</div>` : ""}
     ${m.requisitos_externos ? `<p class="small muted">Requisitos externos a la malla: ${esc(m.requisitos_externos.join(", "))}.</p>` : ""}
@@ -757,7 +760,7 @@ async function vistaClases() {
       <div class="course-head"><span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}</span>
         <span class="meta">${m.creditos} créditos${comps.length > 1 ? " · " + esc(comps.join(" + ")) : ""}</span></div>
       ${bloqueada ? `<div class="empty"><span class="tag tag-red">Bloqueada</span> ${esc(m.motivo || "")}</div>` :
-      !secciones.length ? `<div class="empty">Sin NRC en ${esc(E.periodoNombre)}.</div>` :
+      !secciones.length ? `<div class="empty">${SIN_SECCIONES} (${esc(E.periodoNombre)}).</div>` :
       `<table class="nrc"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th><th>Agrupado con</th><th></th></tr></thead><tbody>
       ${secciones.map((s) => {
         const enSel = elegido?.nrcs.includes(s.nrc);
@@ -1172,7 +1175,7 @@ function pintarResultados(res) {
       <span class="tag ${g.estado === "optimo" ? "tag-black" : "tag-red"}">${g.estado === "optimo" ? "Óptimos verificados" : "Resultados parciales"}</span></div>
     <p class="small muted">${esc(g.estado_descripcion)}${g.sugeridas ? " El motor eligió las materias porque no marcaste ninguna." : ""}</p>
     ${sinOpc.length ? `<div class="notice small"><strong>Materias sin opciones válidas:</strong><ul>${sinOpc.map(([c, m]) =>
-      `<li>${esc(c)}: ${m.vinculacion === "desconocida" ? "vinculación de componentes no publicada" :
+      `<li>${esc(c)}: ${m.sin_secciones ? SIN_SECCIONES.toLowerCase() : m.vinculacion === "desconocida" ? "vinculación de componentes no publicada" :
         `${m.llenas?.length || 0} NRC llenos, ${m.sin_horario?.length || 0} sin horario, ${m.restringidas?.length || 0} restringidos, ${m.profesor_evitado?.length || 0} con profesor evitado`}</li>`).join("")}</ul></div>` : ""}
     ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones sin verificar (${g.restricciones_sin_verificar.length})</summary>
       <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Revisa estas restricciones en la fuente académica antes de inscribirte.</p></details>` : ""}

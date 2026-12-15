@@ -55,6 +55,8 @@ include = [
     "tests/test_b3_generador_servicio.py",
     "tests/test_b4_gaston.py",
     "tests/test_b5_diseno.py",
+    "tests/test_produccion_mallas.py",
+    "scripts/produccion/*.py",
     "tests/e2e/test_generador_b3.py",
     "benchmarks/generador_b3.py",
 ]

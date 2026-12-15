@@ -851,7 +851,9 @@ class ServicioAcademico:
                                         f"el NRC fijado {n} no tiene componentes vinculados disponibles")
             lista = self._agrupar(combos, periodo, c, meta, preferidos, evitar)
             if not lista:
-                sin_opciones[c] = dict(descartes, vinculacion=estado)
+                # Sin ninguna sección en el catálogo cargado: no es lo mismo que «secciones descartadas».
+                sin_opciones[c] = dict(descartes, vinculacion=estado,
+                                       sin_secciones=not utiles and not any(descartes.values()))
             sin_verificar.extend(a for a in avisos if a not in sin_verificar)
             for o in lista:
                 opciones[o.oferta.nrc] = o

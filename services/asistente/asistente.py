@@ -607,7 +607,10 @@ class Asistente(GastonAvanzado):
         if len(con_nrc) > 12:
             partes.append(f"… y {len(con_nrc) - 12} más en «Clases y NRC».")
         if sin_nrc:
-            partes.append(f"Sin NRC en este período: {', '.join(m['codigo'] for m in sin_nrc[:8])}.")
+            mas = f" y {len(sin_nrc) - 8} más" if len(sin_nrc) > 8 else ""
+            partes.append(f"Sin secciones disponibles en el catálogo académico cargado: "
+                          f"{', '.join(m['codigo'] for m in sin_nrc[:8])}{mas}. Eso no quiere decir que la "
+                          "universidad no las ofrezca.")
         return Respuesta("\n".join(partes), "motor", "materias_disponibles", self._fuentes(ctx),
                          {"disponibles": [m["codigo"] for m in disp]}, [CLASES, GENERAR], animo="exito")
 
@@ -660,7 +663,8 @@ class Asistente(GastonAvanzado):
             texto = f"{codigo} {m['nombre']} está bloqueada. {m['motivo']}."
         elif m["estado"] == "habilitada":
             texto = (f"{codigo} {m['nombre']} no está bloqueada: cumples su requisito y puedes tomarla"
-                     + ("." if m.get("secciones_en_periodo") else ", aunque no tiene NRC en este período."))
+                     + ("." if m.get("secciones_en_periodo")
+                        else ", aunque no tiene secciones disponibles en el catálogo académico cargado."))
         elif m["estado"] == "aprobada":
             texto = f"{codigo} {m['nombre']} ya consta como aprobada en tu progreso."
         elif m["estado"] == "exonerada":
@@ -759,7 +763,8 @@ class Asistente(GastonAvanzado):
         m = estado.datos["materias"][0]
         caso = {"bloqueada": "En tu caso sigue bloqueada: todavía no cumples ese requisito.",
                 "habilitada": "En tu caso ya lo cumples, así que puedes tomarla"
-                              + ("." if m.get("secciones_en_periodo") else " (aunque no tiene NRC este período)."),
+                              + ("." if m.get("secciones_en_periodo")
+                                 else " (aunque no tiene secciones disponibles en el catálogo académico cargado)."),
                 "aprobada": "Ya consta como aprobada en tu progreso.",
                 "exonerada": "Está cubierta por tu exoneración declarada."}.get(m["estado"], estado.texto)
         estado.texto = f"{codigo} {p['nombre']} {requisito_legible(p)}. {caso}"
@@ -894,7 +899,9 @@ class Asistente(GastonAvanzado):
         periodo = self._periodo(ctx)
         secciones = self.s.oferta(periodo, codigo)["secciones"]
         if not secciones:
-            return Respuesta(f"{codigo} no tiene NRC en este período.", "motor", "profesores", animo="neutral")
+            return Respuesta(f"Esta materia ({codigo}) no tiene secciones disponibles en el catálogo académico "
+                             "cargado, así que no puedo decirte qué docentes la dictan. No invento docentes.",
+                             "motor", "profesores", animo="neutral")
         por: dict[str, list[str]] = {}
         for s in secciones:
             for d in s["docentes"] or ["Sin docente asignado"]:
