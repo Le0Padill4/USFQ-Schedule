@@ -8,7 +8,8 @@ base = os.environ.get('USFQ_WEB_URL')
 if not base:
     raise SystemExit('USFQ_WEB_URL debe apuntar al backend real de prueba')
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
+    https_prueba = os.environ.get('USFQ_TEST_HTTPS') == '1'  # certificado autofirmado: acepta también el SW
+    browser = pw.chromium.launch(args=['--ignore-certificate-errors'] if https_prueba else [])
     context = browser.new_context(ignore_https_errors=os.environ.get('USFQ_TEST_HTTPS') == '1')
     page = context.new_page()
     page.add_init_script("""(() => {

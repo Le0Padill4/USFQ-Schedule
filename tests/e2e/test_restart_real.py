@@ -21,7 +21,8 @@ if proc is not None:
 user = 'demo.restart.' + secrets.token_hex(3)
 password = 'clave-sintetica-123456'
 with sync_playwright() as pw:
-    browser = pw.chromium.launch()
+    https_prueba = os.environ.get('USFQ_TEST_HTTPS') == '1'  # certificado autofirmado: acepta también el SW
+    browser = pw.chromium.launch(args=['--ignore-certificate-errors'] if https_prueba else [])
     ctx = browser.new_context(ignore_https_errors=os.environ.get('USFQ_TEST_HTTPS') == '1')
     page = ctx.new_page()
     registrar(page, base, user, 'Reinicio', password)
