@@ -32,6 +32,7 @@ include = [
     "api/planes.py",
     "api/admin.py",
     "tests/test_pwa.py",
+    "tests/test_validacion_sin_dependencias.py",
     "integration_tests/test_admin.py",
     "services/asistente/avanzado.py",
     "tests/test_gaston_avanzado.py",
