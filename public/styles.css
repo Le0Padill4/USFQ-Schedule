@@ -260,4 +260,5 @@ table.comparar td { vertical-align: top; min-width: 160px; }
 .aviso-version { position: fixed; left: var(--s-4); bottom: var(--s-4); z-index: 60; display: flex; gap: var(--s-3);
   align-items: center; background: var(--black); color: var(--on-dark); padding: var(--s-3) var(--s-4);
   border-radius: var(--radius); box-shadow: var(--shadow-1); border-left: 4px solid var(--red); max-width: calc(100vw - 32px); }
+.aviso-error { flex-wrap: wrap; bottom: auto; top: var(--s-4); }
 @media (max-width: 720px) { .preferencias-ui .btn-tema { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }

@@ -67,13 +67,19 @@ function reunionesDe(sec, desde, hasta) {
     lugar: lugar(r) || sec.lugar || "" }));
 }
 
+/** Minutos de aviso que el estudiante puede elegir; 0 = sin recordatorio (valor por defecto). */
+export const AVISOS_MINUTOS = [0, 10, 15, 30, 60];
+
 /**
- * Crea el texto .ics de un horario.
- * @param {{nombre: string, secciones: object[], desde: string, hasta: string, ahora?: Date}} datos
+ * Crea el texto .ics de un horario. El recordatorio es opcional y lo elige el estudiante: queda en su propio
+ * calendario (VALARM), sin notificaciones del servidor ni seguimiento de cupos.
+ * @param {{nombre: string, secciones: object[], desde: string, hasta: string, aviso?: number, ahora?: Date}} datos
  * @returns {{ics: string, eventos: number}}
  */
-export function crearIcs({ nombre, secciones, desde, hasta, ahora = new Date() }) {
+export function crearIcs({ nombre, secciones, desde, hasta, aviso = 0, ahora = new Date() }) {
   if (!FECHA.test(desde || "") || !FECHA.test(hasta || "")) throw new Error("Indica el primer y el último día de clases.");
+  aviso = Number(aviso) || 0;
+  if (!AVISOS_MINUTOS.includes(aviso)) throw new Error("Elige un recordatorio de la lista.");
   if (hasta < desde) throw new Error("El último día de clases debe ser posterior al primero.");
   const sello = utc(ahora);
   const lineas = [
@@ -100,6 +106,8 @@ export function crearIcs({ nombre, secciones, desde, hasta, ahora = new Date() }
         `SUMMARY:${texto(`${s.codigo} · ${s.componente || "Clase"} (NRC ${s.nrc})`)}`,
         `DESCRIPTION:${texto(`${s.nombre ? s.nombre + ". " : ""}Docente: ${docentes}. Confirma NRC, aula y fechas en el sistema de la USFQ.`)}`,
         ...(r.lugar ? [`LOCATION:${texto(r.lugar)}`] : []),
+        ...(aviso ? ["BEGIN:VALARM", "ACTION:DISPLAY", `TRIGGER:-PT${aviso}M`,
+          `DESCRIPTION:${texto(`${s.codigo} en ${aviso} minutos`)}`, "END:VALARM"] : []),
         "END:VEVENT",
       );
     }
