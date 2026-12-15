@@ -92,6 +92,9 @@ MESSAGES={
     'INVALID_RECOVERY_CODE':'Ese código no coincide con ninguno de los que generaste.',
     'INVALID_RECOVERY':'Usuario o código de recuperación incorrectos.',
     'PLAN_LIMIT':'Llegaste al máximo de planes guardados. Borra uno para crear otro.',
+    'FORBIDDEN':'No tienes permiso para esta sección.',
+    'SNAPSHOT_NO_PUBLICABLE':'Ese catálogo no se puede publicar: debe estar preparado o retirado.',
+    'CARRERA_EN_USO':'No se publicó: algún estudiante perdería su carrera con ese catálogo.',
     'INTERNAL_ERROR':'Ocurrió un error inesperado. Intenta de nuevo.'}
 def error(code,status,headers=None,details=None):
     data={'codigo':code,'mensaje':MESSAGES.get(code,'No se pudo completar la solicitud.')}

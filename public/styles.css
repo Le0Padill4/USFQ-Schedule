@@ -248,3 +248,8 @@ table.comparar th[scope="row"] { text-align: left; white-space: nowrap; font-wei
 table.comparar td { vertical-align: top; min-width: 160px; }
 .comparar-calendarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 16px; }
 .comparar-calendarios h3 { margin: 0 0 8px; font-size: var(--fs-sm, 14px); }
+
+/* Panel de administración y reportes */
+.admin-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.admin-reporte form { margin-top: 6px; }
+.notice.ok { border-color: var(--black); background: var(--paper, #fff); }

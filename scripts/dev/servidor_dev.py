@@ -230,6 +230,9 @@ class Api:
         cuenta = self._cuenta(metodo, ruta, cuerpo or {}, token, u, ip)
         if cuenta is not None:
             return cuenta
+        admin = self._admin(metodo, ruta, q, cuerpo if isinstance(cuerpo, dict) else {}, u)
+        if admin is not None:
+            return admin
         if ruta == "/api/v1/me/profile":
             if metodo == "GET":
                 return 200, perfil, None
@@ -379,6 +382,113 @@ class Api:
         datos, token = self._abrir(usuario)
         datos["codigos_restantes"] = sum(not usado for usado in rec["codigos"].values())
         return 200, datos, token
+
+    # ---------------------------------------------------------------- panel de administración y reportes
+    def _es_admin(self, u) -> bool:
+        return u["usuario"] in {x.strip().lower() for x in os.environ.get("USFQ_DEV_ADMINS", "").split(",") if x}
+
+    @staticmethod
+    def _reporte_publico(r, propio=False):
+        d = {k: v for k, v in r.items() if k != "usuario"}
+        if not propio and not d.get("nota"):
+            d.pop("nota", None)
+        return d
+
+    def _admin(self, metodo, ruta, q, cuerpo, u):
+        ahora = datetime.now(UTC).isoformat()
+        if ruta == "/api/v1/me/reports" and metodo == "POST":
+            if cuerpo.get("tipo") not in ("materia", "requisito", "horario", "experiencia", "otro") or \
+                    not 5 <= len(str(cuerpo.get("mensaje", "")).strip()) <= 1000:
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+            self._limitar("reporte:" + u["usuario"], 3)
+            r = {"id": len(self.db.reportes) + 1, "usuario": u["usuario"], "tipo": cuerpo["tipo"],
+                 "carrera": cuerpo.get("carrera") or None, "materia": cuerpo.get("materia") or None,
+                 "nrc": cuerpo.get("nrc") or None, "mensaje": str(cuerpo["mensaje"]).strip(), "estado": "abierto",
+                 "nota": "", "creado": ahora, "actualizado": ahora}
+            self.db.reportes.append(r)
+            return 201, self._reporte_publico(r, True), None
+        if ruta == "/api/v1/me/reports" and metodo == "GET":
+            mios = [self._reporte_publico(r, True) for r in reversed(self.db.reportes) if r["usuario"] == u["usuario"]]
+            return 200, {"disponible": True, "reportes": mios}, None
+        if ruta == "/api/v1/admin/status" and metodo == "GET":
+            return 200, {"admin": self._es_admin(u), "disponible": True}, None
+        if not ruta.startswith("/api/v1/admin/"):
+            return None
+        if not self._es_admin(u):
+            raise ErrorApi(403, "FORBIDDEN", "No tienes permiso para esta sección.")
+        auditoria = self.db.__dict__.setdefault("auditoria", [])
+        if ruta == "/api/v1/admin/overview" and metodo == "GET":
+            secciones = self.s._periodo(self.periodo_actual).secciones
+            por_carrera = {}
+            for x in self.db.usuarios.values():
+                if x["perfil"]["carrera"]:
+                    por_carrera[x["perfil"]["carrera"]] = por_carrera.get(x["perfil"]["carrera"], 0) + 1
+            visibles = [{"carrera": k, "estudiantes": n} for k, n in sorted(por_carrera.items()) if n >= 5]
+            otras = sum(n for n in por_carrera.values() if n < 5)
+            estados = ("abierto", "en_revision", "resuelto", "descartado")
+            return 200, {
+                "entorno": "desarrollo", "version": None, "periodo_configurado": self.periodo_actual,
+                "fuente_catalogo": "synthetic",
+                "configuracion": {"cron_secret": bool(os.environ.get("CRON_SECRET")), "plataforma": True},
+                "snapshots": [{"id": 1, "periodo": self.periodo_actual, "fuente": "synthetic", "estado": "published",
+                               "creado": ahora, "ofertas": len(secciones),
+                               "carreras": len(self.s.carreras()["carreras"])}],
+                "periodos": [{"id": self.periodo_actual, "snapshots": 1, "publicado": True}],
+                "metricas": {"usuarios": len(self.db.usuarios),
+                             "horarios_guardados": sum(len(x["horarios"]) for x in self.db.usuarios.values()),
+                             "planes": sum(len(x.get("planes", {})) for x in self.db.usuarios.values()),
+                             "k_anonimato": 5,
+                             "por_carrera": visibles + ([{"carrera": "otras", "estudiantes": otras}] if otras else [])},
+                "reportes": {e: sum(1 for r in self.db.reportes if r["estado"] == e) for e in estados},
+                "fallos_importacion": [],
+            }, None
+        if ruta == "/api/v1/admin/reports" and metodo == "GET":
+            lista = [self._reporte_publico(r) for r in reversed(self.db.reportes)
+                     if not q.get("estado") or r["estado"] == q["estado"]]
+            return 200, {"reportes": lista}, None
+        m = re.fullmatch(r"/api/v1/admin/reports/(\d+)", ruta)
+        if m and metodo == "PATCH":
+            r = next((x for x in self.db.reportes if x["id"] == int(m.group(1))), None)
+            if r is None:
+                raise ErrorApi(404, "NOT_FOUND", "El recurso no existe.")
+            if cuerpo.get("estado") not in ("abierto", "en_revision", "resuelto", "descartado"):
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+            auditoria.append({"id": len(auditoria) + 1, "actor": u["usuario"], "accion": "reporte_estado",
+                              "objetivo": f"feedback_report:{r['id']}", "detalle": {"de": r["estado"],
+                                                                                   "a": cuerpo["estado"]},
+                              "fecha": ahora})
+            r.update(estado=cuerpo["estado"], nota=str(cuerpo.get("nota", ""))[:1000], actualizado=ahora)
+            return 200, self._reporte_publico(r), None
+        if ruta == "/api/v1/admin/audit" and metodo == "GET":
+            return 200, {"eventos": list(reversed(auditoria))[:100]}, None
+        m = re.fullmatch(r"/api/v1/admin/snapshots/(\d+)/publish", ruta)
+        if m and metodo == "POST":
+            if m.group(1) != "1":
+                raise ErrorApi(409, "SNAPSHOT_NO_PUBLICABLE", "Ese catálogo no se puede publicar.")
+            return 200, {"publicado": 1, "anterior": 1}, None
+        if ruta == "/api/v1/admin/imports/validate" and metodo == "POST":
+            from persistence.catalog_import import InvalidCatalog, validate
+            mallas, oferta = cuerpo.get("mallas"), cuerpo.get("oferta")
+            if not isinstance(mallas, dict) or not isinstance(oferta, dict):
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa los datos ingresados.")
+            try:
+                validate(mallas, oferta)
+            except InvalidCatalog as exc:
+                return 200, {"valido": False, "codigo": str(exc)}, None
+            lista = mallas.get("careers") or {}
+            lista = list(lista.values()) if isinstance(lista, dict) else list(lista)
+            carreras = {c["career"] for c in lista}
+            antes = {c["id"] for c in self.s.carreras()["carreras"]}
+            nrcs = {str(o["nrc"]) for o in oferta.get("ofertas", [])}
+            antes_nrc = {x.nrc for x in self.s._periodo(self.periodo_actual).secciones}
+            return 200, {"valido": True, "periodo": oferta.get("periodo"), "hay_publicado": True,
+                         "resumen": {"carreras": len(carreras), "ofertas": len(nrcs),
+                                     "materias": sum(len(c.get("courses", [])) for c in lista)},
+                         "cambios": {"carreras_nuevas": sorted(carreras - antes),
+                                     "carreras_quitadas": sorted(antes - carreras), "carreras_quitadas_en_uso": 0,
+                                     "nrc_nuevos": len(nrcs - antes_nrc), "nrc_retirados": len(antes_nrc - nrcs)},
+                         "aviso": "Validación en seco: no se importó ni publicó nada."}, None
+        raise ErrorApi(404, "NOT_FOUND", "El recurso no existe.")
 
     def _proyectar(self, u, parametros):
         if not u["perfil"]["carrera"]:
@@ -552,7 +662,8 @@ def crear_manejador(api: Api, publico: Path = PUBLICO, config_js: str | None = N
             cuerpo = None
             if metodo in {"POST", "PUT", "PATCH"}:
                 n = int(self.headers.get("Content-Length") or 0)
-                if n > 200_000:
+                # La validación en seco recibe mallas + oferta: mismo tope que Vercel (4,5 MB); el resto, 200 KB.
+                if n > (4_500_000 if url.path == "/api/v1/admin/imports/validate" else 200_000):
                     return self._responder(413, {"error": {"codigo": "TOO_LARGE", "mensaje": "cuerpo muy grande"}})
                 try:
                     cuerpo = json.loads(self.rfile.read(n) or b"{}")
