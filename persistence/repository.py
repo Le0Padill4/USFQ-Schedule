@@ -5,7 +5,7 @@ from collections import OrderedDict
 
 from sqlalchemy import text
 
-from persistence.catalog_import import CATALOG_SOURCES  # noqa: E402,F401  (fuente única)
+CATALOG_SOURCES = ('synthetic', 'authorized')  # misma tupla que persistence.catalog_import
 
 # Un snapshot publicado es inmutable: su catálogo de servicio se construye una vez por instancia
 # y se reutiliza. La clave incluye la URL de la base (sin credenciales) y el digest del snapshot,
