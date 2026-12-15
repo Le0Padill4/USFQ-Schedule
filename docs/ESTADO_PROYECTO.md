@@ -1,5 +1,22 @@
 # Estado del proyecto
 
+## Evolución 2 (14 y 15 de diciembre de 2026) — v2.0
+
+- **Fusionado en `main`:**
+  - #73 migración `0007`;
+  - #74 cuentas;
+  - #75 «Mi plan de carrera»;
+  - #76 comparador y Gastón avanzado;
+  - #77 panel de administración y reportes;
+  - #78 PWA, modo oscuro e inglés;
+  - #79 recordatorio `.ics`, reporte de error con consentimiento e importación autorizada de períodos;
+  - #80 documentación y release.
+- **Informe con pruebas reales y bloqueos:** [`entrega/evolucion2_2026-12.md`](entrega/evolucion2_2026-12.md).
+  **Release:** [`entrega/release_v2.0.md`](entrega/release_v2.0.md).
+- **Producción:** corre `main` y `/ready` responde 200 con el snapshot 3 (66 carreras). Las funciones que
+  necesitan `0007` responden `503 FEATURE_NOT_READY` hasta que I2 aplique la migración (`"plataforma": false`).
+  El resto funciona.
+
 ## Publicación de las 66 mallas (14 de diciembre de 2026)
 
 - **Producción:** publicadas el 14 de diciembre de 2026 por I2 (snapshot 3). `/api/v1/careers` devuelve 66 carreras, y la oferta (1181 NRC, 352 docentes, 1182 bloques) es idéntica a la anterior según su huella pública.
