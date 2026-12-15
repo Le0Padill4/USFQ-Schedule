@@ -3,9 +3,16 @@ import hashlib
 import json
 import re
 from datetime import date
-from sqlalchemy import text
-from persistence.repository import CATALOG_SOURCES
 from services.requisitos import analizar, a_grupos, RequisitoInvalido
+
+CATALOG_SOURCES = ('synthetic', 'authorized')  # fuente única; persistence.repository la reexporta
+
+
+def text(sql):
+    """SQLAlchemy solo hace falta para escribir: ``validate`` funciona sin dependencias (adaptador de desarrollo)."""
+    from sqlalchemy import text as sql_text
+    return sql_text(sql)
+
 
 class InvalidCatalog(ValueError):
     """Invalid input; errors deliberately omit input values."""
