@@ -10,6 +10,7 @@ Característica: Accesibilidad de los flujos estudiantiles
 
     Ejemplos:
       | ancho |
+      | 320   |
       | 375   |
       | 768   |
       | 1280  |

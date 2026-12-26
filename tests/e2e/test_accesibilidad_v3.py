@@ -1,8 +1,10 @@
 """Auditoría en Chromium. Requiere FastAPI + catálogo sintético local y axe-core local.
 
-    AXE_CORE_JS=/ruta/axe.min.js USFQ_WEB_URL=https://127.0.0.1:18763 \
+    AXE_CORE_JS=/ruta/axe.min.js USFQ_WEB_URL=https://127.0.0.1:18443 \
         python tests/e2e/test_accesibilidad_v3.py [informe.json]
 
+Con scripts/synthetic_e2e_catalog.py y axe-core 4.14.1. El ejecutor externo
+puede conceder el rol al usuario de prueba mediante alta_admin(nombre).
 No sustituye la revisión manual de teclado, foco, lectores de pantalla y zoom.
 """
 from __future__ import annotations
@@ -16,7 +18,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-PANTALLAS = ((1280, 900), (768, 1024), (375, 812))
+PANTALLAS = ((1280, 900), (768, 1024), (375, 812), (320, 740))
 MEDIR = """async () => {
   await document.fonts.ready;
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -37,19 +39,26 @@ MEDIR = """async () => {
 }"""
 
 
+def contexto_local(navegador, base):
+    contexto = navegador.new_context(ignore_https_errors=True, reduced_motion="reduce", locale="es-EC")
+    contexto.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base + "/") else r.abort())
+    contexto.add_init_script(path=os.environ["AXE_CORE_JS"])
+    return contexto
+
+
 def auditar(page, base: str, registros: list, alta_admin=None):
     def abrir(ruta, selector):
         page.goto(f"{base}/#/{ruta}")
         expect(page.locator(selector).first).to_be_visible(timeout=15000)
 
-    def medir(nombre):
-        expect(page.locator(".toast")).to_have_count(0, timeout=10000)
+    def medir(nombre, vista=page):
+        expect(vista.locator(".toast")).to_have_count(0, timeout=10000)
         for ancho, alto in PANTALLAS:
-            page.set_viewport_size({"width": ancho, "height": alto})
+            vista.set_viewport_size({"width": ancho, "height": alto})
             for modo, tema in (("light", "claro"), ("dark", "oscuro")):
-                page.emulate_media(color_scheme=modo)
-                expect(page.locator("html")).to_have_attribute("data-tema", tema)
-                r = page.evaluate(MEDIR)
+                vista.emulate_media(color_scheme=modo)
+                expect(vista.locator("html")).to_have_attribute("data-tema", tema)
+                r = vista.evaluate(MEDIR)
                 registros.append({"vista": nombre, **r})
                 print(nombre, ancho, tema, r["desborde"], {v["id"]: v["n"] for v in r["hallazgos"]}, flush=True)
 
@@ -59,6 +68,17 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     ):
         abrir(ruta, selector)
         medir(ruta)
+        if ruta == "entrar":
+            page.locator("#saltar").press("Enter")
+            expect(page.locator("#app")).to_be_focused()
+            page.click("#visitar")
+            page.click("[data-carrera='1CMP']")
+            page.click("#f-apr button[type=submit]")
+            expect(page.locator(".panel-v3")).to_be_visible()
+            expect(page.locator("#aviso-visita")).to_be_visible()
+            medir("visitante")
+            page.reload()
+            expect(page.locator("#visitar")).to_be_visible()
 
     nombre = f"demo.axe.{secrets.token_hex(5)}"
     clave = "Demo-" + secrets.token_hex(16)
@@ -75,14 +95,23 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     medir("aprobadas")
     page.click("#f-apr button[type=submit]")
     expect(page.locator(".panel-grid")).to_be_visible()
+    page.check("#avisos-pagina")
+    expect(page.locator("#proxima-fecha")).not_to_be_empty()
     medir("panel")
-    page.click("#asis-boton")
+    page.locator("#asis-boton").press("Enter")
+    expect(page.locator("#asis-input")).to_be_focused()
     expect(page.locator("#asis-form")).to_be_visible()
     medir("gaston")
-    page.click("#asis-cerrar")
+    page.keyboard.press("Escape")
+    expect(page.locator("#asis-boton")).to_be_focused()
     abrir("perfil", "#f-clave")
+    page.click(".seguridad summary")
+    expect(page.locator("#exportar-progreso-mcp")).to_be_visible()
     medir("perfil")
     abrir("malla", "#buscar-malla")
+    page.click("[data-cobertura] > summary")
+    page.click("[data-comparar-carreras]")
+    expect(page.locator("[data-selector] select")).to_be_visible()
     medir("malla")
     page.click(".tile[data-c='ESL 0005']")
     expect(page.locator(".drawer")).to_be_visible()
@@ -132,6 +161,8 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     if alta_admin:
         page.reload()
         abrir("admin", "#tabla-snapshots")
+        page.click("#admin-cobertura summary")
+        expect(page.locator("#admin-cobertura .lista")).to_be_visible()
         medir("admin")
     abrir("generar", "#btn-generar")
     medir("generar")
@@ -151,10 +182,35 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     page.click("#btn-comparar")
     expect(page.locator(".comparacion").first).to_be_visible()
     medir("comparacion")
-    page.locator(".lista a").first.click()
+    page.locator(".lista a").first.press("Enter")
     page.click("details.exportar summary")
     expect(page.locator("#f-ics")).to_be_visible()
     medir("calendario")
+    semana = page.locator("#det figure.cal")
+    expect(semana).to_have_attribute("tabindex", "0")
+    semana.press("ArrowRight")
+    assert semana.evaluate("""async nodo => {
+      const limite = performance.now() + 3000;
+      while (!nodo.scrollLeft && performance.now() < limite)
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      return nodo.scrollLeft > 0;
+    }"""), "Las flechas no desplazan el calendario"
+    page.click(".enlace-horario summary")
+    page.click("[data-enlace]")
+    enlace = page.locator(".enlace-horario input")
+    expect(enlace).to_be_visible()
+    try:
+        medir("enlace")
+        url = enlace.input_value()
+        assert url.startswith(base + "/#/compartido?t=")
+        with contexto_local(page.context.browser, base) as lector:
+            anonima = lector.new_page()
+            anonima.goto(url)
+            expect(anonima.locator("main .cal")).to_be_visible()
+            medir("compartido", anonima)
+    finally:
+        page.click("[data-revocar]")
+        expect(page.locator(".enlace-horario")).to_contain_text("Enlace revocado")
 
 
 def ejecutar(alta_admin=None):
@@ -164,13 +220,11 @@ def ejecutar(alta_admin=None):
     registros = []
     with sync_playwright() as pw:
         navegador = pw.chromium.launch()
-        contexto = navegador.new_context(ignore_https_errors=True, reduced_motion="reduce", locale="es-EC")
-        contexto.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base + "/") else r.abort())
+        contexto = contexto_local(navegador, base)
         listo = contexto.request.get(base + "/ready", max_redirects=0).json()
         if listo.get("entorno") != "test" or listo.get("fuente") != "synthetic" or not listo.get("plataforma"):
             raise ValueError("Se requiere la plataforma de pruebas con datos sintéticos")
         page = contexto.new_page()
-        page.add_init_script(path=os.environ["AXE_CORE_JS"])
         try:
             auditar(page, base, registros, alta_admin)
         finally:
@@ -178,7 +232,8 @@ def ejecutar(alta_admin=None):
             if len(sys.argv) == 2:
                 Path(sys.argv[1]).write_text(json.dumps(registros, indent=2, ensure_ascii=False), encoding="utf-8")
     fallos = [r for r in registros if r["hallazgos"] or r["desborde"] > 0]
-    print(f"{len(registros)} combinaciones, {len(fallos)} con hallazgos o desborde")
+    revision = sum(bool(r["revision"]) for r in registros)
+    print(f"{len(registros)} combinaciones, {len(fallos)} con hallazgos o desborde, {revision} con revisión manual")
     assert not fallos, fallos[:2]
 
 
