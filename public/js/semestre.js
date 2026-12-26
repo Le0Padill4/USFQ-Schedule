@@ -16,7 +16,13 @@ const numero = 'type="number" min="0" max="100" step="0.01"';
 const campoFecha = 'type="date" min="2000-01-01" max="2100-12-31" name="fecha" required';
 const elegir = (valores, actual) => Object.entries(valores).map(([k,v]) =>
   `<option value="${esc(k)}"${actual === k ? " selected" : ""}>${esc(v)}</option>`).join("");
-const materia = m => String(m).trim().replace(/\s+/g, " ").toLocaleUpperCase("es-EC");
+function normalizar(texto) {
+  const limpio = String(texto).trim().replace(/\s+/gu, " ");
+  if (/[\p{C}\p{Z}]/u.test(limpio.replace(/[ \u200c\u200d]/gu, "")))
+    throw new Error("Revisa el texto. Hay caracteres invisibles que no se pueden guardar.");
+  return limpio;
+}
+const materia = m => normalizar(m).toLocaleUpperCase("es-EC");
 const misMaterias = datos => [...new Set([...datos.eventos, ...datos.asistencias, ...datos.metas]
   .map(e => e.materia).filter(Boolean))].sort((a,b) => a.localeCompare(b));
 const barra = (hechas, total) => `<progress max="${total || 1}" value="${hechas}"
@@ -197,7 +203,7 @@ function leer(tipo, form, previo) {
   if (tipo === "metas") return {materia:m, objetivo:Number(f.get("objetivo")), asistencia:Number(f.get("asistencia"))};
   const base = {id:previo?.id ?? crypto.randomUUID(), materia:m, fecha:f.get("fecha")};
   if (tipo === "asistencias") return {...base, estado:f.get("estado")};
-  const titulo = f.get("titulo").trim();
+  const titulo = normalizar(f.get("titulo"));
   if (!titulo) throw new Error("Escribe el nombre de la actividad.");
   const peso = Number(f.get("peso"));
   const nota = f.get("nota") === "" ? null : Number(f.get("nota"));
@@ -313,7 +319,9 @@ export async function vistaSemestre(app, {periodo, eleg, visitante, api}) {
       const salida = $("#sm-calculo");
       const meta = form.elements.objetivo;
       const calcular = () => {
-        const codigoActual = materia(form.elements.materia.value);
+        let codigoActual;
+        try { codigoActual = materia(form.elements.materia.value); }
+        catch (e) { salida.textContent = e.message; return; }
         if (!codigoActual || !meta.validity.valid) { salida.replaceChildren(); return; }
         const r = balance(datos.eventos.filter(e => e.materia === codigoActual), meta.valueAsNumber);
         salida.innerHTML = detalleNota(r, {objetivo:meta.valueAsNumber});
@@ -404,7 +412,7 @@ export async function vistaSemestre(app, {periodo, eleg, visitante, api}) {
       return guardar({...datos, eventos}, () => pintar(`[data-hecho="${d.hecho}"]`));
     }
     if (b.id === "sm-exportar") {
-      try { descargar("agenda.ics", agendaIcs(filtrados(), new Date(), datos.revision)); }
+      try { descargar("agenda.ics", agendaIcs(filtrados(), new Date(), visitante ? 0 : datos.revision)); }
       catch (e) { anotar(e.message); }
     }
   });

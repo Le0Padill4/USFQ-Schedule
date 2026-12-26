@@ -98,6 +98,15 @@ class RolApiTest(unittest.TestCase):
                                       ('put', '/api/v1/me/preferences', {'free_day': 4})):
                 r = getattr(client, method)(url, json=body, headers=h)
                 self.assertEqual(r.status_code, 200, f'{url}: {r.text}')
+            agenda = '/api/v1/me/semesters/' + term
+            documento = client.get(agenda).json()
+            self.assertEqual(documento['revision'], 0)
+            for revision in (1, 2):
+                respuesta = client.put(agenda, headers=h, json=documento)
+                self.assertEqual(respuesta.status_code, 200, respuesta.text)
+                documento = respuesta.json()
+                self.assertEqual(documento['revision'], revision)
+            self.assertEqual(client.get('/api/v1/me/export').json()['semestres'][term], documento)
             r = client.post('/api/v1/me/schedules', headers=h,
                             json={'nombre': 'Rol', 'periodo': term, 'nrcs': ['001', '002', '003', '004'],
                                   'origen': 'manual'})

@@ -40,3 +40,10 @@ Característica: Organizar el semestre con datos propios
     Cuando copio la URL para suscribirme desde otro calendario
     Entonces recibo únicamente las seis fechas públicas de grado
     Y no se incluyen mis tareas, materias, identificadores ni horarios
+
+  Escenario: Trasladar títulos con espacios copiados y emojis a una cuenta
+    Dada una visita con una actividad cuyo título se copió de una página
+    Cuando confirmo la transferencia a una cuenta nueva
+    Entonces se conservan los caracteres visibles y los emojis compuestos
+    Y los separadores de palabras se normalizan antes de guardar
+    Y la secuencia de las futuras exportaciones de calendario no retrocede

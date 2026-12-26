@@ -32,11 +32,14 @@ def prueba(b, base):
     page.click('nav a[href="#/semestre"]')
     page.click("#sm-agregar")
     form = page.locator("#sm-form")
-    form.locator('[name=titulo]').fill("Actividad privada")
+    form.locator('[name=titulo]').fill("Actividad\u00a0privada 👩\u200d🔬")
     form.locator('[name=hora]').fill("17:30")
     form.locator('[name=fecha]').fill("2027-03-20")
     form.locator('[type=submit]').click()
     expect(page.locator(".sm-fila")).to_have_count(1)
+    with page.expect_download() as descarga:
+        page.click("#sm-exportar")
+    assert "SEQUENCE:0" in descarga.value.path().read_text()
     page.click('nav a[href="#/generar"]')
     page.check("input[name=gaps]")
     page.click("#guardar-pref")
@@ -69,7 +72,7 @@ def prueba(b, base):
     assert len(semestres) == 1
     agenda = next(iter(semestres.values()))
     assert agenda["revision"] == 1 and len(agenda["eventos"]) == 1
-    assert agenda["eventos"][0]["titulo"] == "Actividad privada"
+    assert agenda["eventos"][0]["titulo"] == "Actividad privada 👩\u200d🔬"
     assert page.request.get(base+"/api/v1/me/preferences").json()["minimize_gaps"]
     assert len(page.request.get(base+"/api/v1/me/passed-courses").json()["aprobadas"]) == 3
     assert len(page.request.get(base+"/api/v1/me/schedules").json()) == 1

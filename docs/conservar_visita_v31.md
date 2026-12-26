@@ -16,8 +16,12 @@
    de recuperación en **Perfil**.
 
 Se copian la carrera, el nivel declarado, las exoneraciones, las aprobadas, las preferencias
-guardadas expresamente y los horarios compatibles. El servidor comprueba cada horario con
-las reglas de la cuenta. Las simulaciones mantienen su condición de simulación. El puntaje
+guardadas expresamente y los horarios compatibles. A partir de v4.0 también se incluyen la
+agenda privada, los pesos, las notas, la asistencia y las metas. La copia de un semestre solo
+escribe en una agenda vacía y verifica su contenido después de guardarla. El servidor comprueba cada horario con
+las reglas de la cuenta. Si la única dificultad era el cupo y la sección sigue llena en el catálogo,
+se conserva como simulación privada. Si deja de estar llena y el horario cumple todas las
+reglas, el servidor lo registra como un horario válido. El puntaje
 temporal no se acredita. Quedan fuera los formularios sin guardar, las notas del simulador
 de GPA, la conversación y las búsquedas temporales. No se copian contraseñas en el archivo.
 

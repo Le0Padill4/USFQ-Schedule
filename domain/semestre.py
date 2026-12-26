@@ -14,7 +14,9 @@ def _exigir(condicion):
 
 
 def _cadena(s, minimo=1, maximo=40):
-    _exigir(isinstance(s, str) and minimo <= len(s) <= maximo and s == s.strip() and (not s or s.isprintable()))
+    _exigir(isinstance(s, str) and minimo <= len(s) <= maximo and s == s.strip())
+    # ZWJ y ZWNJ se usan en escritura y emojis compuestos. No aceptar controles ni saltos de línea.
+    _exigir(all(c.isprintable() or c in "\u200c\u200d" for c in s))
 
 
 def _centesimas(n):
