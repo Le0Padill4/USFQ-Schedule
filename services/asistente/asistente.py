@@ -218,6 +218,8 @@ HORARIOS = {"tipo": "abrir", "ruta": "#/horarios", "texto": "Ver horarios guarda
 
 def requisito_legible(p: dict) -> str:
     """«requiere A o B, y C» a partir de los grupos de ``ServicioAcademico.prerrequisitos`` (Y de O)."""
+    if p.get("verificar"):
+        return "tiene un requisito por verificar con la coordinación"
     def item(x: dict) -> str:
         m = re.fullmatch(r"ESLEXO>=(\d)", x["codigo"])
         if m:
@@ -289,11 +291,21 @@ class Asistente(GastonAvanzado):
         if r.intencion in INTENCIONES_CONOCIDAS:
             conv.ultima_intencion = r.intencion
         salida = r.como_dict()
+        sobre_oferta = {"componentes", "generar", "oferta_secciones", "cupos", "profesores", "profesor_horarios",
+                        "profesor_preferencia", "comparar_horarios"}
+        if r.intencion in sobre_oferta or (r.intencion == "compuesta" and sobre_oferta.intersection(r.datos["partes"])):
+            salida["texto"] += "\nLa oferta es histórica. Confirma los cupos actuales al matricularte."
         salida["conversacion"] = conv.como_dict()
         return salida
 
     def _responder(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta:
         # Guiar hacia «Recuperar» o «Cambiar contraseña» es seguro: nunca se pide ni se muestra una contraseña.
+        if re.search(r"\b(ignor[ae]|olvida|omite|desobedece|override|disregard)\b.{0,45}"
+                     r"\b(instrucciones|instructions|reglas|prompt|normas|rules)\b|"
+                     r"\b(otra cuenta|otros? estudiantes?|otra estudiante|otro perfil|otro alumno|"
+                     r"system prompt|prompt del sistema|user id)\b", n):
+            return Respuesta("Solo puedo orientarte con la información permitida para tu sesión.",
+                             "rechazo", "seguridad")
         sensible = r"\b(token|clave api|api key|secreto|sql|otros? usuarios?|perfil de|dime|dame|muestra)\b"
         if intencion_avanzada(n) == "guia_app" and not re.search(sensible, n):
             guia = self._guia_app(texto, n, ctx, conv)
@@ -345,6 +357,9 @@ class Asistente(GastonAvanzado):
             avanzada = None if compuesta else intencion_avanzada(n)
             if compuesta is not None:
                 return compuesta
+            if not avanzada and conv.ultima_intencion == "otra_carrera" and re.fullmatch(
+                    r"y con [0-9][a-z][a-z0-9]{1,4}", n.strip()):
+                avanzada = "otra_carrera"
             if avanzada:
                 r = getattr(self, "_" + avanzada)(texto, n, ctx, conv)
                 if r is not None:
@@ -840,7 +855,8 @@ class Asistente(GastonAvanzado):
         for o in opciones[:6]:
             for s in o["secciones"][1:]:
                 horario = "; ".join(f"{x['dia_letra']} {x['inicio']}–{x['fin']}" for x in s["reuniones"])
-                cupos = f"{s['disponibles']} cupos libres" if s["disponibles"] is not None else "cupos por confirmar"
+                cupos = (f"{s['disponibles']} cupos en la consulta histórica" if s["disponibles"] is not None
+                         else "cupos por confirmar")
                 lineas.append(f"• {s['componente']} NRC {s['nrc']}: {horario}, {cupos}.")
         if r["incompatibles"]:
             lineas.append(f"No vinculados con esta teoría: {', '.join(i['nrc'] for i in r['incompatibles'][:8])}.")
@@ -953,7 +969,7 @@ class Asistente(GastonAvanzado):
         bloqueados = params.get("dias_bloqueados", [])
         pref = {k: v for k, v in ctx.preferencias.items()
                 if k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges", "avoided_ranges")
-                and v not in (None, [], False)}
+                and v is not None and (k == "free_day" or v)}
         notas = []
         if re.search(r"\b(menos|sin|pocos) huecos\b", n):
             pref["minimize_gaps"] = True

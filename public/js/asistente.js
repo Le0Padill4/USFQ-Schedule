@@ -245,6 +245,27 @@ export function montarAsistente() {
     }));
   }
 
+  // El simulador nunca envía notas. Solo se leen los tres promedios visibles ante una consulta directa.
+  function gpaLocal(texto) {
+    const n = texto.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ").trim();
+    if (!/\b(gpa|mi promedio|promedio acumulado|promedio semestral)\b/.test(n)) return null;
+    const accion = { tipo: "abrir", ruta: "#/plan?ver=gpa", texto: "Simular GPA" };
+    const propia = /^(?:(?:cual es|dime|muestra|muestrame|consulta|ver) )?(?:mi )?(?:gpa|promedio)(?: actual| acumulado| simulado| semestral)?$/.test(n);
+    const promedios = propia ? [...document.querySelectorAll("#gpa-form #resumen-gpa b")].map((b) => b.textContent) : [];
+    const valido = promedios.length === 3 && promedios.every((v) => /^(?:[0-3],\d{2}|4,00|—)$/.test(v))
+      && promedios.some((v) => v !== "—");
+    const respuesta = valido
+      ? `Según tu simulación de GPA en esta pestaña · Actual ${promedios[0]} · Acumulado ${promedios[1]} · Proyectado ${promedios[2]}. Confirma el promedio oficial con Registro.`
+      : "Puedes simular el GPA en «Mi plan». Ingresa las calificaciones solo en el simulador y pregúntame «¿Cuál es mi GPA?» desde esa vista. Esta consulta se queda en tu navegador.";
+    return { texto: respuesta, tipo: "motor", local: true, acciones: [accion] };
+  }
+  function borrarGpa() {
+    msgs.querySelectorAll("[data-local]").forEach((fila) => fila.remove());
+  }
+  window.addEventListener("hashchange", borrarGpa);
+  document.addEventListener("click", (e) => { if (e.target.id === "limpiar-notas") borrarGpa(); });
+
   async function enviar(texto) {
     const conv = sinContexto ? null : conversacion;
     try {
@@ -268,7 +289,8 @@ export function montarAsistente() {
     input.style.height = "auto";
     contador();
     sugerir([]);
-    agregar("usuario", { texto });
+    const local = gpaLocal(texto);
+    agregar("usuario", { texto, local: Boolean(local) });
     const pensando = crear("div", { class: "asis-msg asis-pensando", role: "status" });
     pensando.append(crear("span", { class: "sr-only" }, "Gastón está revisando tu pregunta"),
       crear("i"), crear("i"), crear("i"));
@@ -280,7 +302,7 @@ export function montarAsistente() {
     $("#asis-enviar").disabled = true;
     let r;
     try {
-      r = await enviar(texto);
+      r = local || await enviar(texto);
       if (!pensando.isConnected) return;
       conexion("ok", "Listo para ayudarte");
     } catch (e) {
@@ -315,6 +337,7 @@ export function montarAsistente() {
 
   function agregar(quien, r, alTerminar) {
     const fila = crear("div", { class: `asis-fila asis-fila-${quien}` });
+    if (r.local) fila.dataset.local = "true";
     const burbuja = crear("div", { class: `asis-msg asis-${quien} ${r.tipo ? "asis-" + r.tipo : ""}` });
     if (quien === "asistente") burbuja.appendChild(crear("span", { class: "sr-only" }, "Gastón: "));
     const cuerpo = crear("p", { class: "asis-texto" });
@@ -328,7 +351,7 @@ export function montarAsistente() {
       desplazar();
       alTerminar?.();
     };
-    if (quien === "usuario" || movimientoReducido()) return terminar();
+    if (quien === "usuario" || r.local || movimientoReducido()) return terminar();
     // Presenta el texto en tramos mientras Gastón «habla» (≤ 2,5 s).
     const total = r.texto.length;
     const pasos = Math.min(25, Math.max(1, Math.ceil(total / 12)));
@@ -366,7 +389,8 @@ export function montarAsistente() {
   function accionesHtml(r) {
     const fila = crear("div", { class: "asis-acciones" });
     for (const a of r.acciones) {
-      if (a.tipo === "abrir" && /^#\/[a-z]+$/.test(a.ruta)) {
+      if (a.tipo === "abrir" && (/^#\/[a-z]+$/.test(a.ruta) ||
+        /^#\/plan\?ver=(?:gpa|grafo|historial|auditoria|carreras(?:&tipo=(?:computacion|emprendimiento))?)$/.test(a.ruta))) {
         const b = crear("button", { type: "button", class: "btn btn-sm btn-ghost" }, a.texto);
         b.addEventListener("click", () => {
           location.hash = a.ruta;

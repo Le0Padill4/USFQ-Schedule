@@ -91,7 +91,7 @@ Solo se aceptan URLs de `www.usfq.edu.ec` y `catalogodecursos.usfq.edu.ec`; la c
 
 ## Integración futura con MCP (I2)
 
-El MCP de I2 puede exponer las mismas 8 herramientas con los mismos esquemas, en modo de solo lectura y con autenticación. El MCP de producción lo construye I2. Parámetros, respuestas, validaciones, ejemplos, restricciones de acceso y casos de prueba: `docs/mcp_herramientas_i2.md` (conformidad en `tests/test_i1_mcp_herramientas.py`).
+El MCP expone las 12 herramientas de lectura. Consulta [progreso y escenarios](mcp.md#progreso-y-escenarios) para el modo local autorizado, sus límites y los parámetros nuevos. Parámetros, respuestas, validaciones, ejemplos, restricciones de acceso y casos de prueba: `docs/mcp_herramientas_i2.md` (conformidad en `tests/test_i1_mcp_herramientas.py`).
 
 ## Estado con I2
 

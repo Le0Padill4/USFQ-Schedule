@@ -581,7 +581,7 @@ class ServicioAcademico:
             else:
                 motivo = "todas las combinaciones vinculadas tienen cruce, falta de cupo o restricción"
         return {"periodo": periodo, "codigo": base.codigo, "nrc": nrc, "vinculacion": estado,
-                "elegida": elegida, "motivo": motivo,
+                "aviso_oferta": AVISO_OFERTA, "elegida": elegida, "motivo": motivo,
                 "alternativas": [fmt(c) for c, _ in validas[1:]],
                 "rechazadas": [fmt(c, m) for c, m in rechazadas], "incompatibles": incompatibles}
 

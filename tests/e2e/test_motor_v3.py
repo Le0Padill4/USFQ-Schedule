@@ -1,6 +1,7 @@
 """Playwright con usuario sintético. Un reemplazo debe conservar las materias y retirar el NRC."""
 from __future__ import annotations
 
+import json
 import secrets
 import sys
 from pathlib import Path
@@ -70,6 +71,32 @@ def main():
                 for ancho in (820, 1440):
                     page.set_viewport_size({"width": ancho, "height": 950})
                     page.locator(".resultado").first.screenshot(path=str(salida / f"motor-v3-{ancho}.png"))
+            page.click('nav a[href="#/perfil"]')
+            page.get_by_text("Progreso para MCP local").click()
+            page.click("#exportar-progreso-mcp")
+            expect(page.locator(".modal")).to_contain_text("progreso")
+            with page.expect_download() as evento:
+                page.click(".modal [data-si]")
+            descarga = evento.value
+            datos = json.loads(descarga.path().read_text("utf-8"))
+            assert set(datos) == {"carrera", "version", "aprobadas", "ingles_exonerado", "exoneracion_posgrado",
+                                  "autorizar_mcp"}
+            assert datos["carrera"] == "1CMP" and datos["autorizar_mcp"] is True
+            descarga.delete()
+            # La pregunta GPA no envía las notas o el mensaje al servidor.
+            peticiones = []
+            page.on("request", lambda r: peticiones.append(r.url) if "/assistant/messages" in r.url else None)
+            if salida:
+                page.click("#gaston-mostrar")
+            page.click("#asis-boton")
+            page.fill("#asis-input", "¿Cuál es mi GPA?")
+            page.press("#asis-input", "Enter")
+            expect(page.locator(".asis-asistente").last).to_contain_text("GPA")
+            assert not peticiones
+            page.fill("#asis-input", "Quiero una doble carrera con 1MAC")
+            page.press("#asis-input", "Enter")
+            expect(page.locator(".asis-asistente").last).to_contain_text("confirmación oficial")
+            assert len(peticiones) == 1
             assert not errores, errores
             nav.close()
             print("OK · Generación, privacidad de bloques, comparación y sustitución")

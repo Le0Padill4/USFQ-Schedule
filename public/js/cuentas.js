@@ -67,6 +67,11 @@ export async function seccionSeguridad(cont, { usuario, alSalir }) {
         <p class="small">Descarga en JSON tu perfil, progreso, preferencias, horarios, planes y reportes. No incluye tu
           contraseña ni tus sesiones.</p>
         <button class="btn btn-ghost" id="exportar">Exportar mis datos</button>
+        <details><summary>Progreso para MCP local</summary>
+          <p class="small">Descarga tu carrera, versión de malla, códigos aprobados o con equivalencia declarada y
+            exoneraciones. Solo para un cliente de confianza. El archivo contiene información académica privada.</p>
+          <button class="btn btn-ghost" id="exportar-progreso-mcp">Descargar resumen MCP</button>
+        </details>
         <p class="small muted">Lee el <a href="#/privacidad">aviso de privacidad</a> y los <a href="#/terminos">términos de uso</a>.</p>
       </section>
       <section class="card zona-peligro" aria-labelledby="t-eliminar"><h3 id="t-eliminar">Eliminar cuenta</h3>
@@ -88,6 +93,24 @@ export async function seccionSeguridad(cont, { usuario, alSalir }) {
       descargar(`usfq-schedule-${usuario}.json`, JSON.stringify(datos, null, 2), "application/json;charset=utf-8");
       toast("Exportación descargada");
     } catch (e) { toast(e.message); } finally { ev.target.disabled = false; }
+  });
+
+  cont.querySelector("#exportar-progreso-mcp").addEventListener("click", async (ev) => {
+    if (!(await confirmar("¿Descargar tu progreso académico para autorizar su lectura por un cliente MCP local? " +
+      "Guarda el archivo en privado. El cliente que elijas podrá consultar tu avance.", "Descargar"))) return;
+    ev.target.disabled = true;
+    try {
+      const estado = await api.elegibilidad();
+      if (!cont.isConnected) return;
+      const resumen = {
+        carrera: estado.carrera, version: estado.version,
+        aprobadas: estado.materias.filter((m) => m.estado === "aprobada").map((m) => m.codigo),
+        ingles_exonerado: estado.ingles_exonerado, exoneracion_posgrado: estado.exoneracion_posgrado,
+        autorizar_mcp: true,
+      };
+      descargar("exportacion-mcp-local.json", JSON.stringify(resumen), "application/json;charset=utf-8");
+      toast("Resumen descargado. Guárdalo con permisos privados.");
+    } catch (e) { toast(e.message, "error"); } finally { ev.target.disabled = false; }
   });
 
   const fc = cont.querySelector("#f-clave");
