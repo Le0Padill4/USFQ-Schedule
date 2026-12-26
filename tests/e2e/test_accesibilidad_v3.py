@@ -122,7 +122,7 @@ def auditar(page, base: str, registros: list, alta_admin=None):
             expect(page.locator("[data-fila]").first).to_be_visible()
         medir("plan-" + vista)
     page.select_option("#tipo-estudio", "doble")
-    expect(page.locator("#simulacion")).to_contain_text("PASEM")
+    expect(page.locator("#simulacion")).to_contain_text("Se requieren dos carreras presenciales")
     medir("doble")
     page.select_option("#tipo-estudio", "emprendimiento")
     expect(page.locator("#simulacion")).to_contain_text("15 créditos")

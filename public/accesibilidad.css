@@ -1,0 +1,27 @@
+/* Texto secundario sobre fondos del tema, incluidos los horarios. */
+.foot, .week { background-color: var(--paper); }
+
+/* Enlaces aislados junto a botones, y desplegables del perfil. */
+.auth .small a, .foot a { display: inline-block; padding-block: 6px; }
+.seguridad summary { padding-block: 8px; cursor: pointer; }
+
+/* El foco debe distinguirse sobre la barra y las superficies oscuras. */
+:root[data-tema="oscuro"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--link);
+}
+.topbar :is(a, button):focus-visible, .asis-cab button:focus-visible { outline-color: #fff; }
+.mainnav a:focus-visible { outline-offset: -3px; outline-color: #fff; }
+.segmentado button:focus-visible { outline-offset: -4px; }
+.malla { padding: 5px 5px 8px; }
+
+/* Conservar los códigos y las horas al desplazarse. El calendario impreso
+   sigue aprovechando el ancho del papel, sin desplazar el documento. */
+@media screen {
+  .cal { max-width: 100%; min-width: 0; overflow-x: auto; }
+  .cal .week { min-width: calc(52px + var(--days) * 138px); }
+  .cal .week.compact { min-width: calc(52px + var(--days) * 102px); }
+  .cal .week .hours, .cal .week .hdr:first-child { position: sticky; left: 0; z-index: 1; }
+  .cal .week .hours { background: var(--paper); }
+  .cal .week.compact .block b { white-space: normal; }
+  .comparar-calendarios > div { min-width: 0; }
+}
