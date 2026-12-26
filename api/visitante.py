@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Request
 from pydantic import Field
 
-from api.academic import Generation, Input, Selection
+from api.academic import DualFields, Generation, Input, Selection
 from api.client_ip import client_ip
 from api.planes import Parametros
 from services.plan_carrera import planificar
@@ -21,6 +21,10 @@ class Perfil(Input):
 
 class Visita(Input):
     perfil: Perfil
+
+
+class Elegibilidad(Visita, DualFields):
+    pass
 
 
 class Validacion(Visita):
@@ -42,10 +46,12 @@ def instalar(router, snapshot, service, rate_limit, generar, vercel):
         return key
 
     @router.post("/visitor/eligibility")
-    def elegibilidad(body: Visita, request: Request):
+    def elegibilidad(body: Elegibilidad, request: Request):
         limitar(request)
         snap = snapshot()
-        return service(snap).elegibilidad(periodo=snap["term_id"], **body.perfil.model_dump(exclude={"nivel"}))
+        return service(snap).elegibilidad(
+            periodo=snap["term_id"], **body.perfil.model_dump(exclude={"nivel"}), **body.dual()
+        )
 
     @router.post("/visitor/projection")
     def proyectar(body: Proyeccion, request: Request):
@@ -58,7 +64,7 @@ def instalar(router, snapshot, service, rate_limit, generar, vercel):
     def validar(body: Validacion, request: Request):
         limitar(request)
         return service(snapshot(body.seleccion.periodo)).validar_horario(
-            **body.seleccion.model_dump(), **body.perfil.model_dump()
+            **body.seleccion.model_dump(exclude_unset=True), **body.perfil.model_dump()
         )
 
     @router.post("/visitor/generate")

@@ -47,5 +47,5 @@ jobs:
           for db in usfq_test restauracion; do
             docker exec "$CONTENEDOR" psql -U usfq_test -d "$db" -v ON_ERROR_STOP=1 -Atc "$sql" > "$RUNNER_TEMP/$db.txt"
           done
-          grep -q '^0010_semestre|.*|2|t$' "$RUNNER_TEMP/restauracion.txt"
+          grep -q '^0011_horario_doble|.*|2|t$' "$RUNNER_TEMP/restauracion.txt"
           cmp "$RUNNER_TEMP/usfq_test.txt" "$RUNNER_TEMP/restauracion.txt"

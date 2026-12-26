@@ -82,3 +82,30 @@ test("una simulación con cupo recuperado no se duplica si se pierde la respuest
   assert.deepEqual(horariosPendientes([horario], [simulacion]), [horario]);
   assert.deepEqual(horariosPendientes([simulacion, simulacion], guardados), [simulacion]);
 });
+
+test("la visita conserva el contexto doble al validar, guardar y transferir sin cambiar la carrera", async () => {
+  const peticiones = [];
+  const visita = nuevaVisita(async (metodo, ruta, datos) => {
+    peticiones.push({metodo, ruta, datos});
+    return {valido: true, problemas: []};
+  });
+  const doble = {segunda_carrera: "1MAC", aprobadas_segunda: ["ABC 1234"]};
+  await visita.guardarPerfil({carrera: "1CMP"});
+  await visita.elegibilidadDoble("202620", doble.segunda_carrera, doble.aprobadas_segunda);
+  assert.equal(peticiones[0].ruta, "/api/v1/visitor/eligibility");
+  assert.deepEqual(peticiones[0].datos.aprobadas_segunda, doble.aprobadas_segunda);
+  const h = await visita.guardarHorario({...horario, ...doble});
+  const guardado = await visita.horario(h.id);
+  assert.equal(guardado.carrera, "1CMP");
+  assert.equal(guardado.segunda_carrera, "1MAC");
+  for (const {datos} of peticiones.slice(1)) {
+    assert.deepEqual(datos.seleccion, {periodo: horario.periodo, nrcs: horario.nrcs, ...doble});
+  }
+  const copia = visita.copia();
+  assert.deepEqual(copia.aprobadas, []);
+  assert.deepEqual(copia.horarios, [{...horario, ...doble}]);
+  copia.horarios[0].aprobadas_segunda.pop();
+  assert.deepEqual(visita.copia().horarios[0].aprobadas_segunda, doble.aprobadas_segunda);
+  assert.equal(horariosPendientes(visita.copia().horarios, [horario, {...horario,...doble,aprobadas_segunda:[]}]).length, 1);
+  assert.equal(horariosPendientes(visita.copia().horarios, [guardado]).length, 0);
+});

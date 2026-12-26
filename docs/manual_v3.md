@@ -177,6 +177,23 @@ criterios de esa búsqueda. Si no hay resultados, revisa el mínimo de créditos
 componentes y los días bloqueados. Puedes aceptar una sugerencia concreta o ajustar
 el formulario. Guarda por separado los horarios que quieras conservar.
 
+### Armar un horario de doble carrera
+
+1. Abre **Generar → Doble carrera**. Busca la segunda carrera por nombre o código y elígela.
+   También puedes empezar desde **Mi plan → Carreras y minors → Doble carrera**.
+2. En **Aprobadas adicionales**, marca las materias que ya aprobaste y que solo pertenecen a la
+   segunda malla. Las aprobadas de tu carrera principal se consultan desde tu perfil.
+3. Filtra por una carrera o por **Ambas carreras** para ver las compartidas. Cambiar el filtro
+   conserva tu selección. Para asegurar que el horario incluya clases propias de cada carrera,
+   marca una exclusiva de cada una como **Obligatoria**. Una compartida suma créditos una sola vez.
+4. Genera y guarda una opción. En **Mis horarios → Volver a generar** puedes partir de las materias
+   disponibles de esa opción y guardar otra. **Una carrera** te devuelve al generador habitual.
+
+La segunda carrera y sus aprobadas adicionales quedan asociadas al horario privado. Tu perfil
+sigue igual. Como visitante, conserva la pestaña abierta o transfiere el horario al crear tu cuenta.
+Si faltan secciones en el catálogo del período, revisa el apartado de habilitadas sin NRC.
+La combinación es orientativa. Confirma los requisitos y las autorizaciones con coordinación.
+
 ## 4. Comparar, compartir e importar al calendario
 
 En **Mis horarios**, marca dos o tres opciones de la versión actual y pulsa

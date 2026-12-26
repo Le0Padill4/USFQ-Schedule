@@ -108,7 +108,7 @@ export function incompatibilidadDoble(origen, destino) {
     return "El manual excluye Medicina, Odontología y Veterinaria de la segunda carrera simultánea.";
   if ([origen, destino].some(m => !/\bpresencial\b/i.test(m.modalidad)))
     return "Se requieren dos carreras presenciales. No se pudo comprobar esta condición.";
-  if (origen.titulo === destino.titulo)
+  if (origen.titulo.trim().toLowerCase() === destino.titulo.trim().toLowerCase())
     return "Dos itinerarios de una misma carrera no constituyen una segunda carrera.";
   return null;
 }

@@ -1,5 +1,19 @@
 # Estado del proyecto
 
+## Horarios de doble carrera
+
+El [generador de dos carreras](manual_v3.md#armar-un-horario-de-doble-carrera) admite visitas
+y cuentas. Las materias compartidas compatibles cuentan una vez. El guardado, la lectura y la
+exportación privada requieren `0011_horario_doble` antes de promover esta versión.
+La oferta y las mallas provienen del catálogo ya cargado.
+
+Verificación local del cambio con datos de prueba, 26 de diciembre de 2026.
+
+- `python scripts/run_unittest_ci.py` bajo coverage pasó 438 pruebas, con 83 % de cobertura de ramas y líneas en el alcance de PAA.
+- `python -m unittest discover -s integration_tests -v` pasó 79 pruebas en PostgreSQL 17. En una base desechable también se comprobó el ciclo de Alembic desde la base hasta 0011, el descenso y la nueva subida.
+- `node --test tests/*.mjs` pasó 59 pruebas. `python -m ruff check .` terminó sin hallazgos.
+- `python tests/e2e/test_horario_doble.py /tmp/capturas` pasó en Chromium con el adaptador local y con FastAPI y PostgreSQL sintéticos. Con `AXE_CORE_JS` se revisaron 24 estados por servidor en claro y oscuro, a 320, 390, 768 y 1280 px. WebKit pasó el mismo recorrido funcional con FastAPI, añadiendo `webkit` como segundo argumento. Son pruebas de navegador con dimensiones simuladas.
+
 ## v4.0 · 26 de diciembre de 2026
 
 Las entregas [3.1](entrega/release_v3.1.md) y [3.3](entrega/release_v3.3.md) se integraron mediante

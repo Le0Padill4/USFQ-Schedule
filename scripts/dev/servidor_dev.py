@@ -92,10 +92,25 @@ class Almacen:
         self.reportes: list[dict] = []
 
 
+def _doble(datos):
+    segunda = datos.get("segunda_carrera")
+    cursos = datos.get("aprobadas_segunda", [])
+    if (not isinstance(cursos, list) or len(cursos) > 300
+            or not all(isinstance(c, str) and 1 <= len(c) <= 40 for c in cursos)
+            or (segunda is None and cursos)
+            or (segunda is not None and (not isinstance(segunda, str)
+                                         or not re.fullmatch(r"[0-9][A-Z0-9]{2,5}", segunda)))):
+        raise ErrorApi(422, "INVALID_INPUT", "Revisa la segunda carrera y sus aprobadas.")
+    if segunda is None:
+        return {}
+    return {"segunda_carrera": segunda, "aprobadas_segunda": sorted(set(cursos))}
+
+
 class Api:
     def __init__(self, servicio: ServicioAcademico):
         self.s = servicio
         self.db = Almacen()
+        self._clave_puntaje = secrets.token_bytes(32)
         self.periodo_actual = next(iter(servicio.catalogo.periodos))
         self.asistente = Asistente(servicio)
 
@@ -216,8 +231,9 @@ class Api:
             self._limitar("asistente:" + (u["usuario"] if u else ip), 30)
             ctx = None
             if u is not None and u["perfil"]["carrera"]:
+                horarios = [h for h in u["horarios"].values() if "segunda_carrera" not in h]
                 ctx = contexto_desde_perfil(u["perfil"], u["aprobadas"], u["equivalencias"], u["preferencias"],
-                                            list(u["horarios"].values()), self.periodo_actual)
+                                            horarios, self.periodo_actual)
             cuerpo = cuerpo if isinstance(cuerpo, dict) else {}
             conversacion = cuerpo.get("conversacion")
             if conversacion is not None and (not isinstance(conversacion, dict)
@@ -332,6 +348,14 @@ class Api:
             return 200, self.s.elegibilidad(perfil["carrera"], u["aprobadas"], perfil["ingles_exonerado"],
                                             perfil["exoneracion_posgrado"], u["equivalencias"],
                                             q.get("term", self.periodo_actual)), None
+        if ruta == "/api/v1/schedules/eligibility" and metodo == "POST":
+            self._requiere_carrera(perfil)
+            if (not isinstance(cuerpo, dict) or set(cuerpo) - {"periodo", "segunda_carrera", "aprobadas_segunda"}
+                    or not isinstance(cuerpo.get("periodo"), str) or not 1 <= len(cuerpo["periodo"]) <= 40):
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa el período y las carreras.")
+            return 200, self.s.elegibilidad(perfil["carrera"], u["aprobadas"], perfil["ingles_exonerado"],
+                                            perfil["exoneracion_posgrado"], u["equivalencias"],
+                                            cuerpo["periodo"], **_doble(cuerpo)), None
         if ruta == "/api/v1/me/preferences":
             if metodo == "GET":
                 return 200, u["preferencias"], None
@@ -343,40 +367,67 @@ class Api:
                 return 200, nuevas, None
         if ruta == "/api/v1/me/schedules":
             if metodo == "GET":
-                return 200, [{k: v for k, v in h.items() if k != "detalle"} for h in
-                             sorted(u["horarios"].values(), key=lambda h: h["creado"], reverse=True)], None
+                horarios = sorted(u["horarios"].values(), key=lambda h: h["creado"], reverse=True)
+                return 200, [self._resumen(h, perfil) for h in horarios], None
             if metodo == "POST":
                 self._requiere_carrera(perfil)
                 c = cuerpo or {}
                 nombre = str(c.get("nombre", "")).strip()[:60] or "Mi horario"
                 periodo = str(c.get("periodo", self.periodo_actual))
                 nrcs = [str(n) for n in c.get("nrcs", [])]
-                v = self._validar(u, periodo, nrcs)
+                doble = _doble(c)
+                v = self._validar(u, periodo, nrcs, **doble)
                 simulado = c.get("simulacion") is True and bool(v["problemas"]) and all(
                     problema["tipo"] == "sin_cupo" for problema in v["problemas"])
                 if not v["valido"] and not simulado:
                     raise ErrorApi(422, "INVALID_SCHEDULE", "el horario tiene problemas", {"problemas": v["problemas"]})
+                prueba = c.get("comprobante_puntaje")
+                if prueba is not None:
+                    if (not doble or c.get("origen") != "generado" or c.get("puntaje") is None
+                            or not isinstance(prueba, str) or not re.fullmatch(r"[0-9a-f]{64}", prueba)
+                            or not hmac.compare_digest(
+                                prueba, self._comprobante(u, periodo, nrcs, c["puntaje"], doble))):
+                        raise ErrorApi(422, "INVALID_INPUT", "El comprobante no corresponde a este horario.")
                 h = {"id": str(uuid.uuid4()), "nombre": nombre, "periodo": periodo, "nrcs": nrcs,
                      "origen": "generado" if c.get("origen") == "generado" else "manual",
                      "puntaje": c.get("puntaje"), "simulacion": simulado, "creado": datetime.now(UTC).isoformat()}
+                if doble:
+                    h.update(carrera=perfil["carrera"], **doble)
+                    if prueba is None:
+                        h["puntaje"] = None
                 u["horarios"][h["id"]] = h
-                return 201, h, None
+                return 201, self._resumen(h, perfil), None
         m = re.fullmatch(r"/api/v1/me/schedules/([0-9a-f-]+)", ruta)
         if m:
             h = u["horarios"].get(m.group(1))
             if not h:
                 raise ErrorApi(404, "NOT_FOUND", "no existe ese horario")
             if metodo == "GET":
-                return 200, dict(h, detalle=self._validar(u, h["periodo"], h["nrcs"])), None
+                resumen = self._resumen(h, perfil)
+                detalle = None if resumen.get("historico") else self._validar(u, h["periodo"], h["nrcs"], **_doble(h))
+                return 200, dict(resumen, detalle=detalle), None
             if metodo == "DELETE":
                 del u["horarios"][h["id"]]
                 return 204, None, None
         if ruta == "/api/v1/schedules/validate" and metodo == "POST":
             c = cuerpo or {}
-            return 200, self._validar(u, str(c.get("periodo", self.periodo_actual)), c.get("nrcs", [])), None
+            periodo = str(c.get("periodo", self.periodo_actual))
+            return 200, self._validar(u, periodo, c.get("nrcs", []), **_doble(c)), None
         if ruta == "/api/v1/schedules/generate" and metodo == "POST":
             return self._generar(u, cuerpo)
         raise ErrorApi(404, "NOT_FOUND", f"ruta desconocida: {metodo} {ruta}")
+
+    @staticmethod
+    def _resumen(h, perfil):
+        resumen = {k: v for k, v in h.items() if k != "detalle"}
+        if "segunda_carrera" in h:
+            resumen["historico"] = h["carrera"] != perfil["carrera"]
+        return resumen
+
+    def _comprobante(self, u, periodo, nrcs, puntaje, doble):
+        datos = [u["usuario"], periodo, sorted(nrcs), puntaje, u["perfil"]["carrera"],
+                 doble["segunda_carrera"], doble["aprobadas_segunda"]]
+        return hmac.new(self._clave_puntaje, json.dumps(datos).encode(), hashlib.sha256).hexdigest()
 
     def _generar(self, u, cuerpo):
         perfil = u["perfil"]
@@ -385,8 +436,10 @@ class Api:
         c.update(cuerpo or {})
         pref = {k: c[k] for k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges",
                                   "avoided_ranges") if c.get(k) is not None}
-        return 200, self.s.generar_horarios(
-            str(c.get("periodo", self.periodo_actual)), perfil["carrera"], u["aprobadas"],
+        doble = _doble(c)
+        periodo = str(c.get("periodo", self.periodo_actual))
+        resultado = self.s.generar_horarios(
+            periodo, perfil["carrera"], u["aprobadas"], **doble,
             requeridas=c.get("requeridas", []), opcionales=[tuple(x) if isinstance(x, list) else x
                                                              for x in c.get("opcionales", [])],
             excluidos=c.get("excluidos", []), franjas_bloqueadas=c.get("franjas_bloqueadas", []),
@@ -400,7 +453,11 @@ class Api:
             hora_entrada=c.get("hora_entrada"), hora_salida=c.get("hora_salida"),
             modo_horario=c.get("modo_horario", "obligatorio"), modo_profesores=c.get("modo_profesores"),
             diversidad=bool(c.get("diversidad", False)),
-            tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000)), None
+            tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000))
+        if doble and "usuario" in u:
+            for h in resultado["horarios"]:
+                h["comprobante_puntaje"] = self._comprobante(u, periodo, h["nrcs"], h["puntaje"], doble)
+        return 200, resultado, None
 
     def _visita(self, accion, cuerpo, ip):
         self._limitar("visitante:" + ip, 60)
@@ -409,7 +466,8 @@ class Api:
             raise ErrorApi(404, "NOT_FOUND", "Operación de visita desconocida.")
         campo = campos[accion]
         invalido = ErrorApi(422, "INVALID_INPUT", "Revisa los datos de la visita.")
-        if not isinstance(cuerpo, dict) or set(cuerpo) - {"perfil", campo}:
+        permitidos = {"perfil", campo} if campo else {"perfil", "segunda_carrera", "aprobadas_segunda"}
+        if not isinstance(cuerpo, dict) or set(cuerpo) - permitidos:
             raise invalido
         p = cuerpo.get("perfil")
         opciones = cuerpo.get(campo, {})
@@ -431,11 +489,11 @@ class Api:
             return self._generar(u, opciones)
         if accion == "validate":
             periodo = str(opciones.get("periodo", self.periodo_actual))
-            return 200, self._validar(u, periodo, opciones.get("nrcs", [])), None
+            return 200, self._validar(u, periodo, opciones.get("nrcs", []), **_doble(opciones)), None
         if accion == "projection":
             return 200, self._proyectar(u, opciones), None
         return 200, self.s.elegibilidad(p["carrera"], materias, perfil["ingles_exonerado"],
-                                        perfil["exoneracion_posgrado"], {}, self.periodo_actual), None
+                                        perfil["exoneracion_posgrado"], {}, self.periodo_actual, **_doble(cuerpo)), None
 
     # ---------------------------------------------------------------- cuentas (mismo contrato que api/cuentas.py)
     @staticmethod
@@ -659,7 +717,8 @@ class Api:
                 "perfil": u["perfil"], "progreso": {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]},
                 "preferencias": u["preferencias"], "semestres": u.get("semestres", {}),
                 "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje",
-                                                   "creado", "simulacion") if k in h}
+                                                   "creado", "simulacion", "carrera", "segunda_carrera",
+                                                   "aprobadas_segunda") if k in h}
                              for h in u["horarios"].values()],
                 "planes": [{k: p[k] for k in ("nombre", "carrera", "datos")} for p in u.get("planes", {}).values()],
                 "reportes": [dict(r) for r in self.db.reportes if r.get("usuario") == u["usuario"]],
@@ -704,10 +763,10 @@ class Api:
         if not perfil["carrera"]:
             raise ErrorApi(409, "NO_CAREER", "elige tu carrera primero")
 
-    def _validar(self, u, periodo, nrcs):
+    def _validar(self, u, periodo, nrcs, **doble):
         p = u["perfil"]
         return self.s.validar_horario(periodo, p["carrera"], nrcs, u["aprobadas"], p["ingles_exonerado"],
-                                      p["exoneracion_posgrado"], u["equivalencias"], p["nivel"])
+                                      p["exoneracion_posgrado"], u["equivalencias"], p["nivel"], **doble)
 
 
 def crear_manejador(api: Api, publico: Path = PUBLICO, config_js: str | None = None):

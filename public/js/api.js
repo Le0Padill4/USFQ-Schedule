@@ -1,7 +1,7 @@
 // Cliente de la API (docs/contratos_paa.md). La sesión es una cookie HttpOnly de la API:
 // esta capa nunca ve ni guarda contraseñas o tokens. Solo conserva el token CSRF en memoria.
 
-import { nuevaVisita, copiarVisita } from "./visitante.js";
+import { nuevaVisita, copiarVisita, contextoDoble } from "./visitante.js";
 let visita = null;
 export const enVisita = () => visita !== null;
 export function iniciarVisita() {
@@ -89,6 +89,8 @@ const cuenta = {
   guardarAprobadas: (aprobadas, equivalencias = {}) =>
     pedir("PUT", "/api/v1/me/passed-courses", { aprobadas, equivalencias }),
   elegibilidad: (term) => pedir("GET", "/api/v1/me/eligibility" + q({ term })),
+  elegibilidadDoble: (periodo, segunda_carrera, aprobadas_segunda = []) =>
+    pedir("POST", "/api/v1/schedules/eligibility", {periodo, segunda_carrera, aprobadas_segunda}),
   preferencias: () => pedir("GET", "/api/v1/me/preferences"),
   guardarPreferencias: (p) => pedir("PUT", "/api/v1/me/preferences", p),
   semestre: (periodo) => pedir("GET", "/api/v1/me/semesters/" + encodeURIComponent(periodo)),
@@ -111,7 +113,8 @@ const cuenta = {
   // «conversacion» lleva solo referencias de la charla (última materia, profesor, horario); el servidor la valida.
   preguntarAsistente: (mensaje, conversacion) =>
     pedir("POST", "/api/v1/assistant/messages", conversacion ? { mensaje, conversacion } : { mensaje }),
-  validar: (periodo, nrcs) => pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs }),
+  validar: (periodo, nrcs, contexto) =>
+    pedir("POST", "/api/v1/schedules/validate", { periodo, nrcs, ...contextoDoble(contexto) }),
   // «signal» (AbortController) permite cancelar la espera desde la interfaz.
   generar: (solicitud, signal) => pedir("POST", "/api/v1/schedules/generate", solicitud, { signal }),
   // Cuentas (api/cuentas.py). Las contraseñas y códigos solo viajan en el cuerpo de la petición.

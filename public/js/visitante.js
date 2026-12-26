@@ -1,3 +1,8 @@
+// La segunda carrera y sus aprobadas pertenecen al horario, no al perfil.
+export function contextoDoble({segunda_carrera, aprobadas_segunda = []} = {}) {
+  return segunda_carrera ? {segunda_carrera, aprobadas_segunda: [...aprobadas_segunda]} : {};
+}
+
 // Toda la visita vive en esta pestaña. Solo se envían parámetros mínimos al motor HTTP.
 export function nuevaVisita(pedir) {
   const datos = { carrera: null, nivel: null, ingles_exonerado: 0, exoneracion_posgrado: false,
@@ -10,7 +15,8 @@ export function nuevaVisita(pedir) {
     return pedir("POST", "/api/v1/visitor/" + operacion,
       { perfil: { carrera, nivel, ingles_exonerado, exoneracion_posgrado, aprobadas }, ...extra }, { signal });
   };
-  const validar = (periodo, nrcs) => simular("validate", { seleccion: { periodo, nrcs } });
+  const validar = (periodo, nrcs, contexto) =>
+    simular("validate", { seleccion: { periodo, nrcs, ...contextoDoble(contexto) } });
   const progresar = (materias) => {
     aprobadas = [...new Set(materias)];
     return { aprobadas: [...aprobadas], equivalencias: {} };
@@ -23,8 +29,8 @@ export function nuevaVisita(pedir) {
         perfil: { carrera, nivel, ingles_exonerado, exoneracion_posgrado, onboarding_completo: true },
         aprobadas: [...aprobadas], preferencias: structuredClone(preferencias),
         ...(semestres.size ? {semestres:structuredClone(Object.fromEntries(semestres))} : {}),
-        horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion }) =>
-          ({ nombre: nombre.trim(), origen, periodo, nrcs: [...nrcs], ...(simulacion ? { simulacion: true } : {}) })),
+        horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion, ...otros }) =>
+          ({ nombre: nombre.trim(), origen, periodo, nrcs: [...nrcs], ...contextoDoble(otros), ...(simulacion ? { simulacion: true } : {}) })),
       };
     },
     sesion: async () => ({ usuario: "visitante", nickname: datos.nickname, visitante: true }),
@@ -45,6 +51,8 @@ export function nuevaVisita(pedir) {
       return { agregadas: aprobadas.length - antes };
     },
     elegibilidad: () => simular("eligibility"),
+    elegibilidadDoble: (_periodo, segunda_carrera, aprobadas_segunda = []) =>
+      simular("eligibility", {segunda_carrera, aprobadas_segunda}),
     proyectarPlan: (parametros) => simular("projection", { parametros }),
     generar: (solicitud, signal) => simular("generate", { solicitud }, signal),
     validar,
@@ -73,18 +81,19 @@ export function nuevaVisita(pedir) {
     },
     horarios: async () => [...horarios.values()].reverse(),
     guardarHorario: async (h) => {
-      const detalle = await validar(h.periodo, h.nrcs);
+      const detalle = await validar(h.periodo, h.nrcs, h);
       const simulacion = h.simulacion === true && detalle.problemas.length > 0 &&
         detalle.problemas.every((p) => p.tipo === "sin_cupo");
       if (!detalle.valido && !simulacion) throw new Error("Revisa los conflictos del horario.");
-      const item = { ...h, simulacion, id: crypto.randomUUID(), creado: new Date().toISOString(), historico: false };
+      const item = { ...h, ...(h.segunda_carrera ? {carrera:datos.carrera, ...contextoDoble(h)} : {}),
+        simulacion, id: crypto.randomUUID(), creado: new Date().toISOString(), historico: false };
       horarios.set(item.id, item);
       return item;
     },
     horario: async (id) => {
       const h = horarios.get(id);
       if (!h) throw new Error("Este horario ya no está en la visita.");
-      return { ...h, detalle: await validar(h.periodo, h.nrcs) };
+      return { ...h, detalle: await validar(h.periodo, h.nrcs, h) };
     },
     borrarHorario: async (id) => horarios.delete(id),
   };
@@ -95,6 +104,7 @@ export function nuevaVisita(pedir) {
 export function horariosPendientes(origen, guardados, admitirCupo = true) {
   const firma = (h, simulacion) => JSON.stringify([
     h.periodo, h.nombre, h.origen, [...h.nrcs].map(String).sort(), simulacion,
+    h.segunda_carrera || null, [...(h.aprobadas_segunda || [])].sort(),
   ]);
   const disponibles = guardados.map((h) => firma(h, Boolean(h.simulacion)));
   const consumir = (clave) => {
