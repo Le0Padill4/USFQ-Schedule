@@ -856,8 +856,37 @@ async function vistaClases() {
     bp.addEventListener("input", () => { profesor = bp.value.toLowerCase(); pintarConFoco("#buscar-prof"); });
     app.querySelector("#ver-bloq").addEventListener("change", (e) => { verBloqueadas = e.target.checked; pintar(); });
     app.querySelectorAll("[data-elegir]").forEach((x) => x.addEventListener("click", () => elegir(x.dataset.elegir)));
-    app.querySelectorAll("[data-quitar]").forEach((x) => x.addEventListener("click", () => quitar(x.dataset.quitar)));
+    app.querySelectorAll(".course [data-quitar]").forEach((x) => x.addEventListener("click", () => quitar(x.dataset.quitar)));
     enlazarSeleccion();
+    // Solo acepta una fila activa de esta vista. Se ignora el contenido del portapapeles de arrastre.
+    const destino = app.querySelector("#panel-sel");
+    let activo = null;
+    const limpiar = () => {
+      activo = null;
+      destino.classList.remove("soltar");
+    };
+    for (const boton of app.querySelectorAll("[data-elegir]")) {
+      const fila = boton.closest("tr");
+      fila.draggable = true;
+      fila.addEventListener("dragstart", (e) => {
+        activo = boton;
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData("application/x-usfq-seccion", "local");
+        destino.classList.add("soltar");
+      });
+      fila.addEventListener("dragend", limpiar);
+    }
+    destino.addEventListener("dragover", (e) => {
+      if (!activo) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    });
+    destino.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const boton = activo;
+      limpiar();
+      if (boton?.isConnected) boton.click();
+    });
   };
   const pintarConFoco = (sel) => {
     const pos = app.querySelector(sel).selectionStart;
@@ -960,8 +989,9 @@ async function vistaClases() {
       ev.preventDefault();
       const nombre = new FormData(ev.target).get("nombre");
       try {
-        await api.guardarHorario({ nombre, periodo: E.periodo, nrcs: nrcsSel(), origen: "manual" });
-        toast("Horario guardado");
+        const simulacion = soloSinCupo(E.ultimaValidacion);
+        await api.guardarHorario({ nombre, periodo: E.periodo, nrcs: nrcsSel(), origen: "manual", simulacion });
+        toast(simulacion ? "Simulación guardada" : "Horario guardado");
       } catch (e) {
         toast(e.message, "error");
         if (e.extra?.problemas) { E.ultimaValidacion = { valido: false, problemas: e.extra.problemas }; pintar(); }
@@ -976,11 +1006,17 @@ async function vistaClases() {
     E.ultimaValidacion = E.seleccion.length ? await api.validar(E.periodo, nrcsSel()) : null;
   }
 
+  function soloSinCupo(v) {
+    return !v?.valido && !!v?.problemas?.length && v.problemas.every((p) => p.tipo === "sin_cupo");
+  }
+
   function seleccionHtml() {
     const v = E.ultimaValidacion;
     const creditos = E.seleccion.reduce((t, s) => t + creditosDe(s.codigo), 0);
     const secciones = E.seleccion.flatMap((s) => s.secciones || []);
     return `<div class="card"><h2>Tu selección</h2>
+      <p class="arrastre-ayuda small muted">Arrastra una fila aquí o pulsa Elegir. Se respetan los horarios de la oferta.</p>
+      ${soloSinCupo(v) ? '<p class="notice">Simulación privada. Hay secciones sin cupo en el corte histórico.</p>' : ""}
       ${E.seleccion.length ? E.seleccion.map((s) => `<div class="sel-item"><div class="grow"><b>${esc(s.codigo)}</b>
         <span class="small muted">${creditosDe(s.codigo)} cr.</span><br><span class="small">${esc(s.nrcs.join(" + "))}</span>
         <ul class="small">${(s.secciones || []).map((sec) => `<li><b>NRC ${esc(sec.nrc)} · ${esc(sec.componente)}</b>
@@ -1000,7 +1036,7 @@ async function vistaClases() {
       ${v?.restricciones_sin_verificar?.length ? `<p class="small muted">Sin verificar: ${esc(v.restricciones_sin_verificar.join("; "))}</p>` : ""}
       ${calendario(bloquesDeSecciones(secciones), { compacto: true })}
       ${E.seleccion.length ? `<form id="guardar-sel" class="row"><input class="search" name="nombre" placeholder="Nombre del horario" required maxlength="60" value="Mi horario">
-        <button class="btn btn-red" ${v && !v.valido ? "disabled" : ""}>Guardar</button></form>
+        <button class="btn btn-red" ${v && !v.valido && !soloSinCupo(v) ? "disabled" : ""}>${soloSinCupo(v) ? "Guardar simulación" : "Guardar"}</button></form>
         <button class="btn btn-sm btn-ghost" id="limpiar-sel">Vaciar selección</button>` : ""}
     </div>`;
   }
@@ -1426,7 +1462,7 @@ async function vistaHorarios() {
     ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}">
       <div class="row">${h.historico ? "" : `<input type="checkbox" class="sel-comparar" value="${esc(h.id)}" aria-label="Comparar ${esc(h.nombre)}" ${comparar.includes(h.id) ? "checked" : ""}>`}
       <a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a></div>
-      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
+      <span class="small muted">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
       ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
         <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
       : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
