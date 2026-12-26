@@ -81,6 +81,7 @@ class Preferences(BaseModel):
     k: int = Field(default=10,ge=1,le=50)
 
 MESSAGES={
+    'SEMESTER_CHANGED':'El semestre cambió en otra pestaña. Recarga para ver la última versión.',
     'INVALID_INPUT':'Revisa los datos ingresados.', 'MESSAGE_TOO_LONG':'El mensaje es demasiado largo.',
     'ORIGIN':'El origen de la solicitud no está autorizado.', 'CSRF':'La solicitud no pudo verificarse; actualiza la página.',
     'TOO_MANY_ATTEMPTS':'Demasiados intentos. Espera un momento y vuelve a intentar.',

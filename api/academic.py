@@ -355,4 +355,6 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     from api import compartir, visitante
     compartir.instalar(router,engine,identity,rate_limit,service,ApiFailure,catalog_source,vercel_proxy)
     visitante.instalar(router,snapshot,service,rate_limit,generar,vercel_proxy)
+    from api import semestre
+    semestre.instalar(router,engine,identity,rate_limit,snapshot,ApiFailure)
     app.include_router(router)

@@ -165,7 +165,9 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
                 "AS nrcs FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
                 "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id WHERE h.user_id=:uid "
                 "GROUP BY h.id, s.term_id ORDER BY h.created_at"), {'uid': uid}).mappings().all()
-            extra = {}
+            semestres = {t: dict(d, revision=v) for t, v, d in c.execute(text(
+                'SELECT term_id, revision, data FROM semester_workspace WHERE user_id=:uid'), {'uid': uid})}
+            extra = {'semestres': semestres}
             if funciones.plataforma():
                 extra['planes'] = [dict(nombre=p['name'], carrera=p['career_code'], datos=p['data'],
                                         creado=p['created_at'].isoformat(), actualizado=p['updated_at'].isoformat())

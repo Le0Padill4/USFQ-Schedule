@@ -3,7 +3,8 @@ export function nuevaVisita(pedir) {
   const datos = { carrera: null, nivel: null, ingles_exonerado: 0, exoneracion_posgrado: false,
     nickname: "Visitante", onboarding_completo: false };
   let aprobadas = [], preferencias = {};
-  const horarios = new Map();
+  const horarios = new Map(), semestres = new Map();
+  const semestre = (t) => structuredClone(semestres.get(t) ?? {revision:0, eventos:[], asistencias:[], metas:[]});
   const simular = (operacion, extra = {}, signal) => {
     const { carrera, nivel, ingles_exonerado, exoneracion_posgrado } = datos;
     return pedir("POST", "/api/v1/visitor/" + operacion,
@@ -21,6 +22,7 @@ export function nuevaVisita(pedir) {
       return {
         perfil: { carrera, nivel, ingles_exonerado, exoneracion_posgrado, onboarding_completo: true },
         aprobadas: [...aprobadas], preferencias: structuredClone(preferencias),
+        ...(semestres.size ? {semestres:structuredClone(Object.fromEntries(semestres))} : {}),
         horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion }) =>
           ({ nombre: nombre.trim(), origen, periodo, nrcs: [...nrcs], ...(simulacion ? { simulacion: true } : {}) })),
       };
@@ -50,6 +52,12 @@ export function nuevaVisita(pedir) {
     adminEstado: async () => ({ admin: false }),
     preferencias: async () => preferencias,
     guardarPreferencias: async (p) => { preferencias = p; return p; },
+    semestre: async (t) => semestre(t),
+    guardarSemestre: async (t, datos) => {
+      if (datos.revision !== semestre(t).revision) throw Object.assign(new Error("Revisa el semestre."), {estado:409});
+      semestres.set(t, structuredClone({...datos, revision:datos.revision + 1}));
+      return semestre(t);
+    },
     horarios: async () => [...horarios.values()].reverse(),
     guardarHorario: async (h) => {
       const detalle = await validar(h.periodo, h.nrcs);
@@ -111,6 +119,13 @@ export async function copiarVisita(estado, enviar, omitir = false) {
       estado.preferenciasListas = true;
     }
     if (!contiene(await leer("preferences"), preferencias)) throw new Error("Revisa las preferencias de la cuenta nueva.");
+  }
+  for (const [t, documento] of Object.entries(estado.datos.semestres ?? {})) {
+    const recurso = "semesters/" + encodeURIComponent(t);
+    const {eventos, asistencias, metas} = documento;
+    const agenda = {eventos, asistencias, metas};
+    if (!(await leer(recurso)).revision) await enviar("PUT", recurso, {...agenda, revision:0});
+    if (!contiene(await leer(recurso), agenda)) throw new Error("La agenda de la cuenta cambió. Conserva tu respaldo.");
   }
   if (horarios.length) {
     const faltantes = async () => horariosPendientes(horarios, await leer("schedules"));

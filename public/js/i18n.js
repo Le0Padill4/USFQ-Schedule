@@ -5,7 +5,7 @@
 const TEXTOS = {
   es: {
     "nav.panel": "Panel", "nav.malla": "Malla", "nav.clases": "Clases y NRC", "nav.oferta": "Oferta y docentes",
-    "nav.generar": "Generar", "nav.horarios": "Mis horarios", "nav.plan": "Mi plan", "nav.perfil": "Perfil",
+    "nav.generar": "Generar", "nav.horarios": "Mis horarios", "nav.semestre": "Mi semestre", "nav.plan": "Mi plan", "nav.perfil": "Perfil",
     "nav.admin": "Admin", "nav.secciones": "Secciones",
     "cab.salir": "Salir", "cab.subtitulo": "Planificador de horarios", "cab.tema": "Tema", "cab.idioma": "Idioma",
     "tema.sistema": "Tema: sistema", "tema.claro": "Tema: claro", "tema.oscuro": "Tema: oscuro",
@@ -33,7 +33,7 @@ const TEXTOS = {
   },
   en: {
     "nav.panel": "Dashboard", "nav.malla": "Curriculum", "nav.clases": "Classes & CRN", "nav.oferta": "Offering & faculty",
-    "nav.generar": "Generate", "nav.horarios": "My schedules", "nav.plan": "My plan", "nav.perfil": "Profile",
+    "nav.generar": "Generate", "nav.horarios": "My schedules", "nav.semestre": "My semester", "nav.plan": "My plan", "nav.perfil": "Profile",
     "nav.admin": "Admin", "nav.secciones": "Sections",
     "cab.salir": "Sign out", "cab.subtitulo": "Schedule planner", "cab.tema": "Theme", "cab.idioma": "Language",
     "tema.sistema": "Theme: system", "tema.claro": "Theme: light", "tema.oscuro": "Theme: dark",

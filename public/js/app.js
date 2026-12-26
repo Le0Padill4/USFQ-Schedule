@@ -4,6 +4,7 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
 import { pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
+import { vistaSemestre, resumenSemestre } from "./semestre.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
@@ -153,6 +154,10 @@ const RUTAS = {
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
   "/admin": () => vistaAdmin(app), "/reportar": () => vistaReportar(app, { perfil: E.perfil }),
+  "/semestre": async () => {
+    await recargarElegibilidad();
+    return vistaSemestre(app, {periodo: E.periodo, eleg: E.eleg, visitante: enVisita(), api});
+  },
   "/plan": async () => { await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg, malla: E.malla, carreras: E.carreras.carreras, progreso: E.progreso, recargar: recargarElegibilidad, visitante: enVisita() }); },
   "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
   "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
@@ -243,7 +248,7 @@ function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
-    ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
+    ["/semestre", t("nav.semestre")], ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
   if (dentro) pintarNavegacion(nav, enlaces, ruta);
   else nav.replaceChildren();
   chip.innerHTML = E.sesion
@@ -388,7 +393,8 @@ function vistaRegistro() {
       <div class="form-error" role="alert"></div>
       <p class="small muted">${t("reg.acepta")}</p>
       ${visita ? `<p id="resumen-visita">${esc(visita.perfil.carrera)} · ${visita.aprobadas.length} aprobadas ·
-        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.</p>
+        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.
+        ${visita.semestres ? "También se copiarán tu agenda, notas, metas y asistencias privadas." : ""}</p>
         <label class="check"><input id="aceptar-copia" type="checkbox"> Quiero guardar estos datos en mi cuenta nueva</label>` : ""}
       <button class="btn btn-red" type="submit" ${visita ? "disabled" : ""}>${t("reg.boton")}</button>
     </form>
@@ -627,7 +633,7 @@ function pasoAprobadas() {
 // ------------------------------------------------------------------ panel
 async function vistaPanel() {
   await recargarElegibilidad();
-  const horarios = await api.horarios();
+  const [horarios, semestre] = await Promise.all([api.horarios(), api.semestre(E.periodo).catch(() => null)]);
   const c = E.eleg.conteo;
   const cr = E.eleg.creditos;
   const pct = cr.total ? Math.round((cr.aprobados / cr.total) * 100) : 0;
@@ -656,6 +662,7 @@ async function vistaPanel() {
       <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
         <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
+    ${semestre ? resumenSemestre(semestre) : '<p role="status">No se pudo cargar la agenda. <a href="#/semestre">Reintentar</a></p>'}
     ${agenda(E.periodo)}
     <div class="panel-grid">
       <section class="card" aria-labelledby="t-periodo"><h2 id="t-periodo">${esc(E.periodoNombre || "Este período")}</h2>
@@ -691,7 +698,7 @@ async function vistaPanel() {
     <details class="card small"><summary>Reglas que no se pueden verificar</summary>
       <ul>${E.eleg.reglas_desconocidas.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>`;
   // El último horario del período, en un calendario compacto (si falla, el panel sigue igual).
-  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico)
+  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico && !h.simulacion)
     .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
   const caja = app.querySelector("#ultimo-horario");
   if (ultimo && caja) {
