@@ -83,8 +83,8 @@ export function horarioSeccion(sec) {
 
 export function cuposTexto(sec) {
   if (sec.disponibles == null) return "No disponible";
-  if (sec.cupos_desglose) return `${sec.disponibles} abiertos / ${sec.cupos} totales`;
-  return `${sec.disponibles}/${sec.cupos}`;
+  if (sec.cupos_desglose) return `${sec.disponibles} al corte / ${sec.cupos} totales (históricos)`;
+  return `${sec.disponibles}/${sec.cupos} históricos`;
 }
 
 export function docentesTexto(sec) {

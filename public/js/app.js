@@ -1,6 +1,8 @@
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
-import { api, configurada, modo } from "./api.js";
+import { leerEnlace, enlacesHorario } from "./enlaces.js";
+import { agenda, conectarAgenda } from "./fechas.js";
+import { api, configurada, modo, enVisita, iniciarVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
@@ -144,16 +146,17 @@ const creditosDe = (c) => materiaEleg(c)?.creditos ?? 0;
 
 // ------------------------------------------------------------------ navegación
 const RUTAS = {
+  "/compartido": () => leerEnlace(app),
   "/entrar": vistaEntrar, "/registro": vistaRegistro, "/onboarding": vistaOnboarding, "/panel": vistaPanel,
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
   "/admin": () => vistaAdmin(app), "/reportar": () => vistaReportar(app, { perfil: E.perfil }),
-  "/plan": async () => { if (!E.eleg) await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg }); },
+  "/plan": async () => { await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg, malla: E.malla, carreras: E.carreras.carreras, progreso: E.progreso, recargar: recargarElegibilidad, visitante: enVisita() }); },
   "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
   "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
 };
 const PUBLICAS = new Set(["/entrar", "/registro", "/recuperar"]);
-const LIBRES = new Set(["/privacidad", "/terminos"]); // con o sin sesión, sin exigir el onboarding
+const LIBRES = new Set(["/privacidad", "/terminos", "/compartido"]); // con o sin sesión, sin exigir el onboarding
 function entrarConSesion(sesion) {
   E.sesion = sesion;
   E.perfil = null;
@@ -163,7 +166,7 @@ function entrarConSesion(sesion) {
 function sesionTerminada() {
   window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
-    seleccion: [], generados: null });
+    seleccion: [], generados: null, ultimaValidacion: null });
   ir("/entrar");
 }
 
@@ -208,12 +211,14 @@ async function enrutar() {
       if (!vigente()) return;
       if (!E.perfil.onboarding_completo && ruta !== "/onboarding") return ir("/onboarding");
     }
+    if (enVisita() && ["/reportar", "/admin"].includes(rutaBase)) return ir("/perfil");
     pintarCabecera(ruta);
     app.innerHTML = cargando();
     await vista();
     if (!vigente()) return;
     vistaPintada = ruta;
     app.focus({ preventScroll: true });
+    if (rutaBase === "/panel") conectarAgenda(app);
   } catch (e) {
     if (!vigente()) return;
     console.warn(e);
@@ -225,12 +230,13 @@ async function enrutar() {
 window.addEventListener("hashchange", enrutar);
 
 function pintarCabecera(ruta) {
+  document.querySelector("#aviso-visita").hidden = !enVisita();
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
     ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
   nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
-    `<a href="#${r}" ${ruta === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
+    `<a href="#${r}" ${ruta.split("?")[0] === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
   chip.innerHTML = E.sesion
     ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
     : "";
@@ -245,7 +251,7 @@ async function salir() {
   await api.salir();
   window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
-    seleccion: [], generados: null });
+    seleccion: [], generados: null, ultimaValidacion: null });
   toast(t("toast.cerrada"));
   ir("/entrar");
 }
@@ -262,9 +268,17 @@ function pintarSinBackend() {
 
 // ------------------------------------------------------------------ cuentas
 function vistaEntrar() {
-  app.innerHTML = `<section class="auth card hero">
-    <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
-    <h1>${t("entrar.titulo")}</h1>
+  const en = document.documentElement.lang === "en";
+  app.innerHTML = `<div class="bienvenida">
+    <section class="entrada"><p class="ciclo">${esc(E.periodoNombre || E.periodo || "USFQ Schedule")}</p>
+      <h1>${en ? "Your semester," : "Tu semestre,"}<br><em>${en ? "your schedule." : "a tu ritmo."}</em></h1>
+      <p>${en ? "Explore your curriculum, compare timetables and plan your next courses." : "Explora tu malla, compara horarios y decide qué materias tomar."}</p>
+      <button type="button" class="btn btn-red" id="visitar">${en ? "Continue as a guest" : "Explorar sin cuenta"} <span aria-hidden="true">→</span></button>
+      <p class="small">${en ? "Guest plans last until you leave or reload this tab." : "La visita se borra al salir o recargar la pestaña."}</p>
+      <div class="semana-portada" aria-hidden="true">${(en ? ["M","T","W","T","F"] : ["L","M","X","J","V"]).map((d) => `<span>${d}</span>`).join("")}
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </section><section class="auth card hero">
+    <h2>${t("entrar.titulo")}</h2>
     <p class="muted">${t("entrar.aviso")}</p>
     <form id="f-entrar" class="form" novalidate>
       <label class="field">${t("campo.usuario")}<input name="usuario" autocomplete="username" required></label>
@@ -274,7 +288,8 @@ function vistaEntrar() {
     </form>
     <p class="small"><a href="#/recuperar">${t("entrar.olvide")}</a></p>
     <p class="small">${t("entrar.sin_cuenta")} <a href="#/registro">${t("entrar.crear")}</a></p>
-  </section>`;
+  </section></div>`;
+  app.querySelector("#visitar").addEventListener("click", async () => entrarConSesion(await iniciarVisita()));
   const f = app.querySelector("#f-entrar");
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -523,7 +538,7 @@ function pasoAprobadas() {
       await api.guardarPerfil({ ingles_exonerado: Number(d.get("ingles")), nivel: d.get("nivel") || null,
         exoneracion_posgrado: d.get("posgrado") === "on", onboarding_completo: true });
       await cargarPerfil();
-      toast("Progreso guardado");
+      toast(enVisita() ? "Progreso aplicado en esta pestaña" : "Progreso guardado");
       ir("/panel");
     } catch (e) {
       f.querySelector(".form-error").textContent = e.message;
@@ -546,7 +561,7 @@ async function vistaPanel() {
     ms.filter((m) => m.estado === "aprobada" || m.estado === "exonerada").reduce((t, m) => t + (m.creditos || 0), 0),
     ms.reduce((t, m) => t + (m.creditos || 0), 0)]);
   app.innerHTML = `
-    <section class="card hero">
+    <section class="card hero panel-v3">
       <h1>Hola, ${esc(E.perfil.nickname)}</h1>
       <p class="muted">${esc(carrera?.titulo || E.perfil.carrera)} · ${esc(versionMalla(E.perfil.version_malla))} · ${esc(E.periodoNombre)}</p>
       <div class="progress" aria-label="Avance en créditos"><div style="width:${pct}%"></div></div>
@@ -561,7 +576,10 @@ async function vistaPanel() {
         <a class="btn btn-ghost" href="#/clases">Armar horario a mano</a>
         <a class="btn btn-ghost" href="#/plan">Ver mi plan de carrera</a>
       </div>
+      <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
+        <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
+    ${agenda(E.periodo)}
     <div class="panel-grid">
       <section class="card" aria-labelledby="t-periodo"><h2 id="t-periodo">${esc(E.periodoNombre || "Este período")}</h2>
         ${conNrc.length ? `<p class="small muted">${conNrc.length} de tus materias disponibles tienen NRC en este período. Las primeras según tu malla:</p>
@@ -628,6 +646,8 @@ async function vistaMalla() {
         <div class="leyenda small"><span class="lg aprobada"></span>Aprobada <span class="lg habilitada"></span>Disponible
           <span class="lg bloqueada"></span>Bloqueada</div>
       </section>
+      <div class="row herramientas-malla"><a class="btn btn-ghost" href="#/plan?ver=grafo">Explorar prerrequisitos y rutas</a>
+        <a class="btn btn-ghost" href="#/plan?ver=historial">Importar aprobadas</a></div>
       <div class="malla">${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
         ${lista.map((m) => `<button class="tile ${m.estado} ${m.marcador ? "marcador" : ""}" data-c="${esc(m.codigo)}">
           <span class="code">${esc(m.codigo)}</span><span class="nom">${esc(m.nombre)}</span>
@@ -667,7 +687,7 @@ function detalleMateria(codigo, filtro, repintar) {
     <p><span class="tag ${m.estado === "bloqueada" ? "tag-red" : m.estado === "habilitada" ? "tag-black" : ""}">${esc(m.estado)}</span>
       ${m.creditos} créditos · ${esc(nombreSemestre(m.semestre))}${m.secciones_en_periodo ? ` · ${m.secciones_en_periodo} NRC en ${esc(E.periodoNombre)}` : ""}</p>
     ${m.secciones_en_periodo === 0 && !m.marcador ? `<p class="small muted">${SIN_SECCIONES}.</p>` : ""}
-    <p><strong>Requisito:</strong> ${m.requisito ? esc(m.requisito) : "ninguno"}</p>
+    <p><strong>Requisito:</strong> ${m.requisito ? esc(m.requisito) : ["no_interpretable","no_consultado"].includes(m.estado_requisito) ? "Por confirmar con coordinación" : "ninguno"}</p>
     ${m.motivo ? `<div class="notice"><strong>Motivo:</strong> ${esc(m.motivo)}.</div>` : ""}
     ${m.requisitos_externos ? `<p class="small muted">Requisitos externos a la malla: ${esc(m.requisitos_externos.join(", "))}.</p>` : ""}
     ${m.equivalencia ? `<p class="small">Equivalencia declarada: ${esc(m.equivalencia)}</p>` : ""}
@@ -876,7 +896,7 @@ async function vistaClases() {
         <button class="btn btn-sm btn-ghost" data-quitar="${esc(s.codigo)}" aria-label="Quitar ${esc(s.codigo)}">✕</button></div>`).join("")
         : `<p class="muted small">Elige una teoría en la lista para empezar.</p>`}
       <div class="total"><span>Créditos</span><span class="${creditos > 16 || (creditos && creditos < 12) ? "seats zero" : ""}">${creditos} / 12–16</span></div>
-      ${v ? (v.valido ? `<p class="ok small">✓ Sin cruces y con vinculaciones correctas. ${secciones.some((s) => s.disponibles == null) ? "Cupos por confirmar." : "Cupos según la última consulta."}</p>` :
+      ${v ? (v.valido ? `<p class="ok small">✓ Sin cruces y con vinculaciones correctas. ${secciones.some((s) => s.disponibles == null) ? "Cupos por confirmar." : "Cupos históricos, confirma la disponibilidad actual."}</p>` :
         `<ul class="problemas small">${v.problemas.map((p) => `<li><b>${esc(p.tipo.replaceAll("_", " "))}:</b> ${esc(p.mensaje)}</li>`).join("")}</ul>
         ${Object.entries(v.alternativas || {}).filter(([, a]) => a.length).map(([c, alts]) => `<div class="small alternativas"><b>${esc(c)}</b>: opciones que encajan con el resto
           ${alts.map((a) => `<button class="btn btn-sm btn-ghost" type="button" data-cambiar="${esc(c)}" data-nrcs="${esc(a.nrcs.join("+"))}">
@@ -921,7 +941,7 @@ async function vistaOferta() {
     <td>${esc(s.componente)}</td><td>${horarioSeccion(s)}</td>
     <td>${s.docentes.length ? s.docentes.map((d) => `<button type="button" class="enlace" data-docente="${esc(d)}">${esc(d)}</button>`).join(" / ")
       : `<span class="muted">${esc(docentesTexto(s))}</span>`}</td>
-    <td>${esc(cuposTexto(s))}${s.llena ? ` <span class="tag tag-red">Sin cupo</span>` : ""}</td></tr>`;
+    <td>${esc(cuposTexto(s))}${s.llena ? ` <span class="tag tag-red">Sin cupo al corte</span>` : ""}</td></tr>`;
   const tabla = (lista) => `<table class="nrc"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead>
     <tbody>${lista.map(filaSeccion).join("")}</tbody></table>`;
   const enlazarDocentes = () => res.querySelectorAll("[data-docente]").forEach((b) => b.addEventListener("click", () => {
@@ -1000,7 +1020,7 @@ async function vistaOferta() {
           `<option value="${i}" ${f.dia === String(i) ? "selected" : ""}>${d}</option>`).join("")}</select></label>
         <label class="field">Empieza en la<select id="franja-oferta"><option value="">Cualquier hora</option>${Object.entries(FRANJAS).map(([k, v]) =>
           `<option value="${k}" ${f.franja === k ? "selected" : ""}>${esc(v[2])}</option>`).join("")}</select></label>
-        <label class="check"><input type="checkbox" id="cupo-oferta" ${f.cupo ? "checked" : ""}> Solo con cupos</label>
+        <label class="check"><input type="checkbox" id="cupo-oferta" ${f.cupo ? "checked" : ""}> Solo con cupos históricos</label>
         ${enMalla.size ? `<label class="check"><input type="checkbox" id="malla-oferta" ${f.malla ? "checked" : ""}> Solo materias de mi malla</label>` : ""}
       </div>`;
       const q = filtros.querySelector("#q-oferta");
@@ -1354,16 +1374,22 @@ async function vistaHorarios() {
               <option value="60">1 hora antes</option></select></label>
             <button class="btn btn-sm btn-red">Descargar .ics</button>
           </form>
-          <p class="small muted">USFQ Schedule no conoce las fechas oficiales del período: tómalas del calendario académico de la USFQ.
+          <p class="small muted">Verifica las fechas de tu sección en el calendario oficial antes de exportar.
             Cada clase se repite semanalmente entre esas fechas (si un bloque publicado trae sus propias fechas, se usan esas);
             los feriados y las recuperaciones no se descuentan. El recordatorio es opcional: lo muestra tu propio calendario;
-            USFQ Schedule no envía notificaciones ni vigila cupos.</p>
+            no se vigilan cupos.</p>
           <div class="form-error" role="alert"></div>
         </details>
         <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>
         ${d.valido && h.periodo === E.periodo ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>
         <button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
+    if (!enVisita() && !h.historico && modo() !== "desarrollo") {
+      const compartir = document.createElement("div");
+      compartir.className = "no-print";
+      app.querySelector("#det .card").append(compartir);
+      enlacesHorario(compartir, id);
+    }
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
     app.querySelector("#editar")?.addEventListener("click", () => {
@@ -1427,7 +1453,8 @@ async function vistaPerfil() {
       <div class="row"><button class="btn btn-red">Guardar cambios</button><a class="btn btn-ghost" href="#/onboarding" id="rehacer">Revisar materias aprobadas</a></div>
     </form></section>
     <section id="seguridad" class="seccion-seguridad" aria-labelledby="t-seguridad"></section>`;
-  seccionSeguridad(app.querySelector("#seguridad"), { usuario: E.sesion.usuario, alSalir: sesionTerminada });
+  if (enVisita()) app.querySelector("#seguridad").remove();
+  else seccionSeguridad(app.querySelector("#seguridad"), { usuario: E.sesion.usuario, alSalir: sesionTerminada });
   app.querySelector("#rehacer").addEventListener("click", async (ev) => {
     ev.preventDefault();
     await api.guardarPerfil({ onboarding_completo: false });

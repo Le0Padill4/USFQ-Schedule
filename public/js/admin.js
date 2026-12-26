@@ -75,6 +75,16 @@ export async function vistaAdmin(app) {
         <div class="stat"><b>${m.planes}</b>Planes de carrera</div>
         <div class="stat stat-red"><b>${r.reportes.abierto}</b>Reportes abiertos</div>
       </div>
+      ${r.actividad ? `<h2>Actividad agregada</h2>
+      <p>${esc(r.actividad.sesiones_activas)} cuentas con sesión vigente · ${esc(r.actividad.sin_terminar)} sin terminar la bienvenida tras 24 h.</p>
+      <p class="small muted">La sesión vigente indica acceso reciente. Una bienvenida incompleta no confirma abandono.</p>
+      ${r.actividad.generaciones == null ? "" : `<p>Últimos siete días UTC, incluido hoy</p>
+      <div class="stats admin-stats">
+      <div class="stat"><b>${esc(r.actividad.generaciones)}</b>Solicitudes de horarios</div>
+      <div class="stat"><b>${esc(r.actividad.gaston)}</b>Consultas a Gastón</div>
+      <div class="stat"><b>${esc(r.actividad.proyecciones)}</b>Proyecciones</div>
+      <div class="stat"><b>${esc(r.actividad.errores)}</b>Errores del servidor</div></div>
+      <p class="small">Latencia media de las tres operaciones · ${r.actividad.media_ms == null ? "sin datos" : esc(r.actividad.media_ms)+" ms"}</p>`}` : ""}
       <h2>Configuración</h2>
       <table class="nrc"><tbody>
         <tr><th scope="row">CRON_SECRET configurado</th><td>${siNo(r.configuracion.cron_secret)}</td></tr>

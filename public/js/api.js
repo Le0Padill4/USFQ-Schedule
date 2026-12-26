@@ -1,6 +1,15 @@
 // Cliente de la API (docs/contratos_paa.md). La sesión es una cookie HttpOnly de la API:
 // esta capa nunca ve ni guarda contraseñas o tokens. Solo conserva el token CSRF en memoria.
 
+import { nuevaVisita } from "./visitante.js";
+let visita = null;
+export const enVisita = () => visita !== null;
+export function iniciarVisita() {
+  csrf = null;
+  visita = nuevaVisita(pedir);
+  return visita.sesion();
+}
+
 const CONFIG = window.USFQ_CONFIG || { apiBase: null };
 let csrf = null;
 
@@ -18,7 +27,7 @@ export const modo = () => CONFIG.modo || "produccion";
 
 async function pedir(metodo, ruta, cuerpo, { signal } = {}) {
   if (!configurada()) throw new ErrorApi(0, "NO_BACKEND", "El backend todavía no está configurado.");
-  const opciones = { method: metodo, credentials: "include", headers: { Accept: "application/json" }, signal };
+  const opciones = { method: metodo, credentials: enVisita() ? "omit" : "include", headers: { Accept: "application/json" }, signal };
   if (cuerpo !== undefined) {
     opciones.headers["Content-Type"] = "application/json";
     opciones.body = JSON.stringify(cuerpo);
@@ -49,7 +58,10 @@ const q = (params) => {
   return t ? "?" + t : "";
 };
 
-export const api = {
+const cuenta = {
+  compartir: (id) => pedir("POST", "/api/v1/me/schedules/" + encodeURIComponent(id) + "/share"),
+  revocar: (id) => pedir("DELETE", "/api/v1/me/schedules/" + encodeURIComponent(id) + "/share"),
+  compartido: (token) => pedir("POST", "/api/v1/shared-schedules", { token }),
   async sesion() {
     try {
       const s = await pedir("GET", "/api/v1/auth/session");
@@ -129,3 +141,16 @@ export const api = {
     return { ...s, codigos_restantes: r.codigos_restantes };
   },
 };
+
+
+// Solo las operaciones explícitamente públicas se comparten entre visita y cuenta.
+const publicas = new Set(["carreras", "malla", "oferta", "profesores", "componentes", "preguntasAsistente",
+  "preguntarAsistente", "compartido", "cohorte", "cohortes", "cobertura"]);
+export const api = new Proxy(cuenta, {
+  get(obj, clave) {
+    if (!visita || publicas.has(clave)) return obj[clave];
+    if (clave === "salir") return async () => { visita = null; };
+    if (Object.hasOwn(visita, clave)) return visita[clave];
+    return async () => { throw new ErrorApi(403, "VISITA", "Inicia sesión para usar esta función."); };
+  },
+});
