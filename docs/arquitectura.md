@@ -1,104 +1,168 @@
-# Arquitectura — USFQ Schedule (v1.0 y evolución integral)
+# Arquitectura de USFQ Schedule v3.0
 
-> **Evolución integral (13 de diciembre de 2026, PR #65 a #70; #65 fusionado, el resto abierto).** La arquitectura de capas no cambió.
-> Lo que se añadió en cada bloque está en [Evolución por bloques](#evolución-por-bloques).
+La aplicación sirve el frontend y FastAPI en el mismo origen HTTPS de Vercel. PostgreSQL en
+Supabase mantiene el catálogo versionado, las cuentas y los recursos persistentes. El MCP se
+ejecuta en un proceso local separado. El [manual](manual_v3.md) describe las funciones del estudiante
+y [la referencia REST](api.md) detalla qué datos cruzan cada interfaz.
 
 ## Visión general
 
 ```mermaid
 flowchart TB
-  subgraph Cliente
-    W[Web: public/<br/>HTML, CSS y JS, módulos ES]
-    GW[Gastón: public/js/asistente.js]
+  subgraph Navegador
+    WEB["Web y PWA · módulos ES"]
+    LOCAL["GPA, CSV, grafo, simulaciones e iCalendar"]
+    VIS["Visita en memoria"]
+    WEB --> LOCAL
+    WEB --> VIS
   end
-  subgraph Borde
-    PX[Caddy en Compose / Vercel en producción<br/>HTTPS, mismo origen]
+  subgraph Vercel
+    CDN["Contenido estático de public/"]
+    API["FastAPI · main.py y api/"]
+    G["Gastón · reglas y fuentes"]
   end
-  subgraph Aplicación
-    API[FastAPI: api/app.py y api/academic.py<br/>sesión, CSRF, Origin, límites, validación]
-    SA[ServicioAcademico: services/academico.py<br/>elegibilidad, vínculos, restricciones, generación]
-    AS[Gastón: services/asistente/<br/>reglas, FAQ BM25, contexto ligero,<br/>guía de carreras y planificador]
-    DOM[Dominio: domain/<br/>grafo curricular, AVL, índice NRC, CSP + B&B, heap Top-K]
-    MCP[Servidor MCP: servidor_mcp/<br/>stdio, 12 herramientas de solo lectura]
+  subgraph Motor
+    SA["ServicioAcademico y proyección de carrera"]
+    DOM["Grafo Y/O, AVL, índice NRC, CSP y branch and bound"]
+    SA --> DOM
   end
-  subgraph Datos
-    REPO[CatalogRepository: persistence/repository.py]
-    IMP[Importador: persistence/catalog_import.py e import_cli]
-    PG[(PostgreSQL 16<br/>snapshots del catálogo y datos de usuario)]
+  subgraph Persistencia
+    REPO["CatalogRepository"]
+    PG[("PostgreSQL · usfq_schedule_private")]
+    IMP["Importador autorizado"]
+    IMP --> PG
+    REPO --> PG
   end
-  W --> PX --> API
-  GW --> PX
-  API --> SA --> DOM
-  API --> AS --> SA
-  API --> REPO --> PG
-  MCP --> REPO
+  MCP["Proceso local MCP · stdio"]
+  CDN --> WEB
+  WEB --> API
+  VIS --> API
+  API --> G --> SA
+  API --> SA
+  API --> REPO
+  API --> PG
   MCP --> SA
-  IMP --> PG
+  MCP --> REPO
 ```
+
+El motor es una biblioteca Python que corre dentro de FastAPI o del proceso MCP. El diagrama muestra
+dependencias de código. No hace falta operar otro servicio de cálculo.
 
 ## Capas y responsabilidades
 
-| Capa | Carpeta | Responsabilidad | No hace |
-|---|---|---|---|
-| Frontend | `public/` | Pantallas (login, onboarding multicarrera, panel, malla, clases y NRC, oferta y docentes, generador, mis horarios, perfil), calendario y exportación `.ics`, Gastón, sistema de diseño con tokens; muestra siempre texto plano (`textContent`) o HTML escapado | No decide reglas académicas: todo lo calcula la API |
-| API | `api/` | Rutas REST `/api/v1`, autenticación, sesión, CSRF, Origin, límites de intentos y de generación, validación con Pydantic (`extra='forbid'`) y errores uniformes | No contiene reglas de prerrequisitos ni de horarios |
-| Servicios | `services/` | `ServicioAcademico` (elegibilidad, prerrequisitos, oferta, componentes «Agrupado con», restricciones, 0 créditos y generación) y Gastón (`services/asistente/`) | No accede a la base de datos |
-| Dominio | `domain/` | Estructuras y algoritmos de Estructuras de Datos: `curriculum_graph` (DAG y reglas Y/O), `course_index` (AVL e índice de NRC, conflictos) y `scheduling` (CSP, branch and bound, heap Top-K, puntaje) | No depende de web ni de base de datos. No se modificó en PAA. |
-| Repositorios | `persistence/` | Migraciones Alembic, importador transaccional con validación de procedencia y privacidad, `CatalogRepository` (snapshot publicado por fuente y período) | No aplica reglas académicas |
-| Base de datos | PostgreSQL 16 | Snapshots del catálogo (malla y oferta) y datos de usuario (cuentas, sesiones, progreso, preferencias, horarios) | — |
-| MCP | `servidor_mcp/` | Herramientas de lectura con esquemas JSON validados y su propio rol de lectura | No escribe, no ejecuta SQL arbitrario, no conoce usuarios |
-
-## Patrón de diseño
-
-**Backend: arquitectura en capas con Service Layer y Repository.**
-- **Service Layer:** `ServicioAcademico` (`services/academico.py`) es la única puerta a las reglas académicas. La API, Gastón y el MCP lo usan, así que ninguno repite reglas ni algoritmos.
-- **Repository:** `CatalogRepository` (`persistence/repository.py`) encapsula el SQL del catálogo. Los servicios no acceden a la base de datos.
-- **Dependencias hacia el dominio:** `domain/` no depende de la web, de la API ni de la base de datos, como en una arquitectura limpia. Los modelos de entrada y salida de la API son de Pydantic y no se filtran al dominio.
-
-**Frontend: equivalente a MVVM sin framework.**
-
-| Rol de MVVM | Dónde está | Qué hace |
+| Componente | Responsabilidad | Límite |
 |---|---|---|
-| Modelo (acceso a datos) | `public/js/api.js` | Es el único módulo que llama a `fetch` contra `/api/v1`, con la cookie de sesión y el token CSRF |
-| ViewModel (estado de la vista) | Objeto `E` y funciones `cargarBase`, `cargarPerfil` y `cargarOferta` de `public/js/app.js` | Pide los datos a la API y los deja listos para las vistas, sin calcular reglas académicas |
-| Vista | Funciones `vista*` de `app.js` (`vistaMalla`, `vistaClases`, `vistaGenerar`, etc.) y utilidades de `public/js/ui.js` | Pintan el estado con `textContent` y envían las acciones del usuario |
-
-El enrutador (`RUTAS` y el evento `hashchange`) elige la vista. A diferencia de un MVVM con framework, no hay enlace de datos automático: cada vista se vuelve a pintar al cambiar de ruta o tras una acción.
+| `public/js/app.js`, `ui.js`, `api.js` | Rutas por fragmento, estado de la vista, formularios, calendario y cliente HTTP | El navegador carece de credenciales de PostgreSQL |
+| `public/js/visitante.js`, `estudios.js`, `academico.js` | Simulación temporal, lectura del CSV, GPA, grafo, auditoría y escenarios académicos | Las notas permanecen en la vista. Guardar progreso exige una acción explícita |
+| `api/app.py` y módulos de rutas | Sesión, origen, CSRF, límites, validación de modelos, operaciones por propietario y administración | La identidad del titular procede de la sesión. Los permisos administrativos se verifican en el servidor |
+| `services/` | Elegibilidad, restricciones, oferta, componentes, generación, planes, cohortes y respuestas de Gastón | Reutiliza datos del catálogo seleccionado sin abrir conexiones a PostgreSQL |
+| `domain/` | Grafo curricular, índices de cursos y NRC, resolución de restricciones, ordenación de resultados | Independiente de HTTP, Pydantic y PostgreSQL |
+| `persistence/` | Importación, lectura y almacenamiento de versiones, migraciones y permisos | El rol de importación es independiente del rol de la API |
+| `servidor_mcp/` | 12 operaciones académicas de lectura con esquemas cerrados | Sin acceso a tablas de cuentas, escritura, SQL arbitrario ni transporte remoto habilitado |
 
 ## Cómo se relacionan
 
-1. **Lectura del catálogo.** `CatalogRepository.published_snapshot(término, fuente)` elige el snapshot publicado, y `service_catalog_snapshot(id)` construye el `ServicioAcademico` a partir de ese snapshot.
-   - **FastAPI** lo hace por cada petición académica.
-   - **Gastón** usa ese mismo servicio, porque lo crea la ruta del asistente.
-   - **El servidor MCP** repite el procedimiento con el rol `usfq_mcp_lectura`.
+### Catálogo, versiones y cobertura
 
-   Así, la API, Gastón y el MCP responden con el **mismo snapshot**.
-2. **Datos personales.** El progreso, las preferencias y los horarios se leen con la identidad de la **sesión**, nunca con un `user_id` del cliente. El contexto de Gastón se arma en el servidor (`contexto_desde_perfil`).
-3. **Escritura.** Solo la API escribe, y solo en las tablas de usuario. El catálogo lo escribe exclusivamente el importador, en una transacción que publica un snapshot nuevo y retira el anterior. Si el conteo esperado no coincide, no se publica nada.
-4. **Generación.** La API valida la entrada y limita la concurrencia (2 generaciones a la vez y 5 por minuto por usuario). `ServicioAcademico` adapta las materias de 0 créditos y los componentes, y el dominio ejecuta el CSP con presupuesto. El puntaje se firma con HMAC para que el cliente no pueda alterarlo al guardar.
+La fuente y el período configurados seleccionan la publicación. Cada `catalog_snapshot` enlaza una
+oferta con una versión de `curriculum_snapshot`. La API vuelve a consultar qué publicación está activa.
+La caché por proceso conserva como máximo dos catálogos identificados por conexión, id y huella del
+contenido. Ocho cerrojos coordinan su construcción para evitar recalcular la misma entrada en solicitudes
+concurrentes. Los grafos de cada carrera se construyen bajo demanda. La caché no contiene perfiles.
 
-## Decisiones técnicas y justificación
+La importación valida procedencia, estructura, conteos y carreras en uso antes de publicar. Para actualizar
+mallas se reutiliza la oferta autorizada, sin extraer secciones ni docentes de nuevo. El importador crea
+versiones en una transacción. Un administrador puede activar una versión preparada o restaurar una retirada
+mediante una función de base con comprobación de rol y auditoría. Los horarios conservan la referencia
+a su publicación. Si solo cambia la malla y la oferta sigue siendo equivalente, la API lo reconoce mediante
+`offer_digest`.
 
-| Decisión | Por qué | Alternativa descartada |
-|---|---|---|
-| Web app en lugar de Flutter | El enunciado recomienda Flutter por continuidad, pero acepta otra pila justificada. El motor y las reglas ya estaban en Python. Ya existía una interfaz web en HTML y JavaScript (`31dfc45`). El estudiante la usa desde el navegador, sin instalar nada. Playwright la verifica de extremo a extremo en el CI (`u4-e2e-real.yml` y `i3-web.yml`). | Flutter, web o móvil: habría que reescribir la interfaz en Dart y añadir otra cadena de herramientas y un paso de compilación. El backend en Python habría seguido igual. |
-| Python en la API y en el motor | El motor de Estructuras de Datos ya era Python, así que la API lo reutiliza sin traducir reglas | Un backend en otro lenguaje habría duplicado reglas |
-| FastAPI + Pydantic | Validación declarativa, `extra='forbid'` y tipado | Flask sin validación integrada |
-| Frontend sin framework | Sin paso de compilación y servible por nginx, FastAPI o Vercel. El README histórico mencionaba Next.js/TypeScript, pero **no se usó**. | Next.js: más dependencias sin beneficio para el alcance |
-| PostgreSQL con snapshots inmutables | Una publicación nueva no rompe los horarios guardados (quedan como históricos) y se puede auditar qué catálogo respondió | Sobrescribir la oferta en sitio |
-| Importador como único escritor del catálogo | La procedencia y la privacidad se validan en un solo lugar; la API no puede alterar la oferta | Carga desde la API |
-| Modo `authorized` y `synthetic` | El entorno funcional usa datos reales; el CI y las pruebas, fixtures sintéticos, sin mezclarlos | Un solo catálogo (el error real de usar el sintético en producción se corrigió en #61) |
-| Gastón sin modelo de lenguaje | No envía datos a terceros, no inventa y es comprobable con pruebas deterministas | Un LLM de pago |
-| MCP por stdio con rol propio | Funciona con agentes locales sin abrir puertos; el rol solo lee 2 tablas | HTTP remoto sin autenticación (deshabilitado) |
-| Docker Compose aislado | Todo el sistema se ejecuta gratis y es reproducible; solo el proxy publica un puerto, en loopback | Depender de Vercel o Supabase para probar |
-| Vercel + Supabase en producción | Despliegue gratuito administrado por I2 | Servidor propio expuesto a Internet |
+La [verificación del 26 de diciembre](evidencias/catalogo_v3_2026-12-26.md) encontró 70 códigos únicos
+y pudo contrastar 66 mallas y 1 031 códigos de materia. Las cuatro páginas inaccesibles quedan pendientes.
+La versión por carrera se calcula sobre contenido curricular y se distingue de la fecha de descarga.
+Para identificar una cohorte se necesita una asociación documentada. Mientras falte se informa
+`sin_confirmar`. La cobertura histórica cuenta códigos concretos con secciones y excluye casillas.
+Un NRC registrado puede estar lleno o tener restricciones. Más detalles en [Catálogo](catalogo_v3.md).
+
+### Cuenta, visitante y planificación
+
+Una cuenta conserva su progreso, preferencias, horarios y escenarios. La API carga la identidad de
+la cookie de sesión y verifica la propiedad del recurso. La importación aditiva confirma en el navegador
+los códigos de materias antes de enviarlos. El servidor bloquea el perfil, vuelve a validar carrera y
+códigos e inserta el lote sin reemplazar equivalencias. Al pasar a otra carrera en el catálogo autorizado
+se conserva el historial ajeno a la nueva malla.
+
+En una visita la web omite credenciales y mantiene las elecciones en memoria. Las solicitudes
+`/visitor/*` llevan un perfil académico mínimo a los mismos servicios de elegibilidad, proyección,
+validación y generación. El servidor no guarda un perfil de visitante. Salir o recargar la página descarta
+la simulación. Los límites de frecuencia y contadores agregados siguen siendo aplicables.
+
+La [proyección de Mi plan](estudios_v3.md) usa `services/plan_carrera.py`. Guardar un escenario conserva
+sus parámetros y notas de texto. Al abrirlo se vuelve a calcular con el progreso actual. El navegador
+construye el grafo, simula el GPA y compara cambios de carrera, doble carrera y los dos minor documentados.
+Se distinguen las cadenas obligatorias de las alternativas. Una equivalencia sugerida, una hipótesis sobre
+una regla dudosa o una proyección de finalización requieren confirmación institucional.
+
+### Generación y comparación
+
+El servicio combina teoría, ejercicio y laboratorio antes de buscar horarios. Si un filtro retira todos los
+NRC de un componente, no recomienda el resto por separado. Se aplican límites de créditos, horarios,
+bloques personales, NRC fijados o excluidos y preferencias. En branch and bound cada opción tiene una
+máscara de minutos semanales. La intersección detecta cruces sin redondear los intervalos. El heap
+mantiene los mejores resultados. Las pruebas diferenciales contrastan la búsqueda con backtracking
+y la enumeración independiente por fuerza bruta.
+
+La respuesta distingue una búsqueda completa de una parcial por tiempo o nodos. El estudiante puede
+comparar el principal y sus respaldos o excluir un NRC y repetir la consulta. Guardar vuelve a validar
+los componentes y comprueba el puntaje firmado cuando corresponde. Las recomendaciones no reservan
+cupos. Consulta los [resultados del benchmark y sus límites](motor_v3.md).
+
+### Compartir, agenda y uso sin conexión
+
+El propietario puede emitir una credencial de lectura por horario guardado, sustituirla o revocarla.
+`api/compartir.py` valida la huella y la fecha de expiración y usa la publicación guardada. La vista
+compartida solo recibe período, códigos de materia, NRC, componentes, días y horas. El enlace dura
+siete días y cualquiera que lo reciba puede reenviarlo.
+
+`public/js/fechas.js` presenta seis fechas del semestre regular de grado 202620 con enlace a la fuente.
+El recordatorio al abrir el panel es opcional. El navegador genera el archivo de calendario con una
+alarma un día antes y el calendario del usuario gestiona su recepción. La exportación de clases permite
+indicar el intervalo correspondiente al estudiante. El service worker conserva recursos estáticos
+públicos y excluye las respuestas de la API. La interfaz sin red no sustituye el catálogo conectado.
+
+### Gastón y MCP
+
+[Gastón](asistente.md) combina reglas deterministas, preguntas frecuentes, fuentes y herramientas del
+motor. El contexto del mensaje puede referirse a una materia o carrera anterior. Solo la sesión aporta
+el progreso personal del servidor. En la vista del GPA, una consulta directa puede leer los promedios
+que ya calculó el navegador. No se ha activado un proveedor de modelos de lenguaje.
+
+El [MCP](mcp.md) usa el mismo motor, la fuente y el período que configure su operador. PostgreSQL solo
+le permite leer publicaciones vigentes y las mallas correspondientes. Con archivos de prueba se usa el
+catálogo sintético. Las consultas personalizadas usan un perfil sintético por defecto. En un proceso
+stdio dedicado, el estudiante puede suministrar un resumen privado mínimo. Ese proceso rechaza cambios
+de perfil por herramienta.
+
+### Administración y actividad
+
+El panel verifica `app_role`. Permite revisar versiones, validar importaciones en seco, examinar reportes
+y consultar acciones de administración. La tabla `daily_activity` suma solicitudes, milisegundos y errores
+por día UTC y tipo. El panel combina siete días con recuentos actuales de sesiones vigentes, bienvenida
+incompleta, horarios y planes. Las carreras con menos de cinco perfiles se agrupan. La
+[referencia de métricas](api.md#administración-y-reportes) explica los denominadores y sus límites.
+La auditoría de intervenciones administrativas se guarda aparte e identifica al administrador.
 
 ## Despliegue
 
-- **Compose (`compose.u4.yml`):**
-  - servicios: `postgres`, `migrate`, `importer` (montaje de solo lectura), `api`, `frontend` (nginx), `proxy` (Caddy con TLS interno) y `mcp` (perfil opcional);
-  - redes `backend` y `web` internas; PostgreSQL no publica puertos.
-- **Producción:** Vercel ejecuta `api/main.py` (`NullPool`, IP del cliente detrás del proxy de Vercel) contra Supabase PostgreSQL. La configuración y los secretos de producción son responsabilidad de I2.
+Vercel distribuye `public/` y ejecuta `main.py`, que importa `api/main.py`. La función usa
+`NullPool` y el rol `usfq_schedule_api` para acceder al esquema privado. La revisión
+`0007_plataforma` habilita recuperación, planes, reportes y administración. La
+`0008_enlaces_actividad` agrega enlaces, métricas e índices. Las migraciones son manuales. El MCP
+no forma parte de la función pública. Docker Compose se reserva para pruebas y desarrollo.
+
+Las pruebas con PostgreSQL local caracterizan la implementación en las condiciones medidas. La capacidad
+y el costo efectivos de Vercel y Supabase dependen de la configuración y el uso de cada entorno.
+Consulta [operación](despliegue.md), [seguridad](seguridad.md) y [pruebas de carga](infraestructura_v3.md).
 
 ## Evolución por bloques
 
@@ -111,18 +175,9 @@ El enrutador (`RUTAS` y el evento `hashchange`) elige la vista. A diferencia de 
 | B5 UX/UI | #69 | Web | Tokens y componentes (`docs/sistema_diseno.md`), onboarding con búsqueda, panel, «Oferta y docentes», `.ics` (`public/js/ics.js`), estados de error y sin conexión, accesibilidad. Sin framework y sin cambios de backend |
 | Flujo y documentación | #70 | Pruebas, docs | E2E del flujo completo e informe consolidado ([`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md)) |
 
-Lo que se mantuvo:
-- **Datos y contexto:** la API, Gastón y el MCP leen el mismo snapshot, y el contexto personal de la web sale solo de la sesión.
-  El MCP usa perfiles sintéticos por defecto. Un proceso stdio dedicado admite un [resumen local
-  voluntario](mcp.md#resumen-personal-voluntario-en-un-proceso-dedicado) sin consultar las tablas de usuarios.
-- **Escritura del catálogo:** solo la hace el importador.
-- **Sin servicios de pago:** no hay un modelo de lenguaje ni otros servicios de pago.
+La tabla recoge los antecedentes de diciembre. Las reglas actuales de v3 se describen arriba.
 
 ## Referencias
 
-- [`api.md`](api.md): rutas REST.
-- [`CONTRATOS_INTEGRACION.md`](CONTRATOS_INTEGRACION.md), [`contratos_paa.md`](contratos_paa.md) y [`contratos_asistente.md`](contratos_asistente.md): contratos.
-- [`u2_importacion.md`](u2_importacion.md): importación.
-- [`u4_integracion_real.md`](u4_integracion_real.md): integración con el backend real.
-- [`mcp.md`](mcp.md), [`asistente.md`](asistente.md) y [`seguridad.md`](seguridad.md).
-- [`motor_operaciones.md`](motor_operaciones.md): estructuras y algoritmos del dominio.
+- [Contrato de integración](CONTRATOS_INTEGRACION.md), [asistente](contratos_asistente.md) y [motor](motor_operaciones.md).
+- [Importación](u2_importacion.md), [integración local](u4_integracion_real.md) y [privacidad de docentes](privacidad_docentes.md).

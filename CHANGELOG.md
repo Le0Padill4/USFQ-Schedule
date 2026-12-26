@@ -1,0 +1,18 @@
+# Historial de cambios
+
+## v3.0 · Planificación académica
+
+- Se habilitaron recuperación por códigos, escenarios, reportes y administración. Se corrigió la detección de plataforma al arrancar una instancia.
+- Las 66 mallas tienen control de cambios y cobertura histórica por carrera. El cotejo actualizó una alternativa de Ciencias en 1ARM y conservó los 1.181 NRC autorizados.
+- Mi plan incorpora grafo de dependencias, ruta crítica, auditoría orientativa, CSV revisable, GPA local y simulaciones de cambio, doble carrera y dos minors documentados.
+- El generador incorpora prioridades, bloqueos semanales, respaldos y sustitución de NRC. El motor contrasta los cruces optimizados con la referencia exhaustiva.
+- Gastón ofrece orientación determinista. El servidor MCP local admite 12 herramientas de lectura. La transferencia del progreso requiere una exportación explícita.
+- Se puede explorar sin cuenta, compartir horarios con caducidad y revocación, y elegir avisos para el semestre regular 202620.
+- El panel muestra actividad agregada. La migración 0008 añade índices, enlaces y recuentos diarios con RLS. Se amplió CI con auditorías de dependencias, secretos, accesibilidad y restauración de PostgreSQL.
+
+Consulta el [manual](docs/manual_v3.md), las [notas de la versión](docs/entrega/release_v3.0.md)
+y la [verificación de mallas](docs/evidencias/catalogo_v3_2026-12-26.md).
+
+## v2.0
+
+[Resumen de diciembre y límites de la entrega anterior](docs/entrega/release_v2.0.md).
