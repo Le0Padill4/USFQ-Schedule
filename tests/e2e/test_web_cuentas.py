@@ -147,6 +147,17 @@ def main() -> int:
             expect(page.locator(".course .code", has_text="ESL 0005")).to_have_count(0)
             page.fill("#buscar", "MAT 1201")
             fila = page.locator("button[data-elegir]").first
+            destino = page.locator("#panel-sel")
+            destino.evaluate("""x => {
+                const dataTransfer = new DataTransfer();
+                dataTransfer.setData('text/plain', '1001');
+                x.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles:true}));
+            }""")
+            expect(destino.locator(".sel-item")).to_have_count(0)
+            fila.locator("xpath=ancestor::tr").drag_to(destino)
+            expect(destino).to_contain_text("+")
+            page.click("#panel-sel [data-quitar]")
+            expect(destino.locator(".sel-item")).to_have_count(0)
             fila.click()
             expect(page.locator("#panel-sel")).to_contain_text("+")
             elegidos = page.locator("#panel-sel .sel-item .small").nth(1).inner_text()

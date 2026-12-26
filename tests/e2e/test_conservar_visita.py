@@ -28,6 +28,15 @@ def prueba(b, base):
     page.goto(base)
     page.click("#visitar")
     elegir(page)
+    page.click("#nav-mas")
+    page.click('nav a[href="#/semestre"]')
+    page.click("#sm-agregar")
+    form = page.locator("#sm-form")
+    form.locator('[name=titulo]').fill("Actividad privada")
+    form.locator('[name=hora]').fill("17:30")
+    form.locator('[name=fecha]').fill("2027-03-20")
+    form.locator('[type=submit]').click()
+    expect(page.locator(".sm-fila")).to_have_count(1)
     page.click('nav a[href="#/generar"]')
     page.check("input[name=gaps]")
     page.click("#guardar-pref")
@@ -56,6 +65,11 @@ def prueba(b, base):
     page.click("#reintentar-copia")
     expect(page.get_by_role("heading", name="Hola, Demo")).to_be_visible()
     assert len(altas) == len(grabados) == 1
+    semestres = page.request.get(base+"/api/v1/me/export").json()["semestres"]
+    assert len(semestres) == 1
+    agenda = next(iter(semestres.values()))
+    assert agenda["revision"] == 1 and len(agenda["eventos"]) == 1
+    assert agenda["eventos"][0]["titulo"] == "Actividad privada"
     assert page.request.get(base+"/api/v1/me/preferences").json()["minimize_gaps"]
     assert len(page.request.get(base+"/api/v1/me/passed-courses").json()["aprobadas"]) == 3
     assert len(page.request.get(base+"/api/v1/me/schedules").json()) == 1
