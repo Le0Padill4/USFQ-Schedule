@@ -306,3 +306,19 @@ sesión del propietario y CSRF. POST /api/v1/shared-schedules resuelve un token 
 La respuesta solo lleva período y bloques públicos. La medición agregada de actividad está reservada al
 administrador. Las métricas no contienen textos, identificadores ni direcciones. El contrato de producción
 mantiene la oferta histórica y la separación de las bases de preview.
+
+## v3 · Simulaciones, Gastón y MCP
+
+- La generación admite dos campos opcionales para una búsqueda. `excluidos` contiene como máximo 30 NRC
+  del período que se simulan retirados. `franjas_bloqueadas` admite hasta 28 intervalos no vacíos
+  `{dia: 0..6, inicio: "HH:MM", fin: "HH:MM"}`. El motivo personal nunca sale del navegador.
+  No se omiten componentes después de filtrar secciones. Un conjunto de NRC fijados debe caber
+  en la misma combinación de la materia. La primera recomendación es la principal y las demás son
+  alternativas ordenadas. El desglose por puntaje y la vigencia histórica acompañan la respuesta.
+- Gastón usa las rutas permitidas `#/plan?ver=` para GPA, carreras, auditoría, grafo e historial. El
+  promedio calculado solo se lee en la pestaña del estudiante. Las simulaciones de carrera se basan
+  en coincidencias de códigos concretos entre mallas, sin homologación implícita.
+- MCP mantiene las ocho operaciones anteriores y añade `get_progress`, `audit_graduation`,
+  `compare_schedules` y `plan_semesters`. Un perfil real solo se habilita si el estudiante entrega
+  explícitamente un archivo local mínimo al iniciar un proceso stdio dedicado. Ninguna herramienta
+  acepta identificadores, rutas, acceso a estados de otros usuarios ni operaciones de escritura.

@@ -1040,17 +1040,25 @@ async function vistaGenerar() {
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
     <p class="muted small">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.
-      Usa materias disponibles, componentes vinculados y los cupos de la última consulta. Los cupos sin publicar quedan por confirmar.</p>
+      Compara opciones compatibles con tu avance. Los cupos son históricos, sin información en tiempo real.</p>
+    <p class="small">Una materia prioritaria suma tres veces los puntos de una opcional. Una obligatoria debe estar en cada resultado.</p>
     <form id="f-gen">
       <h3>Materias</h3>
       ${disponibles.length ? `<div class="tabla-materias">${disponibles.map((m) => `<label class="check">
         <select name="m:${esc(m.codigo)}" aria-label="Uso de ${esc(m.codigo)}"><option value="">—</option><option value="req">Obligatoria</option>
-          <option value="opt">Opcional</option></select>
+          <option value="opt">Opcional</option><option value="alta">Prioritaria</option></select>
         <span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}</span><span class="cr">${m.creditos} cr. · sem. ${esc(m.semestre)}</span></label>`).join("")}</div>`
         : vacio("No tienes materias disponibles con NRC en este período.")}
       <p class="small muted">Las materias de 0 créditos (p. ej. inglés) ocupan su horario pero no suman créditos.</p>
       <p class="small muted">Si no marcas ninguna, el motor propone hasta 5 de los semestres más bajos.</p>
+      <fieldset class="field"><legend>Bloques personales</legend>
+        <p class="small muted">Reserva tiempo sin clases. El motivo se queda aquí y los bloques solo se usan para esta búsqueda.</p>
+        <div id="franjas-personales"></div>
+        <div><button type="button" class="btn btn-sm btn-ghost" id="agregar-franja">Añadir bloque</button></div>
+      </fieldset>
       <div class="grid-form">
+        <label class="field">Simular sin estos NRC<input name="excluidos" class="search" placeholder="Separados por comas" maxlength="300">
+          <span class="small muted">Excluye hasta 30 secciones del período sin cambiar tus horarios guardados.</span></label>
         <label class="field">NRC fijados<input name="fijados" placeholder="p. ej. 4348, 4090" class="search"></label>
         <label class="field">Profesores preferidos<input name="pref" list="dl-prof" class="search" value="${esc((pref.profesores_preferidos || []).join("; "))}" placeholder="Separados por ;"></label>
         <label class="field">Profesores preferidos: cómo usarlos<select name="modo_pref">${MODOS}</select>
@@ -1087,6 +1095,26 @@ async function vistaGenerar() {
     </form></section>
     <section id="resultados"></section>`;
   const f = app.querySelector("#f-gen");
+  const franjas = f.querySelector("#franjas-personales");
+  const agregar = f.querySelector("#agregar-franja");
+  agregar.addEventListener("click", () => {
+    const fila = document.createElement("div");
+    fila.className = "grid-form";
+    fila.innerHTML = `<label class="field">Actividad<select data-tipo>
+      <option>Trabajo</option><option>Deporte</option><option>Transporte</option><option>Otra</option></select></label>
+      <label class="field">Día<select data-dia>${DIAS.map((d, i) => `<option value="${i}">${d}</option>`).join("")}</select></label>
+      <label class="field">Desde<input type="time" required data-inicio></label>
+      <label class="field">Hasta<input type="time" required data-fin></label>
+      <button class="btn btn-sm btn-ghost" type="button">Quitar bloque</button>`;
+    const desde = fila.querySelector("[data-inicio]");
+    const hasta = fila.querySelector("[data-fin]");
+    fila.addEventListener("input", () => hasta.setCustomValidity(desde.value && hasta.value && desde.value >= hasta.value
+      ? "El final del bloque debe ser posterior al inicio." : ""));
+    fila.querySelector("button").addEventListener("click", () => { fila.remove(); agregar.disabled = false; agregar.focus(); });
+    franjas.append(fila);
+    agregar.disabled = franjas.children.length >= 28;
+    fila.querySelector("select").focus();
+  });
   const leer = () => {
     const d = new FormData(f);
     const rango = (lista) => lista.flatMap((k) => [0, 1, 2, 3, 4].map((dia) => ({ dia, inicio: FRANJAS[k][0], fin: FRANJAS[k][1] })));
@@ -1100,6 +1128,11 @@ async function vistaGenerar() {
     };
     // Opciones de esta búsqueda (no se guardan como preferencias).
     const extra = {
+      franjas_bloqueadas: [...franjas.children].map((fila) => ({
+        dia: Number(fila.querySelector("[data-dia]").value), inicio: fila.querySelector("[data-inicio]").value,
+        fin: fila.querySelector("[data-fin]").value,
+      })),
+      excluidos: String(d.get("excluidos") || "").split(/[\s,;]+/).filter(Boolean),
       hora_entrada: d.get("hora_entrada") || null, hora_salida: d.get("hora_salida") || null,
       modo_horario: d.get("modo_horario"), diversidad: d.get("diversidad") === "on",
       incluir_llenas: d.get("incluir_llenas") === "on",
@@ -1108,7 +1141,7 @@ async function vistaGenerar() {
     const requeridas = [], opcionales = [];
     for (const [k, v] of d.entries()) {
       if (!k.startsWith("m:") || !v) continue;
-      (v === "req" ? requeridas : opcionales).push(v === "req" ? k.slice(2) : [k.slice(2), 1]);
+      (v === "req" ? requeridas : opcionales).push(v === "req" ? k.slice(2) : [k.slice(2), v === "alta" ? 3 : 1]);
     }
     const fijados = String(d.get("fijados") || "").split(/[\s,;]+/).filter(Boolean);
     return { p, solicitud: { periodo: E.periodo, requeridas, opcionales, fijados, metodo: d.get("metodo"), ...p, ...extra } };
@@ -1125,10 +1158,10 @@ async function vistaGenerar() {
     if ("modo_profesores" in cambios) { poner("modo_pref", cambios.modo_profesores.preferidos); poner("modo_evit", cambios.modo_profesores.evitar); }
     if ("fijados" in cambios) poner("fijados", cambios.fijados.join(", "));
     if ("requeridas" in cambios) {
-      const opc = new Set((cambios.opcionales || []).map((o) => o[0]));
+      const opc = new Map(cambios.opcionales || []);
       f.querySelectorAll('select[name^="m:"]').forEach((sel) => {
         const c = sel.name.slice(2);
-        sel.value = cambios.requeridas.includes(c) ? "req" : opc.has(c) ? "opt" : sel.value === "req" ? "opt" : sel.value;
+        sel.value = cambios.requeridas.includes(c) ? "req" : opc.has(c) ? (opc.get(c) === 3 ? "alta" : "opt") : sel.value === "req" ? "opt" : sel.value;
       });
     }
   };
@@ -1151,7 +1184,9 @@ async function vistaGenerar() {
     const reloj = setInterval(() => { const t = res.querySelector("#transcurrido"); if (t) t.textContent = `${Math.round((Date.now() - inicio) / 1000)} s`; }, 500);
     res.querySelector("#cancelar").addEventListener("click", () => control.abort());
     try {
-      E.generados = await api.generar(solicitud, control.signal);
+      const respuesta = await api.generar(solicitud, control.signal);
+      if (!f.isConnected) return;
+      E.generados = respuesta;
       pintarResultados(res);
     } catch (e) {
       res.innerHTML = e.codigo === "CANCELLED"
@@ -1174,9 +1209,13 @@ function pintarResultados(res) {
   res.innerHTML = `<div class="card"><div class="row between"><h2>Resultados</h2>
       <span class="tag ${g.estado === "optimo" ? "tag-black" : "tag-red"}">${g.estado === "optimo" ? "Óptimos verificados" : "Resultados parciales"}</span></div>
     <p class="small muted">${esc(g.estado_descripcion)}${g.sugeridas ? " El motor eligió las materias porque no marcaste ninguna." : ""}</p>
+    <p class="small">${esc(g.aviso_oferta || "Los cupos son históricos.")} ${g.consultado ? "Consulta del catálogo · " + esc(g.consultado) : ""}</p>
+    ${g.excluidos?.length ? `<p class="notice">Simulación sin los NRC ${esc(g.excluidos.join(", "))}.</p>` : ""}
+    ${g.horarios.length > 1 ? `<button type="button" class="btn btn-ghost" id="comparar-generados"
+      aria-expanded="false" aria-controls="comparacion-generados">Comparar principal y ${g.horarios.length > 2 ? "dos respaldos" : "respaldo"}</button>` : ""}
     ${sinOpc.length ? `<div class="notice small"><strong>Materias sin opciones válidas:</strong><ul>${sinOpc.map(([c, m]) =>
       `<li>${esc(c)}: ${m.sin_secciones ? SIN_SECCIONES.toLowerCase() : m.vinculacion === "desconocida" ? "vinculación de componentes no publicada" :
-        `${m.llenas?.length || 0} NRC llenos, ${m.sin_horario?.length || 0} sin horario, ${m.restringidas?.length || 0} restringidos, ${m.profesor_evitado?.length || 0} con profesor evitado`}</li>`).join("")}</ul></div>` : ""}
+        `${m.faltan_componentes?.length ? "Falta " + esc(m.faltan_componentes.join(", ")) + ". " : ""}${m.llenas?.length || 0} NRC llenos en la consulta histórica, ${m.sin_horario?.length || 0} sin horario, ${m.restringidas?.length || 0} restringidos, ${m.profesor_evitado?.length || 0} con profesor evitado`}</li>`).join("")}</ul></div>` : ""}
     ${g.restricciones_sin_verificar?.length ? `<details class="small"><summary>Restricciones sin verificar (${g.restricciones_sin_verificar.length})</summary>
       <ul>${g.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>Revisa estas restricciones en la fuente académica antes de inscribirte.</p></details>` : ""}
     ${g.diversidad ? `<p class="small notice">${esc(g.diversidad.descripcion)}</p>` : ""}
@@ -1187,7 +1226,9 @@ function pintarResultados(res) {
           <button class="btn btn-sm btn-red" type="button" data-sugerencia="${esc(x.id)}">Aplicar y buscar</button></li>`).join("")}</ul>`
         : `<p class="small muted">Ningún cambio de una sola condición alcanza${g.sugerencias_completas ? "" : " (se probaron solo algunas por tiempo)"}: prueba con menos materias obligatorias o más días.</p>`}`}
   </div>
+  <div id="comparacion-generados" hidden></div>
   ${g.horarios.map((h) => `<article class="card resultado">
+    <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
     <div class="row between"><h3>#${h.posicion} · ${h.puntaje} puntos · ${h.creditos} créditos</h3>
       <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">Guardar</button>
       <button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button></div></div>
@@ -1197,10 +1238,37 @@ function pintarResultados(res) {
       ${h.profesores_preferidos.length ? `<li>Profesores preferidos: ${esc(h.profesores_preferidos.join(", "))}</li>` : ""}</ul>
     <table class="nrc"><thead><tr><th>Materia</th><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
     ${h.materias.flatMap((m) => m.secciones.map((s, i) => `<tr><td>${i === 0 ? `<b>${esc(m.codigo)}</b> ${esc(m.nombre)}` : `<span class="small muted">↳ ${esc(s.componente)}</span>`}</td>
-      <td class="num">${esc(s.nrc)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`)).join("")}
+      <td class="num">${esc(s.nrc)} <button type="button" class="btn btn-sm btn-ghost" data-sustituir="${esc(s.nrc)}"
+        data-pos="${h.posicion}" aria-label="Preparar sustitución de NRC ${esc(s.nrc)}">Sustituir</button></td>
+      <td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`)).join("")}
     </tbody></table>
     ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
   </article>`).join("")}`;
+  res.querySelector("#comparar-generados")?.addEventListener("click", (e) => {
+    const caja = res.querySelector("#comparacion-generados");
+    caja.hidden = !caja.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!caja.hidden));
+    if (!caja.hidden) {
+      caja.innerHTML = comparacionHtml(g.horarios.slice(0, 3).map((h, i) => ({
+        nombre: i === 0 ? "Principal" : "Respaldo " + i,
+        detalle: { creditos: h.creditos, secciones: h.materias.flatMap((m) => m.secciones) },
+      })), {});
+      caja.scrollIntoView({ block: "nearest" });
+    }
+  });
+  res.querySelectorAll("[data-sustituir]").forEach((b) => b.addEventListener("click", () => {
+    const h = g.horarios.find((x) => x.posicion === Number(b.dataset.pos));
+    const f = app.querySelector("#f-gen");
+    const codigos = new Set(h.materias.map((m) => m.codigo));
+    const nrc = b.dataset.sustituir;
+    const excluidos = new Set([...f.elements.excluidos.value.split(/[\s,;]+/).filter(Boolean), nrc]);
+    if (excluidos.size > 30) return toast("Puedes excluir hasta 30 secciones.", "error");
+    f.elements.excluidos.value = [...excluidos].join(", ");
+    f.elements.fijados.value = f.elements.fijados.value.split(/[\s,;]+/).filter((n) => h.nrcs.includes(n) && !excluidos.has(n)).join(", ");
+    f.querySelectorAll('select[name^="m:"]').forEach((sel) => { sel.value = codigos.has(sel.name.slice(2)) ? "req" : ""; });
+    f.elements.excluidos.focus();
+    toast("Se mantendrán las materias de esta opción. Revisa las condiciones y pulsa Generar.");
+  }));
   res.querySelectorAll("[data-sugerencia]").forEach((b) => b.addEventListener("click", () => {
     const sug = (g.sugerencias || []).find((x) => x.id === b.dataset.sugerencia);
     if (sug && E.aplicarSugerencia) E.aplicarSugerencia(sug);

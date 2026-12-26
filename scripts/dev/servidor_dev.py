@@ -334,11 +334,12 @@ class Api:
             c = dict(u["preferencias"])
             c.update(cuerpo or {})
             pref = {k: c[k] for k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges",
-                                      "avoided_ranges") if k in c and c[k] not in (None, [], False)}
+                                      "avoided_ranges") if c.get(k) is not None}
             return 200, self.s.generar_horarios(
                 str(c.get("periodo", self.periodo_actual)), perfil["carrera"], u["aprobadas"],
                 requeridas=c.get("requeridas", []), opcionales=[tuple(x) if isinstance(x, list) else x
                                                                  for x in c.get("opcionales", [])],
+                excluidos=c.get("excluidos", []), franjas_bloqueadas=c.get("franjas_bloqueadas", []),
                 fijados=c.get("fijados", []), dias_bloqueados=c.get("dias_bloqueados", []),
                 preferencias=pref, profesores_preferidos=c.get("profesores_preferidos"),
                 profesores_evitar=c.get("profesores_evitar"), creditos_min=int(c.get("creditos_min", 12)),

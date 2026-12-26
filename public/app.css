@@ -305,3 +305,21 @@ a:hover { color: var(--red); }
   .segmentado button { flex: 1; }
 }
 @media print { .saltar, .banda, .no-print { display: none !important; } }
+
+/* Cada fila conserva sus encabezados y el botón de sustitución al reducir el ancho. */
+@media screen and (max-width: 720px) {
+  .resultado table.nrc { white-space: normal; overflow: visible; }
+  .resultado table.nrc thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .resultado table.nrc tbody { display: block; }
+  .resultado table.nrc tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 5px 10px;
+    padding-block: 13px; border-top: 1px solid var(--line);
+  }
+  .resultado table.nrc td { display: block; padding: 0; border: none; overflow-wrap: anywhere; }
+  .resultado table.nrc td:first-child { grid-column: 1 / -1; }
+  .resultado table.nrc td.num { grid-row: 2 / span 3; grid-column: 2; text-align: right; }
+  .resultado table.nrc td.num::before { content: "NRC "; }
+  .resultado table.nrc [data-sustituir] { display: block; margin: 5px 0 0 auto; min-height: 36px; }
+  .resultado table.nrc td:nth-child(4), .resultado table.nrc td:last-child { font-size: .8rem; color: var(--muted); }
+  .resultado table.nrc td:last-child::before { content: "Cupos históricos · "; }
+}
