@@ -1,3 +1,4 @@
+import { montarArbol, selectorVista } from "./arbol.js";
 import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
@@ -741,11 +742,14 @@ async function vistaMalla() {
   await recargarElegibilidad();
   const filtro = new URLSearchParams(location.hash.split("?")[1] || "").get("f") || "todas";
   let consulta = "";
+  const vista = { arbol: false, raiz: null, abiertas: new Set() };
   const pintar = (f, enfocar = null) => {
     const ms = E.eleg.materias.filter((m) => f === "todas" || m.estado === f);
     app.innerHTML = `
       <section class="card"><div class="row between"><div><h1>Malla curricular</h1>
-        <p class="muted small">Toca una materia para ver su requisito o editar tu progreso. La elegibilidad la recalcula el motor.</p></div>
+        <p class="muted small">${vista.arbol ? "Elige una materia y despliega sus requisitos. Toca su nombre para revisar tu avance." :
+          "Toca una materia para ver su requisito o editar tu progreso. La elegibilidad la recalcula el motor."}</p>
+        ${selectorVista(vista.arbol)}</div>
         <div class="chips" role="group" aria-label="Filtrar por estado">${[["todas", "Todas"], ["aprobada", "Aprobadas"], ["habilitada", "Disponibles"],
           ["bloqueada", "Bloqueadas"]].map(([k, t]) => `<button type="button" class="chip ${f === k ? "on" : ""}" data-f="${k}"
           aria-pressed="${f === k}">${t} <span>${k === "todas" ? E.eleg.materias.length : E.eleg.conteo[k]}</span></button>`).join("")}</div></div>
@@ -755,40 +759,74 @@ async function vistaMalla() {
         <div class="leyenda small"><span class="lg aprobada"></span>Aprobada <span class="lg habilitada"></span>Disponible
           <span class="lg bloqueada"></span>Bloqueada</div>
       </section>
+      <section id="arbol-malla" aria-label="Árbol de prerrequisitos" ${vista.arbol ? "" : "hidden"}></section>
       ${coberturaMalla(E.malla, E.eleg, E.periodo)}
       <div class="row herramientas-malla"><a class="btn btn-ghost" href="#/plan?ver=grafo">Explorar prerrequisitos y rutas</a>
         <a class="btn btn-ghost" href="#/plan?ver=historial">Importar aprobadas</a></div>
-      <div class="malla">${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
+      <div class="malla" id="malla-semestres" ${vista.arbol ? "hidden" : ""}>${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
         ${lista.map((m) => `<button class="tile ${m.estado} ${m.marcador ? "marcador" : ""}" data-c="${esc(m.codigo)}">
           <span class="code">${esc(m.codigo)}</span><span class="nom">${esc(m.nombre)}</span>
           <span class="est">${m.estado === "habilitada" ? "Disponible" : m.estado === "aprobada" ? (m.origen === "equivalencia" ? "Equivalencia" : "Aprobada") : m.estado === "bloqueada" ? "Bloqueada" : m.estado === "exonerada" ? "Exonerada" : "Desconocida"}</span></button>`).join("")}
       </div>`).join("") || vacio("No hay materias con este filtro.")}</div>
       <p class="estado-vacio" id="malla-vacia" hidden>Ninguna materia coincide con la búsqueda.</p>
       <div id="detalle"></div>`;
-    app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => pintar(b.dataset.f)));
+    app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
+      pintar(b.dataset.f);
+      app.querySelector("[data-f][aria-pressed=true]").focus({preventScroll: true});
+    }));
     app.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => detalleMateria(b.dataset.c, f, pintar)));
     instalarCohortes(app);
     const buscar = app.querySelector("#buscar-malla");
+    for (const id of ["vista-semestres", "vista-arbol"]) {
+      app.querySelector("#" + id).onclick = () => {
+        if (vista.arbol === (id === "vista-arbol")) return;
+        vista.arbol = id === "vista-arbol";
+        pintar(f);
+        app.querySelector("#" + id).focus({preventScroll: true});
+      };
+    }
+    const arbol = app.querySelector("#arbol-malla");
+    const detalle = app.querySelector("#detalle");
+    if (vista.arbol) arbol.after(app.querySelector("#malla-vacia"), detalle);
+    const actualizar = vista.arbol && montarArbol(arbol, E.malla, E.eleg, vista,
+      (codigo, boton) => detalleMateria(codigo, f, pintar, boton),
+      codigo => {
+        vista.raiz = codigo;
+        vista.abiertas.clear();
+        consulta = "";
+        pintar("todas");
+        app.querySelector("#arbol-raiz").focus();
+      });
     const filtrar = () => {
       consulta = buscar.value.trim();
-      let visibles = 0;
+      const visibles = [];
       app.querySelectorAll(".semcol").forEach((col) => {
         let n = 0;
-        col.querySelectorAll("[data-c]").forEach((t) => { t.hidden = !coincide(t.textContent, consulta); if (!t.hidden) n += 1; });
+        col.querySelectorAll("[data-c]").forEach((t) => {
+          t.hidden = !coincide(t.textContent, consulta);
+          if (!t.hidden) { n += 1; visibles.push(t.dataset.c); }
+        });
         col.hidden = n === 0;
-        visibles += n;
       });
-      app.querySelector("#conteo-malla").textContent = consulta ? `${visibles} materias coinciden` : "";
-      app.querySelector("#malla-vacia").hidden = visibles > 0 || !ms.length;
+      app.querySelector("#conteo-malla").textContent = consulta ? `${visibles.length} materias coinciden` : "";
+      app.querySelector("#malla-vacia").hidden = visibles.length > 0 || (!vista.arbol && !ms.length);
+      if (vista.arbol) {
+        detalle.replaceChildren();
+        actualizar(visibles);
+      }
     };
     buscar.addEventListener("input", filtrar);
     filtrar();
-    if (enfocar) app.querySelector(`[data-c="${CSS.escape(enfocar)}"]`)?.focus();
+    if (enfocar) {
+      const atributo = vista.arbol ? "data-detalle-arbol" : "data-c";
+      const boton = app.querySelector(`[${atributo}="${CSS.escape(enfocar)}"]`);
+      (boton?.getClientRects().length ? boton : buscar).focus();
+    }
   };
   pintar(filtro);
 }
 
-function detalleMateria(codigo, filtro, repintar) {
+function detalleMateria(codigo, filtro, repintar, origen = null) {
   const m = materiaEleg(codigo);
   const aprobadas = new Set(E.progreso.aprobadas);
   const eq = E.progreso.equivalencias || {};
@@ -818,7 +856,7 @@ function detalleMateria(codigo, filtro, repintar) {
   };
   const cerrar = () => {
     box.innerHTML = "";
-    app.querySelector(`[data-c="${CSS.escape(codigo)}"]`)?.focus();
+    (origen || app.querySelector(`[data-c="${CSS.escape(codigo)}"]`))?.focus();
   };
   box.querySelector("[data-cerrar]").addEventListener("click", cerrar);
   box.querySelector(".drawer").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.preventDefault(); cerrar(); } });
@@ -831,7 +869,7 @@ function detalleMateria(codigo, filtro, repintar) {
     ev.preventDefault();
     guardar([...aprobadas].filter((c) => c !== codigo), { ...eq, [codigo]: new FormData(ev.target).get("eq") });
   });
-  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  box.scrollIntoView({ block: "nearest" });
   box.querySelector("#det-t").focus({ preventScroll: true });
 }
 

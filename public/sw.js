@@ -5,6 +5,7 @@
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
 const VERSION = "usfq-schedule-v4.0-gaston-arbol";
 const ESTATICOS = [
+  "arbol.css", "js/arbol-datos.js", "js/arbol.js",
   "amigos.css", "js/amigos.js", "proxima-clase.css", "js/proxima-clase.js",
   "semestre.css", "js/semestre-calculos.js", "js/semestre.js",
   "movil-academico.css",
