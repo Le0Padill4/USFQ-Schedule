@@ -832,6 +832,44 @@ function detalleMateria(codigo, filtro, repintar) {
 }
 
 // ------------------------------------------------------------------ clases y constructor manual
+// No reconstruir las vistas al girar el teléfono: conserva la selección y los ajustes.
+const movilHorarios = window.matchMedia("(max-width: 720px)");
+function prepararAtajos() {
+  // La lista accesible ya contiene las mismas clases ordenadas por día y hora.
+  if (movilHorarios.matches) {
+    for (const cal of app.querySelectorAll(":is(#panel-sel,#resultados,#det) .cal:not(:has(.h-agenda))")) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "btn btn-ghost no-print h-agenda";
+      boton.dataset.movilHorarios = "";
+      boton.textContent = "Ver por día";
+      boton.addEventListener("click", () => {
+        const agenda = cal.classList.toggle("h-por-dia");
+        boton.textContent = agenda ? "Ver semana" : "Ver por día";
+        cal.scrollLeft = 0;
+      });
+      cal.addEventListener("keydown", e => {
+        if (!movilHorarios.matches || e.target !== cal || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const dia = cal.querySelector(".week .col")?.offsetWidth;
+        if (!dia || cal.scrollWidth <= cal.clientWidth) return;
+        e.preventDefault();
+        cal.scrollLeft += e.key === "ArrowRight" ? dia : -dia;
+      });
+      cal.querySelector("figcaption").append(boton);
+    }
+  }
+  for (const elemento of app.querySelectorAll("[data-movil-horarios]")) elemento.hidden = !movilHorarios.matches;
+}
+movilHorarios.addEventListener("change", prepararAtajos);
+app.addEventListener("click", e => {
+  const boton = e.target.closest("[data-salto-horario]");
+  if (!boton) return;
+  const destino = document.getElementById(boton.dataset.saltoHorario);
+  destino?.focus({ preventScroll: true });
+  destino?.scrollIntoView({ block: "center" });
+});
+
 async function vistaClases() {
   await recargarElegibilidad();
   await cargarOferta();
@@ -859,9 +897,15 @@ async function vistaClases() {
             <input class="search" id="buscar-prof" placeholder="Filtrar por profesor" value="${esc(profesor)}" aria-label="Filtrar por profesor">
             <label class="check"><input type="checkbox" id="ver-bloq" ${verBloqueadas ? "checked" : ""}> Mostrar bloqueadas</label>
           </div></div>
+        <div class="atajos-horario" data-movil-horarios hidden>
+          <button type="button" class="btn btn-ghost" data-salto-horario="buscar">Buscar</button>
+          <button type="button" class="btn btn-red" id="ir-seleccion" data-salto-horario="titulo-seleccion">
+            Ver selección · ${E.seleccion.length}</button>
+        </div>
         ${materias.map((m) => cursoHtml(m, porCodigo.get(m.codigo) || [])).join("") || vacio("No hay materias con estos filtros.")}
       </section>
       <aside class="sticky" id="panel-sel">${seleccionHtml()}</aside></div>`;
+    prepararAtajos();
     const b = app.querySelector("#buscar");
     b.addEventListener("input", () => { texto = b.value.toLowerCase(); pintarConFoco("#buscar"); });
     const bp = app.querySelector("#buscar-prof");
@@ -1026,7 +1070,9 @@ async function vistaClases() {
     const v = E.ultimaValidacion;
     const creditos = E.seleccion.reduce((t, s) => t + creditosDe(s.codigo), 0);
     const secciones = E.seleccion.flatMap((s) => s.secciones || []);
-    return `<div class="card"><h2>Tu selección</h2>
+    return `<div class="card"><h2 id="titulo-seleccion" tabindex="-1">Tu selección</h2>
+      <button type="button" id="volver-clases" class="btn btn-ghost" data-movil-horarios hidden
+        data-salto-horario="buscar">Volver a clases</button>
       <p class="arrastre-ayuda small muted">Arrastra una fila aquí o pulsa Elegir. Se respetan los horarios de la oferta.</p>
       ${soloSinCupo(v) ? '<p class="notice">Simulación privada. Hay secciones sin cupo en el corte histórico.</p>' : ""}
       ${E.seleccion.length ? E.seleccion.map((s) => `<div class="sel-item"><div class="grow"><b>${esc(s.codigo)}</b>
@@ -1202,11 +1248,16 @@ async function vistaGenerar() {
   const profes = await api.profesores(E.periodo);
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
-    <p class="muted small">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.
+    <p class="muted small"><span class="detalle-motor">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.</span>
       Compara opciones compatibles con tu avance. Los cupos son históricos, sin información en tiempo real.</p>
     <p class="small">Una materia prioritaria suma tres veces los puntos de una opcional. Una obligatoria debe estar en cada resultado.</p>
     <form id="f-gen">
-      <h3>Materias</h3>
+      <div class="atajos-horario" data-movil-horarios hidden>
+        <button type="button" class="btn btn-ghost" data-salto-horario="titulo-materias">Materias</button>
+        <button type="button" class="btn btn-ghost" id="ir-ajustes" data-salto-horario="agregar-franja">Ajustes</button>
+        <button type="button" class="btn btn-red" id="ir-generar" data-salto-horario="btn-generar">Ir al final</button>
+      </div>
+      <h3 id="titulo-materias" tabindex="-1">Materias</h3>
       ${disponibles.length ? `<div class="tabla-materias">${disponibles.map((m) => `<label class="check">
         <select name="m:${esc(m.codigo)}" aria-label="Uso de ${esc(m.codigo)}"><option value="">—</option><option value="req">Obligatoria</option>
           <option value="opt">Opcional</option><option value="alta">Prioritaria</option></select>
@@ -1220,6 +1271,7 @@ async function vistaGenerar() {
         <div><button type="button" class="btn btn-sm btn-ghost" id="agregar-franja">Añadir bloque</button></div>
       </fieldset>
       <div class="grid-form">
+        <h3 data-movil-horarios hidden>Secciones y docentes</h3>
         <label class="field">Simular sin estos NRC<input name="excluidos" class="search" placeholder="Separados por comas" maxlength="300">
           <span class="small muted">Excluye hasta 30 secciones del período sin cambiar tus horarios guardados.</span></label>
         <label class="field">NRC fijados<input name="fijados" placeholder="p. ej. 4348, 4090" class="search"></label>
@@ -1229,6 +1281,7 @@ async function vistaGenerar() {
         <label class="field">Profesores a evitar<input name="evit" list="dl-prof" class="search" value="${esc((pref.profesores_evitar || []).join("; "))}" placeholder="Separados por ;"></label>
         <label class="field">Profesores a evitar: cómo usarlos<select name="modo_evit">${MODOS}</select>
           <span class="small muted">Obligatorio: nunca sus paralelos. Preferencia: restan puntos.</span></label>
+        <h3 data-movil-horarios hidden>Disponibilidad</h3>
         <label class="field">Hora de entrada (desde)<input type="time" name="hora_entrada" step="300"></label>
         <label class="field">Hora de salida (hasta)<input type="time" name="hora_salida" step="300"></label>
         <label class="field">Entrada y salida: cómo usarlas<select name="modo_horario">${MODOS}</select></label>
@@ -1244,6 +1297,7 @@ async function vistaGenerar() {
         <fieldset class="field"><legend>Optimizar</legend>
           <label class="small"><input type="checkbox" name="gaps" ${pref.minimize_gaps ? "checked" : ""}> Menos huecos</label>
           <label class="small"><input type="checkbox" name="days" ${pref.minimize_days ? "checked" : ""}> Menos días de clase</label></fieldset>
+        <h3 data-movil-horarios hidden>Carga y resultados</h3>
         <label class="field">Créditos mínimos<input type="number" name="cmin" min="12" max="16" value="${pref.creditos_min ?? 12}"></label>
         <label class="field">Créditos máximos<input type="number" name="cmax" min="12" max="16" value="${pref.creditos_max ?? 16}"></label>
         <label class="field">Cantidad de horarios<input type="number" name="k" min="1" max="20" value="${pref.k ?? 5}"></label>
@@ -1258,6 +1312,7 @@ async function vistaGenerar() {
     </form></section>
     <section id="resultados"></section>`;
   const f = app.querySelector("#f-gen");
+  prepararAtajos();
   const franjas = f.querySelector("#franjas-personales");
   const agregar = f.querySelector("#agregar-franja");
   agregar.addEventListener("click", () => {
@@ -1418,6 +1473,7 @@ function pintarResultados(res) {
     </tbody></table>
     ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
   </article>`).join("")}`;
+  prepararAtajos();
   res.querySelector("#comparar-generados")?.addEventListener("click", (e) => {
     const caja = res.querySelector("#comparacion-generados");
     caja.hidden = !caja.hidden;
@@ -1427,6 +1483,7 @@ function pintarResultados(res) {
         nombre: i === 0 ? "Principal" : "Respaldo " + i,
         detalle: { creditos: h.creditos, secciones: h.materias.flatMap((m) => m.secciones) },
       })), {});
+      prepararAtajos();
       caja.scrollIntoView({ block: "nearest" });
     }
   });
@@ -1495,6 +1552,7 @@ async function vistaHorarios() {
       const [horarios, pref] = await Promise.all([Promise.all(comparar.slice(0, 3).map((x) => api.horario(x))),
         api.preferencias().catch(() => ({}))]);
       app.querySelector("#det").innerHTML = comparacionHtml(horarios, pref);
+      prepararAtajos();
     } catch (e) {
       app.querySelector("#det").innerHTML = errorHtml(e);
     }
@@ -1545,6 +1603,7 @@ async function vistaHorarios() {
       enlacesHorario(compartir, id);
     }
     if (!h.historico && !h.simulacion && modo() !== "desarrollo") compararConAmigo(app.querySelector("#det .card"), h);
+    prepararAtajos();
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
     app.querySelector("#editar")?.addEventListener("click", () => {

@@ -1,0 +1,265 @@
+/* Generar, constructor y horarios guardados. El calendario conserva su propia escala temporal. */
+@media screen and (max-width: 720px) {
+  :is(section:has(> #f-gen), #resultados, .grid-2:has(> #panel-sel, > #det)) {
+    --h-acento: var(--link, var(--red-dark));
+    --h-margen: clamp(12px, 4vw, 16px);
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Aplicar el color también al texto al cambiar de tema durante una rotación. */
+  :root[data-tema] :where(section:has(> #f-gen), #resultados, .grid-2:has(> #panel-sel, > #det))
+    :where(h1,h2,h3, .field, .check, p:not([class]), p.small:not(.muted,.notice,.ok), .nrc td:not(.muted)) {
+    color: var(--ink);
+  }
+  :is(section:has(> #f-gen), #resultados .card, .grid-2:has(> #panel-sel, > #det) .card) {
+    padding: var(--h-margen);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+    min-width: 0;
+    margin-bottom: var(--s-3);
+  }
+  :is(section:has(> #f-gen), .grid-2:has(> #panel-sel, > #det)) h1 {
+    font-size: clamp(22px, 6.3vw, 26px);
+    line-height: 1.12;
+    text-wrap: balance;
+    letter-spacing: -.035em;
+    margin-block: 2px var(--s-3);
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) :is(button,.btn,select,
+    input:not([type=checkbox]),summary) {
+    min-height: var(--touch);
+    max-width: 100%;
+    min-width: 0;
+    border-radius: 11px;
+    scroll-margin-block: 68px;
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) :is(input:not([type=checkbox]),select) {
+    font-size: 16px;
+    color: var(--ink);
+    background-color: var(--paper);
+    border: 1px solid var(--line-strong);
+    padding: var(--s-2);
+    width: 100%;
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) select { height: var(--touch); }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) .btn {
+    font-weight: 650;
+    font-size: var(--fs-md);
+    padding: 9px 12px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) .btn-ghost {
+    border-color: var(--line-strong);
+    color: var(--ink);
+    background: var(--paper);
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) .btn:active:enabled {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) .row { gap: var(--s-2); }
+  :is(#f-gen, #resultados, .grid-2:has(> #panel-sel, > #det)) .small { line-height: 1.42; }
+  :is(#f-gen, .grid-2:has(> #panel-sel)) .atajos-horario {
+    position: sticky; top: 0; z-index: 3;
+    display: flex; align-items: center; gap: var(--s-2);
+    background: var(--paper);
+    padding-block: var(--s-2);
+    margin-bottom: var(--s-3);
+    border-block: 1px solid var(--line);
+  }
+  :is(#f-gen, .grid-2:has(> #panel-sel)) .atajos-horario button {
+    flex: 1 0 auto; padding-inline: var(--s-2);
+  }
+  .grid-2:has(> #panel-sel) .atajos-horario {
+    padding-inline: var(--s-2); border: 1px solid var(--line); border-radius: 16px;
+  }
+
+  /* El nombre puede usar todo el ancho. El selector queda alineado a la derecha. */
+  section:has(> #f-gen) .detalle-motor {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  #f-gen h3 {
+    font-size: 18px; line-height: 1.25; letter-spacing: -.02em;
+    margin: 0; scroll-margin-top: 80px;
+  }
+  #f-gen .tabla-materias { margin: var(--s-2) 0 var(--s-3); gap: 0; }
+  #f-gen .tabla-materias .check {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(120px, 41%);
+    gap: 3px 8px; align-items: center; padding: 11px var(--s-2);
+    border: none; border-top: 1px solid var(--line); border-radius: 0;
+    font-size: var(--fs-md); line-height: 1.35;
+  }
+  #f-gen .tabla-materias .check:has(option:checked:not([value=""])) {
+    background: var(--red-soft); box-shadow: inset 3px 0 var(--red);
+  }
+  #f-gen .tabla-materias .code {
+    min-width: 0; font-size: var(--fs-base); font-weight: 750; color: var(--ink);
+  }
+  #f-gen .tabla-materias .cr { grid-row: 2; margin-left: 0; }
+  #f-gen .tabla-materias .check > select { grid-area: 1 / 2 / 3 / 3; padding-inline: 5px; }
+  #f-gen .tabla-materias .check > span:not(.code,.cr) { grid-column: 1 / -1; }
+  #f-gen .field { margin: 0; gap: var(--s-2); font-size: var(--fs-md); font-weight: 600; }
+  #f-gen .field .small { font-weight: 400; }
+  #f-gen fieldset.field {
+    padding: var(--s-3); border-radius: 14px; min-inline-size: 0;
+    background: var(--bg); border: 1px solid var(--line);
+  }
+  #f-gen fieldset legend { padding-inline: var(--s-1); font-size: 15px; font-weight: 700; }
+  #f-gen fieldset :is(button, label) { width: 100%; }
+  #f-gen .grid-form {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: var(--s-4) var(--s-2); margin-block: var(--s-4);
+  }
+  #f-gen .grid-form > * { grid-column: 1 / -1; min-width: 0; }
+  #f-gen .grid-form > h3 { border-top: 1px solid var(--line); padding-top: var(--s-4); }
+  #f-gen .grid-form > label:has(:is([name=cmin],[name=cmax],[name=hora_entrada],[name=hora_salida])) {
+    grid-column: auto; justify-content: space-between;
+  }
+  #franjas-personales .grid-form > label.field {
+    display: flex; flex-direction: column; align-items: stretch;
+    grid-column: auto; padding: 0; min-width: 0;
+  }
+  #franjas-personales .grid-form { margin: var(--s-1) 0 var(--s-3); padding-top: var(--s-2); border-top: 1px solid var(--line); }
+  #f-gen fieldset .small:has(input[type=checkbox]) {
+    min-height: var(--touch); display: flex; align-items: center; gap: var(--s-2);
+    font-size: var(--fs-md); border: 1px solid var(--line); border-radius: 10px;
+    padding: var(--s-2); background: var(--paper);
+  }
+  #f-gen fieldset .small:has(input:checked) { border-color: var(--red); background: var(--red-soft); }
+  #f-gen fieldset .row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+  #f-gen fieldset .row .small { padding-inline: var(--s-1); justify-content: center; }
+  #f-gen input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--red); flex: none; }
+  #f-gen > .row button, #resultados #comparar-generados { width: 100%; }
+  #f-gen #btn-generar { font-size: var(--fs-base); min-height: 50px; }
+  #resultados .resultado > .tag { padding: 5px 10px; margin-bottom: var(--s-2); font-size: 12px; }
+  #resultados .resultado > .tag-black { border-color: transparent; color: var(--h-acento); background: var(--red-soft); }
+  #resultados .resultado > .row { margin-bottom: var(--s-3); }
+  #resultados .resultado .row h3 { margin: 0; font-size: 18px; line-height: 1.3; }
+  #resultados .resultado .row .row { width: 100%; }
+  #resultados .resultado .row button { flex: 1 1 105px; }
+  #resultados .explica { list-style: none; padding: var(--s-3); background: var(--bg); border-radius: 12px; }
+  #resultados .resultado table.nrc [data-sustituir] { min-height: var(--touch); font-size: var(--fs-sm); }
+  #resultados .sugerencias li { display: grid; grid-template-columns: 1fr; }
+
+  /* Cada paralelo presenta primero NRC, componente y acción. Las cabeceras se conservan para lectores. */
+  .grid-2:has(> #panel-sel, > #det) { gap: 0; }
+  .grid-2:has(> #panel-sel) .course { border-radius: 16px; }
+  .grid-2:has(> #panel-sel) .course-head { display: grid; gap: 4px; padding: var(--h-margen); }
+  .grid-2:has(> #panel-sel) .course-head .code { color: var(--h-acento); font-weight: 750; }
+  .grid-2:has(> #panel-sel) .course-head .meta { margin: 0; }
+  .grid-2:has(> #panel-sel) .check { width: 100%; min-height: var(--touch); font-size: var(--fs-md); }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc {
+    display: block; white-space: normal; overflow: visible;
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc tbody { display: block; }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc tr {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(76px,30%);
+    align-items: center; gap: var(--s-1) var(--s-2); padding: var(--h-margen);
+    border-top: 1px solid var(--line); line-height: 1.35;
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td {
+    grid-column: 1 / -1; display: block; border: 0; padding: 0;
+    overflow-wrap: anywhere; min-width: 0;
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td.num {
+    grid-column: 1; font-size: 15px; font-weight: 700;
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td.num::before { content: "NRC "; }
+  .grid-2:has(> #panel-sel) .course table.nrc td:nth-child(2) { grid-column: 1; font-size: var(--fs-sm); }
+  .grid-2:has(> #panel-sel) .course table.nrc td:last-child {
+    grid-area: 1 / 2 / 3 / 3; justify-self: stretch; text-align: right;
+  }
+  .grid-2:has(> #panel-sel) .course [data-elegir] { width: 100%; }
+  .grid-2:has(> #panel-sel) .course tr.sel { background: var(--red-soft); }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td:nth-child(3) { margin-top: 3px; font-weight: 650; }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td:is(:nth-child(4),:nth-child(5),:nth-child(6)) {
+    font-size: var(--fs-sm); color: var(--muted);
+  }
+  :is(.grid-2:has(> #panel-sel) .course, #det > .card) > table.nrc td:nth-child(5)::before { content: "Cupos · "; }
+  .grid-2:has(> #panel-sel) .course td:nth-child(6)::before { content: "Agrupado con · "; }
+  #panel-sel { position: static; }
+  #panel-sel .sel-item .grow { min-width: 0; }
+  #panel-sel .sel-item ul { margin: var(--s-2) 0; padding: 0; list-style: none; }
+  #panel-sel .sel-item li + li { padding-top: var(--s-2); }
+  #panel-sel .sel-item button[data-quitar] { flex: none; min-width: var(--touch); }
+  #panel-sel .sel-item li b { display: block; }
+  #panel-sel :is(#guardar-sel button, #limpiar-sel, [data-cambiar]) { width: 100%; }
+  #panel-sel :is(#guardar-sel,#limpiar-sel,.sel-item) { margin-top: var(--s-3); }
+  #panel-sel .alternativas { margin-bottom: var(--s-3); }
+  #panel-sel .alternativas button { display: block; margin-top: var(--s-2); }
+
+  /* Guardados, comparación y exportación. */
+  .grid-2:has(> #det) .lista li { padding-block: var(--s-3); gap: 4px; }
+  .grid-2:has(> #det) .lista li .row { flex-wrap: nowrap; }
+  .grid-2:has(> #det) .lista li a {
+    display: flex; align-items: center; min-height: var(--touch); flex: 1; min-width: 0;
+    font-weight: 650; text-decoration: none;
+  }
+  .grid-2:has(> #det) .lista li.on a { color: var(--h-acento); }
+  .grid-2:has(> #det) .sel-comparar {
+    flex: none; width: var(--touch); height: var(--touch); margin: 0;
+    display: grid; place-items: center; appearance: none; cursor: pointer;
+  }
+  .grid-2:has(> #det) .sel-comparar::before {
+    content: ""; width: 21px; height: 21px; color: var(--paper);
+    border-radius: 7px; border: 1px solid var(--muted); background: var(--paper);
+  }
+  .grid-2:has(> #det) .sel-comparar:checked::before {
+    content: "✓"; text-align: center; font: 700 16px / 21px system-ui;
+    background: var(--red); color: var(--on-dark); border-color: var(--red);
+  }
+  .grid-2:has(> #det) #btn-comparar { flex: none; white-space: nowrap; }
+  .grid-2:has(> #det) #btn-comparar:disabled { background: var(--bg); color: var(--muted); border-color: var(--line); opacity: 1; }
+  .grid-2:has(> #det) .comparar-barra { flex-wrap: nowrap; }
+  #det > .card > table.nrc tr { padding-inline: 0; }
+  #det > .card > table.nrc td:nth-child(2) { font-size: 15px; font-weight: 650; }
+  #det .acciones-horario > *, #det .acciones-horario .btn { width: 100%; text-align: center; }
+  :is(#det,#resultados) .cmp-ventajas { grid-template-columns: minmax(0,1fr); }
+  :is(#det,#resultados) .cmp-ventajas > div { border-radius: 12px; padding: var(--s-3); }
+  :is(#det,#resultados) table.comparar { white-space: normal; }
+  :is(#det,#resultados) table.comparar :is(th,td) { padding: 10px; font-size: var(--fs-sm); }
+  :is(#det,#resultados) table.comparar th[scope=row] { min-width: 6.6rem; }
+  :is(#det,#resultados) table.comparar td { min-width: 8.25rem; }
+
+  /* Las horas permanecen fijas al recorrer los días. */
+  :is(#resultados,#det,#panel-sel) .cal {
+    border-radius: 14px; overflow-x: auto; border: 1px solid var(--line);
+    overscroll-behavior-x: contain; margin-block: var(--s-4); padding: 0;
+  }
+  :is(#resultados,#det,#panel-sel) .cal figcaption {
+    position: sticky; left: 0; display: flex; gap: var(--s-2); align-items: center;
+    width: 100%; height: auto; overflow: visible; line-height: 1.35;
+    clip: auto; white-space: normal; padding: 10px 12px;
+    background: var(--bg); color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
+  }
+  :is(#resultados,#det,#panel-sel) .cal button.h-agenda { flex: none; margin-left: auto; padding: 6px; font-size: 13px; }
+  :is(#resultados,#det,#panel-sel) .cal.h-por-dia .week { display: none; }
+  :is(#resultados,#det,#panel-sel) .cal.h-por-dia ul.sr-only {
+    position: static; width: auto; height: auto; clip: auto; white-space: normal; list-style: none;
+    padding: 0; margin: 0; overflow: visible; font-size: var(--fs-md); line-height: 1.5;
+  }
+  :is(#resultados,#det,#panel-sel) .cal.h-por-dia li { padding: var(--s-3); border-top: 1px solid var(--line); }
+  :is(#resultados,#det,#panel-sel) .cal.h-por-dia li::first-line { font-weight: 700; }
+  :is(#resultados,#det,#panel-sel) .cal .week {
+    min-width: calc(48px + var(--days) * 116px);
+    grid-template-columns: 48px repeat(var(--days), minmax(0,1fr));
+    border: none; border-radius: 0;
+  }
+  :is(#resultados,#det,#panel-sel) .week .hdr { font-size: var(--fs-sm); padding-block: 9px; }
+  :is(#resultados,#det,#panel-sel) .week .hours span { font-size: 12px; }
+  :is(#resultados,#det,#panel-sel) .cal .week .block {
+    padding: 3px 4px; border-radius: 7px; background: var(--red-soft);
+    border-inline-start: 3px solid var(--red); color: var(--ink);
+  }
+  :is(#resultados,#det,#panel-sel) .cal .week .block-comp {
+    background: var(--bg); border-inline-start-color: var(--muted);
+  }
+  :is(#resultados,#det,#panel-sel) .cal .week .block b {
+    font-size: 12px; font-weight: 700; line-height: 1.15; white-space: normal;
+  }
+}
