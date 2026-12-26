@@ -9,6 +9,12 @@
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
 
+## Horario de doble carrera
+
+El campo opcional `segunda_carrera` y la lista opcional `aprobadas_segunda` se admiten en generación, validación y guardado. Para conocer las materias de ambas mallas se usa `POST /api/v1/schedules/eligibility` con período y esos campos (en visita, `POST /api/v1/visitor/eligibility` con los campos al mismo nivel que `perfil`). Sin segunda carrera se mantiene el contrato normal.
+
+El servicio calcula la elegibilidad de cada malla por separado. Se devuelve una lista única de `materias`, cada una con `carreras` (lista de códigos). Los códigos coincidentes se cuentan una vez. Las aprobadas adicionales solo pueden ser materias concretas exclusivas de la segunda malla. El servidor aplica las mismas comprobaciones al validar y guardar. El contexto se guarda con el horario privado. Nunca cambia la carrera ni las aprobadas del perfil, ni se publica en enlaces compartidos.
+
 ## Cambios del bloque 2: mallas multicarrera (propuesta, 2026-12-13)
 
 Compatibles hacia atrás. Las firmas no cambian; solo se amplía el conjunto de carreras válidas.

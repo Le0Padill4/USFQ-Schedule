@@ -27,6 +27,13 @@ CODIGOS = 10
 SESION_ID = re.compile(r'^[0-9a-f]{20}$')
 
 
+def contexto_horario_privado(fila):
+    if fila['second_career'] is None:
+        return {}
+    return {'carrera': fila['primary_career'], 'segunda_carrera': fila['second_career'],
+            'aprobadas_segunda': fila['second_passed']}
+
+
 class _Entrada(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -160,11 +167,13 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
                                      {'uid': uid}).scalar_one_or_none()
             horarios = c.execute(text(
                 "SELECT h.id, h.name, h.origin, h.score, h.created_at, s.term_id, "
+                "d.primary_career, d.second_career, d.second_passed, "
                 "EXISTS (SELECT 1 FROM schedule_simulation m WHERE m.schedule_id=h.id) AS simulated, "
                 "COALESCE(array_agg(o.nrc ORDER BY o.nrc) FILTER (WHERE o.nrc IS NOT NULL), CAST(ARRAY[] AS text[])) "
                 "AS nrcs FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
+                "LEFT JOIN schedule_dual d ON d.schedule_id=h.id "
                 "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id WHERE h.user_id=:uid "
-                "GROUP BY h.id, s.term_id ORDER BY h.created_at"), {'uid': uid}).mappings().all()
+                "GROUP BY h.id, s.term_id, d.schedule_id ORDER BY h.created_at"), {'uid': uid}).mappings().all()
             semestres = {t: dict(d, revision=v) for t, v, d in c.execute(text(
                 'SELECT term_id, revision, data FROM semester_workspace WHERE user_id=:uid'), {'uid': uid})}
             extra = {'semestres': semestres}
@@ -196,7 +205,7 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
             'preferencias': preferencias or {},
             'horarios': [{'nombre': h['name'], 'periodo': h['term_id'], 'nrcs': list(h['nrcs']),
                           'origen': h['origin'], 'simulacion': h['simulated'], 'puntaje': h['score'],
-                          'creado': h['created_at'].isoformat()}
+                          'creado': h['created_at'].isoformat(), **contexto_horario_privado(h)}
                          for h in horarios],
             **extra,
         }

@@ -23,7 +23,7 @@ y los modelos de entrada. Las respuestas usan JSON excepto las de estado 204. Lo
 | GET | `/ready` | 200 con `entorno`, `solo_lectura`, `periodo`, `snapshot`, `fuente` y `plataforma`. Devuelve 503 ante fallo de conexión, catálogo ausente o esquema mínimo incompatible |
 
 `plataforma` comprueba la presencia de `career_plan` y `admin_audit` de 0007. **Una respuesta 200 no
-acredita la revisión 0010** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
+acredita la revisión 0011** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
 según [despliegue](despliegue.md#migraciones).
 
 ## Autenticación
@@ -98,6 +98,7 @@ de cambio, doble carrera y minor se calculan en el navegador con los datos dispo
 
 | Método | Ruta | Resultado |
 |---|---|---|
+| POST | `/schedules/eligibility` | Recibe `periodo`, `segunda_carrera` y opcionalmente `aprobadas_segunda`. Evalúa las dos mallas con el perfil de la sesión |
 | POST | `/schedules/validate` | Recibe `periodo` y `nrcs` (hasta 100). Evalúa cruces, vínculos, restricciones, elegibilidad y créditos. Incluye resumen y hasta tres alternativas por materia con problemas |
 | POST | `/schedules/generate` | Hasta 5 solicitudes por usuario. Ordena resultados y firma cada puntaje con un comprobante asociado a cuenta, publicación y NRC |
 | GET / POST | `/me/schedules` | Lista o guarda un horario válido con `periodo`, `nrcs`, `nombre` y `origen` manual o generado. Guardar el puntaje requiere `comprobante_puntaje` válido |
@@ -128,6 +129,20 @@ orden mínimo y máximo. `k` admite 1 a 50. Ejemplo sintético de sustitución c
   Las sugerencias de relajación necesitan una nueva solicitud para aplicarse. El primer horario es
   el principal y los siguientes son alternativas. Sustituir no cambia el horario guardado.
 
+### Horario de doble carrera
+
+En `/schedules/eligibility`, `/schedules/generate`, `/schedules/validate` y al guardar en
+`/me/schedules`, incluye los mismos campos. Por ejemplo, `"segunda_carrera": "1MAC"` y
+`"aprobadas_segunda": ["MAT 2003"]` para una principal compatible como 1CMP. Se admiten hasta
+300 códigos de materias concretas exclusivas de la segunda malla. Solo la sesión aporta la
+carrera principal. Las materias combinadas indican `carreras`, con los códigos de las mallas
+en las que aparecen. El límite de materias y los créditos se aplican al conjunto.
+
+El comprobante de puntaje vincula también las carreras y las aprobadas adicionales.
+La revisión `0011_horario_doble` conserva estos datos académicos junto al horario privado,
+incluida su exportación. Si cambia la principal, el horario doble anterior figura como histórico.
+Un enlace de lectura no incluye ese contexto, aunque las propias clases pueden sugerir una carrera.
+
 ## Visita sin cuenta
 
 Los cuatro POST comparten un máximo de 60 solicitudes por IP. Usan un objeto `perfil` con `carrera`,
@@ -136,10 +151,13 @@ es obligatoria dentro de `perfil`. La web omite credenciales y guarda el estado 
 
 | Método | Ruta | Cuerpo |
 |---|---|---|
-| POST | `/visitor/eligibility` | `perfil` |
+| POST | `/visitor/eligibility` | `perfil` y, para combinar, `segunda_carrera` y `aprobadas_segunda` al mismo nivel |
 | POST | `/visitor/projection` | `perfil` y `parametros` opcionales de proyección |
 | POST | `/visitor/validate` | `perfil` y `seleccion` con período y NRC |
 | POST | `/visitor/generate` | `perfil` y `solicitud` con el modelo de generación. Límite adicional de 5 por IP. Sin comprobante de puntaje |
+
+En visita, indica `segunda_carrera` y `aprobadas_segunda` dentro de `solicitud` al generar y de
+`seleccion` al validar. El perfil permanece separado.
 
 ## Enlaces de lectura
 

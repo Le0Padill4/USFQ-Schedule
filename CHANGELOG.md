@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## v4.0 · Horarios de doble carrera
+
+- **Generar → Doble carrera** combina materias de dos mallas en un horario. Puedes filtrar por carrera, ver coincidencias y declarar aprobadas adicionales sin cambiar tu perfil.
+- **Mis horarios** conserva la combinación y permite volver a generar. El enlace compartido omite las carreras declaradas y las aprobadas adicionales.
+- El listado y la exportación privada de horarios requieren la migración `0011_horario_doble`.
+
 ## v4.0 · Mapa, agenda y preparación de matrícula
 
 - **Malla → Mapa** muestra las conexiones entre materias de distintos semestres.

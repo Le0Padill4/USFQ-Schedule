@@ -422,6 +422,7 @@ function compararCarreras(origen, destino, materias, doble, carga) {
       <div><b>${suma(cursos)}</b>cr ${doble ? "adicionales" : "por cursar"}</div></div>
     <p class="notice">Cada coincidencia es una hipótesis pendiente de confirmación oficial.
       Se exige el mismo código, nombre, créditos y reglas. Las casillas se cuentan por separado.</p>
+    ${doble ? `<a id="generar-doble-plan" class="btn btn-red" href="#/generar?segunda=${encodeURIComponent(destino.carrera)}">Generar horario de ambas carreras</a>` : ""}
     ${listaMaterias("Aprobadas candidatas",r.reutilizadas)}
     ${listaMaterias("Coincidencias entre las dos mallas",r.compartidas)}
     ${listaMaterias("Conflictos · sin descontar créditos",r.conflictos)}

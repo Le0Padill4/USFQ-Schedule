@@ -1,3 +1,5 @@
+import { mismoContexto, montarGenerador } from "./doble-carrera.js";
+import { contextoDoble } from "./visitante.js";
 import { montarMapa } from "./mapa.js";
 import { accionesHorario, avisosDeOpcion } from "./matricula.js";
 import { montarArbol, selectorVista } from "./arbol.js";
@@ -1345,17 +1347,34 @@ async function vistaOferta() {
 }
 
 async function vistaGenerar() {
-  await recargarElegibilidad();
+  const revision = revisionRuta;
+  const params = new URLSearchParams(location.hash.split("?")[1] || "");
+  await sincronizarMalla();
+  if (revision !== revisionRuta) return;
   await cargarOferta();
   const pref = await api.preferencias();
   const conOferta = new Set(E.oferta.map((s) => s.codigo));
-  const disponibles = E.eleg.materias.filter((m) => m.estado === "habilitada" && !m.marcador && conOferta.has(m.codigo));
   const profes = await api.profesores(E.periodo);
+  const guardado = params.get("horario") ? await api.horario(params.get("horario")) : null;
+  if (revision !== revisionRuta) return;
+  if (guardado && (guardado.historico || !guardado.segunda_carrera ||
+      guardado.carrera !== E.perfil.carrera || guardado.periodo !== E.periodo)) {
+    app.innerHTML = vacio("El horario no corresponde a tu carrera y período actuales.") +
+      '<a class="btn btn-ghost" href="#/generar">Iniciar otra búsqueda</a>';
+    return;
+  }
+  const anterior = !guardado && !params.get("segunda") && E.generados?.periodo === E.periodo ? E.generados : null;
+  const inicial = guardado ? {...contextoDoble(guardado), usos: guardado.detalle.secciones.map(s => [s.codigo, "req"])}
+    : anterior ? {...contextoDoble(anterior), usos: anterior.usosVista}
+    : {segunda_carrera: params.get("segunda")};
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
     <p class="muted small"><span class="detalle-motor">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.</span>
       Compara opciones compatibles con tu avance. Los cupos son históricos, sin información en tiempo real.</p>
     <p class="small">Una materia prioritaria suma tres veces los puntos de una opcional. Una obligatoria debe estar en cada resultado.</p>
+    <div id="gen-carreras"></div>
+    ${guardado ? `<p class="notice small" id="contexto-regeneracion">A partir de «${esc(guardado.nombre)}». Marcamos las materias disponibles como obligatorias.
+      Puedes elegir otros NRC y guardar una nueva versión sin modificar el original.</p>` : ""}
     <form id="f-gen">
       <div class="atajos-horario" data-movil-horarios hidden>
         <button type="button" class="btn btn-ghost" data-salto-horario="titulo-materias">Materias</button>
@@ -1363,15 +1382,7 @@ async function vistaGenerar() {
         <button type="button" class="btn btn-red" id="ir-generar" data-salto-horario="btn-generar">Ir al final</button>
       </div>
       <h3 id="titulo-materias" tabindex="-1">Materias</h3>
-      ${disponibles.length ? `<label class="field busqueda-gen"><span class="sr-only">Buscar materias disponibles</span>
-        <input type="search" autocomplete="off" id="buscar-generador" placeholder="Buscar por código o nombre"></label>
-        <p class="muted small" id="sin-materias-gen" role="status" hidden>No hay coincidencias. Prueba otro código o nombre.</p>
-        <output id="cuenta-gen" aria-live="polite"></output>` : ""}
-      ${disponibles.length ? `<div class="tabla-materias">${disponibles.map((m) => `<label class="check">
-        <select name="m:${esc(m.codigo)}" aria-label="Uso de ${esc(m.codigo)}"><option value="">—</option><option value="req">Obligatoria</option>
-          <option value="opt">Opcional</option><option value="alta">Prioritaria</option></select>
-        <span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}</span><span class="cr">${m.creditos} cr. · sem. ${esc(m.semestre)}</span></label>`).join("")}</div>`
-        : vacio("No tienes materias disponibles con NRC en este período.")}
+      <div id="gen-materias"></div>
       <p class="small muted">Las materias de 0 créditos (p. ej. inglés) ocupan su horario pero no suman créditos.</p>
       <p class="small muted">Si no marcas ninguna, el motor propone hasta 5 de los semestres más bajos.</p>
       <fieldset class="field"><legend>Bloques personales</legend>
@@ -1422,41 +1433,17 @@ async function vistaGenerar() {
     <section id="resultados"></section>`;
   const f = app.querySelector("#f-gen");
   prepararAtajos();
-  const buscador = f.querySelector("#buscar-generador");
-  if (buscador) {
-    const filas = [...f.querySelectorAll(".tabla-materias .check")];
-    const filtrar = () => {
-      filas.forEach((fila, i) => {
-        const m = disponibles[i];
-        fila.hidden = !coincide(m.codigo + " " + m.nombre, buscador.value);
-      });
-      f.querySelector("#sin-materias-gen").hidden = filas.some(fila => !fila.hidden);
-    };
-    buscador.oninput = filtrar;
-    buscador.onkeydown = e => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        f.querySelector(".tabla-materias .check:not([hidden]) select")?.focus();
-      }
-    };
-    const contar = () => {
-      let n = 0, fijos = 0, extras = 0;
-      filas.forEach((fila, i) => {
-        const uso = fila.querySelector("select").value;
-        if (!uso) return;
-        n++;
-        if (uso === "req") fijos += disponibles[i].creditos;
-        else extras += disponibles[i].creditos;
-      });
-      const cantidad = n === 1 ? "1 materia" : n + " materias";
-      const extra = extras ? " · hasta " + (fijos + extras) + " cr." : "";
-      f.querySelector("#cuenta-gen").textContent = n
-        ? cantidad + " · " + fijos + (extras ? " cr. fijos" : " cr.") + extra
-        : "Selección automática";
-    };
-    f.querySelector(".tabla-materias").addEventListener("change", contar);
-    contar();
-  }
+  let enCurso = null;
+  const doble = montarGenerador(f, {api, malla: E.malla, eleg: E.eleg, carreras: E.carreras.carreras,
+    oferta: conOferta, periodo: E.periodo, inicial,
+    invalidar() {
+      enCurso?.abort();
+      enCurso = null;
+      E.generados = null;
+      app.querySelector("#resultados").replaceChildren();
+    },
+  });
+  if (guardado?.simulacion) f.elements.incluir_llenas.checked = true;
   const franjas = f.querySelector("#franjas-personales");
   const agregar = f.querySelector("#agregar-franja");
   agregar.addEventListener("click", () => {
@@ -1506,7 +1493,7 @@ async function vistaGenerar() {
       (v === "req" ? requeridas : opcionales).push(v === "req" ? k.slice(2) : [k.slice(2), v === "alta" ? 3 : 1]);
     }
     const fijados = String(d.get("fijados") || "").split(/[\s,;]+/).filter(Boolean);
-    return { p, solicitud: { periodo: E.periodo, requeridas, opcionales, fijados, metodo: d.get("metodo"), ...p, ...extra } };
+    return { p, solicitud: { periodo: E.periodo, requeridas, opcionales, fijados, metodo: d.get("metodo"), ...p, ...extra, ...doble.contexto() } };
   };
   // Lleva al formulario los cambios de una sugerencia que el usuario aceptó (y solo entonces).
   const aplicarCambios = (cambios) => {
@@ -1534,11 +1521,16 @@ async function vistaGenerar() {
   });
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (enCurso || !f.isConnected || !doble.contexto()) return;
     const res = app.querySelector("#resultados");
     const btn = app.querySelector("#btn-generar");
+    if (btn.disabled) return;
     btn.disabled = true;
     const control = new AbortController();
+    enCurso = control;
+    E.generados = null;
     const solicitud = leer().solicitud;
+    const usosVista = doble.usos();
     const inicio = Date.now();
     // Progreso honesto: tiempo transcurrido, sin porcentaje (no se conoce el tamaño del espacio de búsqueda).
     res.innerHTML = `<div class="card estado-carga" aria-busy="true" role="status"><span class="spinner" aria-hidden="true"></span>
@@ -1548,10 +1540,12 @@ async function vistaGenerar() {
     res.querySelector("#cancelar").addEventListener("click", () => control.abort());
     try {
       const respuesta = await api.generar(solicitud, control.signal);
-      if (!f.isConnected) return;
-      E.generados = respuesta;
+      if (!f.isConnected || control !== enCurso) return;
+      if (!mismoContexto(respuesta, solicitud)) throw new Error("La respuesta corresponde a otra combinación de carreras.");
+      E.generados = {...respuesta, usosVista, firmaVista: doble.firma()};
       pintarResultados(res);
     } catch (e) {
+      if (!f.isConnected || control !== enCurso) return;
       res.innerHTML = e.codigo === "CANCELLED"
         ? `<div class="card notice">Búsqueda cancelada. El servidor puede terminar la búsqueda en curso, pero no se mostrará ni se guardará nada.</div>`
         : e.codigo === "SERVER_BUSY" ? `<div class="card notice" role="status">El motor está ocupado. Conservamos tus opciones.
@@ -1561,9 +1555,17 @@ async function vistaGenerar() {
         reintentar.onclick = () => f.requestSubmit();
         setTimeout(() => { reintentar.disabled = false; reintentar.textContent = "Volver a buscar"; }, 2000);
       }
-    } finally { clearInterval(reloj); btn.disabled = false; }
+    } finally {
+      clearInterval(reloj);
+      if (enCurso === control) { enCurso = null; btn.disabled = false; }
+    }
   });
-  if (E.generados) pintarResultados(app.querySelector("#resultados"));
+  await doble.listo;
+  if (f.isConnected && anterior && doble.contexto() && mismoContexto(anterior, doble.contexto()) &&
+      anterior.firmaVista === doble.firma()) {
+    E.generados = anterior;
+    pintarResultados(app.querySelector("#resultados"));
+  }
 }
 
 function resumenTexto(r) {
@@ -1581,6 +1583,7 @@ function pintarResultados(res) {
   const sinOpc = Object.entries(g.sin_opciones || {});
   res.innerHTML = `<div class="card"><div class="row between"><h2>Resultados</h2>
       <span class="tag ${g.estado === "optimo" ? "tag-black" : "tag-red"}">${g.estado === "optimo" ? "Óptimos verificados" : "Resultados parciales"}</span></div>
+    ${g.segunda_carrera ? `<p class="gen-pareja">Doble carrera · ${esc(E.perfil.carrera)} + ${esc(g.segunda_carrera)}</p>` : ""}
     <p class="small muted">${esc(g.estado_descripcion)}${g.sugeridas ? " El motor eligió las materias porque no marcaste ninguna." : ""}</p>
     <p class="small">${esc(g.aviso_oferta || "Los cupos son históricos.")} ${g.consultado ? "Consulta del catálogo · " + esc(g.consultado) : ""}</p>
     ${g.excluidos?.length ? `<p class="notice">Simulación sin los NRC ${esc(g.excluidos.join(", "))}.</p>` : ""}
@@ -1604,7 +1607,7 @@ function pintarResultados(res) {
     <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
     <div class="row between"><h3>#${h.posicion} · ${h.puntaje} puntos · ${h.creditos} créditos</h3>
       <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">${sinCupo(h) ? "Guardar simulación" : "Guardar"}</button>
-      <button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button></div></div>
+      ${g.segunda_carrera ? "" : `<button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button>`}</div></div>
     ${sinCupo(h) ? '<p class="notice">Simulación · Hay secciones sin cupo en el corte histórico. Confirma la disponibilidad con la universidad.</p>' : ""}
     <p class="small muted">${resumenTexto(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
     <ul class="explica small">${h.explicacion.filter((t) => t.peso !== 0).map((t) =>
@@ -1662,7 +1665,7 @@ function pintarResultados(res) {
   res.querySelectorAll("[data-guardar]").forEach((b) => b.addEventListener("click", async () => {
     const h = g.horarios.find((x) => x.posicion === Number(b.dataset.guardar));
     try {
-      await api.guardarHorario({ simulacion: sinCupo(h), nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
+      await api.guardarHorario({ ...contextoDoble(g), simulacion: sinCupo(h), nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
       b.disabled = true; b.textContent = "Guardado";
       toast(sinCupo(h) ? "Simulación guardada" : "Horario guardado");
     } catch (e) { toast(e.message, "error"); }
@@ -1686,6 +1689,7 @@ async function vistaHorarios() {
     ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}">
       <div class="row">${h.historico ? "" : `<input type="checkbox" class="sel-comparar" value="${esc(h.id)}" aria-label="Comparar ${esc(h.nombre)}" ${comparar.includes(h.id) ? "checked" : ""}>`}
       <a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a></div>
+      ${h.segunda_carrera ? `<span class="gen-pareja">Doble carrera · ${esc(h.carrera)} + ${esc(h.segunda_carrera)}</span>` : ""}
       <span class="small muted">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
       ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
         <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
@@ -1721,15 +1725,19 @@ async function vistaHorarios() {
   try {
     const h = await api.horario(id);
     const d = h.detalle;
+    const compatible = h.periodo === E.periodo && (!h.segunda_carrera || h.carrera === E.perfil.carrera);
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
+      ${h.segunda_carrera ? `<p class="gen-pareja">Doble carrera · ${esc(h.carrera)} + ${esc(h.segunda_carrera)}</p>
+        <p class="small muted no-print">Aprobadas adicionales de ${esc(h.segunda_carrera)} · ${esc(h.aprobadas_segunda?.join(", ") || "Ninguna")}</p>
+        ${compatible || h.historico ? "" : '<p class="notice small">La carrera principal o el período cambiaron. Este horario solo se puede consultar.</p>'}` : ""}
       ${h.historico ? `<p class="notice">Histórico. Sus NRC se guardaron con una versión anterior. Por confirmar en la oferta vigente.</p>
         <p class="small">NRC registrados: ${esc(h.nrcs.join(", "))}</p>` : `
       <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${h.simulacion ? "Simulación de cupo" : d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
       ${d.valido ? "" : `<div class="notice small"><strong>${h.simulacion ? "Condiciones por resolver" : "Cambios desde que lo guardaste"}</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul>
         ${Object.entries(d.alternativas || {}).filter(([, a]) => a.length).map(([c, alts]) => `<p><b>${esc(c)}</b>: secciones que hoy encajan con el resto —
           ${alts.map((a) => `NRC ${esc(a.nrcs.join(" + "))} (${esc(a.secciones.map((x) => horarioTexto(x.reuniones)).join(" / "))})`).join("; ")}.</p>`).join("")}
-        ${Object.values(d.alternativas || {}).some((a) => a.length) ? `<p>Para cambiarlo, arma la nueva versión en <a href="#/clases">Clases y NRC</a>; el horario guardado no se modifica.</p>` : ""}</div>`}
+        ${!h.segunda_carrera && Object.values(d.alternativas || {}).some((a) => a.length) ? `<p>Para cambiarlo, arma la nueva versión en <a href="#/clases">Clases y NRC</a>; el horario guardado no se modifica.</p>` : ""}</div>`}
       ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <table class="nrc" tabindex="0"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
       ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`).join("")}
@@ -1752,8 +1760,11 @@ async function vistaHorarios() {
           <div class="form-error" role="alert"></div>
         </details>
         <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>
-        ${d.valido && h.periodo === E.periodo ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>
-        <button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
+        ${compatible && h.segunda_carrera ? `<a class="btn btn-sm btn-ghost" id="regenerar-doble"
+          href="#/generar?horario=${encodeURIComponent(h.id)}">Volver a generar</a>` : ""}
+        ${compatible && d.valido && !h.segunda_carrera ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>` : ""}
+        ${compatible && (d.valido || (h.segunda_carrera && h.simulacion)) ?
+          `<button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
     if (!h.historico) accionesHorario(app.querySelector("#det .card"), h, E.periodo);
     if (!enVisita() && !h.historico && !h.simulacion && modo() !== "desarrollo") {
@@ -1778,7 +1789,7 @@ async function vistaHorarios() {
     app.querySelector("#duplicar")?.addEventListener("click", async () => {
       try {
         const copia = await api.guardarHorario({ nombre: `${h.nombre} (copia)`.slice(0, 60), periodo: h.periodo,
-          nrcs: h.nrcs, origen: "manual" });
+          nrcs: h.nrcs, origen: "manual", ...contextoDoble(h), ...(h.simulacion ? {simulacion:true} : {}) });
         toast("Horario duplicado");
         ir("/horarios?id=" + encodeURIComponent(copia.id));
       } catch (e) { toast(e.message, "error"); }

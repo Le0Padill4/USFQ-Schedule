@@ -77,6 +77,9 @@ cursos por semestre coincide con el de la proyección principal.
   incluye restricciones de modalidad, carrera, jornada, plazos, rendimiento y autorizaciones.
   La aplicación advierte de las incompatibilidades detectables por modalidad y nombre, y separa
   PASEM y el curso final. No supone autorización ni simultaneidad efectiva.
+  **Generar horario de ambas carreras** abre el [generador](manual_v3.md#armar-un-horario-de-doble-carrera)
+  con el destino elegido. El generador combina clases de un período y evalúa cada malla por separado.
+  Tu proyección a largo plazo, las aprobadas del perfil y la carrera principal se conservan.
 - **Minor en Emprendimiento** usa la
   [malla de CADE de 2026](https://www.usfq.edu.ec/sites/default/files/2026-04/usfq-subespecializacion-cade-emprendimiento_2026.pdf).
   Cambia el selector de colegio para distinguir FIN 2001 de FIN 3084. Se reserva la carga completa

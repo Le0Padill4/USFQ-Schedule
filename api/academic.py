@@ -7,19 +7,43 @@ import threading
 from typing import Annotated, Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
 from services import ErrorServicio, ServicioAcademico
 from api.app import TimeRange
 from api.client_ip import client_ip
+from api.cuentas import contexto_horario_privado
 from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes
 from persistence.repository import CatalogRepository
 from api import observabilidad as obs
 
 class Input(BaseModel):
     model_config=ConfigDict(extra='forbid')
-class Selection(Input):
+
+
+class DualFields(Input):
+    segunda_carrera: str | None = Field(default=None, pattern=r'^[0-9][A-Z0-9]{2,5}$')
+    aprobadas_segunda: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=300
+    )
+
+    @model_validator(mode='after')
+    def require_second(self):
+        if self.aprobadas_segunda and not self.segunda_carrera:
+            raise ValueError('Las aprobadas adicionales requieren una segunda carrera.')
+        return self
+
+    def dual(self):
+        if not self.segunda_carrera:
+            return {}
+        return {'segunda_carrera': self.segunda_carrera, 'aprobadas_segunda': sorted(set(self.aprobadas_segunda))}
+
+
+class Eligibility(DualFields):
     periodo: str = Field(min_length=1,max_length=40)
+
+
+class Selection(Eligibility):
     nrcs: list[Annotated[str,Field(min_length=1,max_length=40)]] = Field(max_length=100)
 class SaveSelection(Selection):
     simulacion: bool = Field(default=False, strict=True)
@@ -30,8 +54,7 @@ class SaveSelection(Selection):
 class TeacherModes(Input):
     preferidos: Literal['obligatorio','preferencia']='obligatorio'
     evitar: Literal['obligatorio','preferencia']='obligatorio'
-class Generation(Input):
-    periodo: str = Field(min_length=1,max_length=40)
+class Generation(Eligibility):
     requeridas: list[str] = Field(default_factory=list,max_length=8)
     opcionales: list[tuple[str,int]] = Field(default_factory=list,max_length=8)
     fijados: list[str] = Field(default_factory=list,max_length=30)
@@ -168,13 +191,18 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             eq={code:description for code,description in eq.items() if code in allowed}
         return p,passed,eq,prefs
 
-    def score_proof(uid,snap,nrcs,score):
-        data=json.dumps([str(uid),snap['id'],sorted(nrcs),score],separators=(',',':')).encode()
+    def score_proof(uid,snap,nrcs,score,primary=None,dual=None):
+        payload=[str(uid),snap['id'],sorted(nrcs),score]
+        # Conservar los comprobantes de una sola carrera. Los dobles incluyen ambas mallas y las aprobadas locales.
+        if dual:
+            payload.extend([primary,dual['segunda_carrera'],dual['aprobadas_segunda']])
+        data=json.dumps(payload,separators=(',',':')).encode()
         return hmac.new(rate_secret,b'schedule-score-v1:'+data,hashlib.sha256).hexdigest()
 
-    def valid(svc,snap,state,nrcs):
+    def valid(svc,snap,state,nrcs,**dual):
         p,passed,eq,_=state
-        return svc.validar_horario(snap['term_id'],p['career_code'],nrcs,passed,p['english_exempt_level'],p['postgrad_exemption'],eq,p['class_standing'])
+        return svc.validar_horario(snap['term_id'],p['career_code'],nrcs,passed,p['english_exempt_level'],
+                                    p['postgrad_exemption'],eq,p['class_standing'],**dual)
 
     @router.get('/careers')
     def careers(): return service(snapshot()).carreras()
@@ -213,9 +241,18 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     def eligibility(request:Request,term:str|None=None):
         uid=identity(request); snap=snapshot(term); p,passed,eq,_=state_for(uid,snap)
         return service(snap).elegibilidad(p['career_code'],passed,p['english_exempt_level'],p['postgrad_exemption'],eq,snap['term_id'])
+    @router.post('/schedules/eligibility')
+    def schedule_eligibility(body:Eligibility,request:Request):
+        uid=identity(request,True)
+        snap=snapshot(body.periodo)
+        p,passed,eq,_=state_for(uid,snap)
+        return service(snap).elegibilidad(p['career_code'],passed,p['english_exempt_level'],
+                                          p['postgrad_exemption'],eq,snap['term_id'],**body.dual())
     @router.post('/schedules/validate')
     def validate(body:Selection,request:Request):
-        uid=identity(request,True); snap=snapshot(body.periodo); return valid(service(snap),snap,state_for(uid,snap),body.nrcs)
+        uid=identity(request,True)
+        snap=snapshot(body.periodo)
+        return valid(service(snap),snap,state_for(uid,snap),body.nrcs,**body.dual())
     @router.post('/schedules/generate')
     def generate(body:Generation,request:Request):
         uid=identity(request,True); snap=snapshot(body.periodo); p,passed,eq,prefs=state_for(uid,snap)
@@ -224,6 +261,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     def generar(body, request, uid, snap, p, passed, eq, prefs):
         values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
+        dual=body.dual()
         pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) is not None}
         reservar_motor()
         reloj=obs.Cronometro()
@@ -232,9 +270,11 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
                 excluidos=body.excluidos,franjas_bloqueadas=[f.model_dump() for f in body.franjas_bloqueadas],
                 hora_entrada=body.hora_entrada,hora_salida=body.hora_salida,modo_horario=body.modo_horario,
                 modo_profesores=body.modo_profesores.model_dump() if body.modo_profesores else None,
-                diversidad=body.diversidad,tiempo_maximo_ms=body.tiempo_maximo_ms)
+                diversidad=body.diversidad,tiempo_maximo_ms=body.tiempo_maximo_ms,**dual)
             for result_schedule in (result['horarios'] if uid is not None else ()):
-                result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
+                result_schedule['comprobante_puntaje']=score_proof(
+                    uid,snap,result_schedule['nrcs'],result_schedule['puntaje'],p['career_code'],dual
+                )
             obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,
                           metodo_busqueda=result['metodo'],resultado=result['estado'],horarios=len(result['horarios']),
                           materias=len(result['pedidas']['requeridas'])+len(result['pedidas']['opcionales']),
@@ -251,20 +291,25 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         # Una sola consulta (sin N+1): los NRC de cada horario se agregan en PostgreSQL.
         with engine.connect() as c:
             rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
+                                "d.primary_career,d.second_career,d.second_passed, "
                                 "EXISTS(SELECT 1 FROM schedule_simulation m WHERE m.schedule_id=h.id) AS simulated, "
-                                # Histórico solo si su oferta ya no es la publicada: republicar las mallas con la
-                                # misma oferta (offer_digest igual) no vuelve históricos los horarios guardados.
-                                "(s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term) OR NOT EXISTS ("
+                                # Una doble solo se puede validar con su principal original. Mantener la comparación
+                                # por offer_digest al republicar las mallas sin cambios en la oferta.
+                                "((d.primary_career IS NOT NULL AND d.primary_career IS DISTINCT FROM u.career_code) OR "
+                                "s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term) OR NOT EXISTS ("
                                 "SELECT 1 FROM catalog_snapshot p WHERE p.status='published' AND p.source=s.source "
                                 "AND p.term_id=s.term_id AND (p.id=s.id OR p.offer_digest=s.offer_digest))) AS historical, "
                                 "COALESCE(array_agg(o.nrc ORDER BY o.nrc) FILTER (WHERE o.nrc IS NOT NULL), CAST(ARRAY[] AS text[])) AS nrcs "
                                 "FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
+                                "LEFT JOIN schedule_dual d ON d.schedule_id=h.id "
+                                "LEFT JOIN user_profile u ON u.user_id=h.user_id "
                                 "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id "
                                 "WHERE h.user_id=:uid AND (CAST(:sid AS uuid) IS NULL OR h.id=CAST(:sid AS uuid)) "
-                                "GROUP BY h.id,s.id ORDER BY h.created_at DESC"),
+                                "GROUP BY h.id,s.id,d.schedule_id,u.career_code ORDER BY h.created_at DESC"),
                            {'uid':uid,'source':catalog_source,'term':academic_term,'sid':schedule_id}).mappings().all()
             return [{'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':list(row['nrcs']),'origen':row['origin'],
-                     'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical'],'simulacion':row['simulated']} for row in rows]
+                     'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical'],
+                     'simulacion':row['simulated'],**contexto_horario_privado(row)} for row in rows]
     @router.get('/me/schedules')
     def schedules(request:Request): return list_schedules(identity(request))
     @router.post('/me/schedules',status_code=201)
@@ -274,18 +319,25 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         with engine.begin() as c:
             c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:term,0))'),{'term':body.periodo})
             snap=snapshot(body.periodo,connection=c); state=state_for(uid,snap,c,True)
-            outcome=valid(service(snap),snap,state,body.nrcs)
+            dual=body.dual()
+            primary=state[0]['career_code']
+            outcome=valid(service(snap),snap,state,body.nrcs,**dual)
             simulado = body.simulacion and bool(outcome['problemas']) and all(
                 e['tipo']=='sin_cupo' for e in outcome['problemas'])
             if not outcome['valido'] and not simulado:
                 raise ApiFailure('INVALID_SCHEDULE',422,outcome['problemas'])
             score=None
             if body.comprobante_puntaje is not None:
-                expected=score_proof(uid,snap,body.nrcs,body.puntaje)
+                expected=score_proof(uid,snap,body.nrcs,body.puntaje,primary,dual)
                 if body.origen!='generado' or body.puntaje is None or not hmac.compare_digest(body.comprobante_puntaje,expected): raise ApiFailure('INVALID_INPUT',422)
                 score=body.puntaje
             schedule_id=uuid.uuid4()
             c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,:score)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen,'score':score})
+            if dual:
+                c.execute(text("INSERT INTO schedule_dual(schedule_id,primary_career,second_career,second_passed) "
+                               "VALUES (:id,:first,:second,CAST(:passed AS jsonb))"),
+                          {'id':schedule_id,'first':primary,'second':dual['segunda_carrera'],
+                           'passed':json.dumps(dual['aprobadas_segunda'])})
             if simulado:
                 c.execute(text('INSERT INTO schedule_simulation(schedule_id) VALUES (:id)'),{'id':schedule_id})
             for nrc in body.nrcs: c.execute(text('INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:sid,:nrc)'),{'id':schedule_id,'sid':snap['id'],'nrc':nrc})
@@ -301,7 +353,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         item['historico']=item['historico'] or active is None
         if item['historico']:
             item['detalle']=None
-            if catalog_source == 'synthetic':
+            if catalog_source == 'synthetic' and 'segunda_carrera' not in item:
                 with engine.connect() as connection:
                     archived=connection.execute(text(
                         "SELECT id,term_id,curriculum_id FROM catalog_snapshot WHERE id=:id AND source='synthetic'"
@@ -309,7 +361,18 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
                 if archived:
                     item['detalle']=valid(service(archived),archived,state_for(uid,archived),item['nrcs'])
         else:
-            item['detalle']=valid(service(active),active,state_for(uid,active),item['nrcs'])
+            state=state_for(uid,active)
+            dual={key:item[key] for key in ('segunda_carrera','aprobadas_segunda') if key in item}
+            # El perfil también puede cambiar entre el listado y esta lectura.
+            if dual and state[0]['career_code'] != item['carrera']:
+                return dict(item,historico=True,detalle=None)
+            try:
+                item['detalle']=valid(service(active),active,state,item['nrcs'],**dual)
+            except ErrorServicio as exc:
+                # Una revisión de mallas puede retirar la segunda carrera o una de sus materias exclusivas.
+                if not dual or exc.codigo not in ('CAREER_NOT_SUPPORTED','INCOMPATIBLE_CAREERS','INVALID_PASSED'):
+                    raise
+                return dict(item,historico=True,detalle=None)
         return item
     @router.delete('/me/schedules/{schedule_id}',status_code=204)
     def delete_schedule(schedule_id:uuid.UUID,request:Request):
@@ -333,7 +396,10 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             try:
                 p,passed,eq,prefs=state_for(found[1]['user_id'],snap)
                 profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing'],'nickname':p['nickname']}
-                ctx=contexto_desde_perfil(profile,passed,eq,prefs,[h for h in list_schedules(found[1]['user_id']) if not h['historico'] and not h['simulacion'] and h['periodo']==snap['term_id']],snap['term_id'])
+                horarios=[h for h in list_schedules(found[1]['user_id'])
+                          if 'segunda_carrera' not in h and not h['historico']
+                          and not h['simulacion'] and h['periodo']==snap['term_id']]
+                ctx=contexto_desde_perfil(profile,passed,eq,prefs,horarios,snap['term_id'])
             except ApiFailure as exc:
                 if exc.code!='NO_CAREER': raise
         reservar_motor()
