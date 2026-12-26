@@ -34,6 +34,8 @@ class Generation(Input):
     requeridas: list[str] = Field(default_factory=list,max_length=8)
     opcionales: list[tuple[str,int]] = Field(default_factory=list,max_length=8)
     fijados: list[str] = Field(default_factory=list,max_length=30)
+    excluidos: list[Annotated[str,Field(min_length=1,max_length=40)]] = Field(default_factory=list,max_length=30)
+    franjas_bloqueadas: list[TimeRange] = Field(default_factory=list,max_length=28)
     metodo: Literal['branch_and_bound','backtracking']='branch_and_bound'
     incluir_llenas: bool=False
     free_day: int | None=Field(default=None,ge=0,le=6)
@@ -163,8 +165,18 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     @router.get('/careers')
     def careers(): return service(snapshot()).carreras()
+    @router.get('/careers/coverage')
+    def coverage(term:str|None=None):
+        from services.cohortes import cobertura
+        snap=snapshot(term)
+        return cobertura(service(snap).catalogo, snap['term_id'])
     @router.get('/careers/{career}/curriculum')
     def curriculum(career:str): return service(snapshot()).malla(career)
+    @router.get('/careers/{career}/curriculum/cohorts/{year}')
+    def cohort(career:str, year:str):
+        from api.cohortes import consultar
+        snap = snapshot()
+        return consultar(service(snap), career, year, engine, snap)
     @router.get('/careers/{career}/courses/{code}/prerequisites')
     def prerequisites(career:str,code:str): return service(snapshot()).prerrequisitos(career,code)
     @router.get('/offerings')
@@ -194,17 +206,21 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     @router.post('/schedules/generate')
     def generate(body:Generation,request:Request):
         uid=identity(request,True); snap=snapshot(body.periodo); p,passed,eq,prefs=state_for(uid,snap)
-        values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
-        pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) not in (None,[],False)}
         rate_limit('generate:'+str(uid),5)
+        return generar(body,request,uid,snap,p,passed,eq,prefs)
+
+    def generar(body, request, uid, snap, p, passed, eq, prefs):
+        values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
+        pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) is not None}
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         reloj=obs.Cronometro()
         try:
             result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'],
+                excluidos=body.excluidos,franjas_bloqueadas=[f.model_dump() for f in body.franjas_bloqueadas],
                 hora_entrada=body.hora_entrada,hora_salida=body.hora_salida,modo_horario=body.modo_horario,
                 modo_profesores=body.modo_profesores.model_dump() if body.modo_profesores else None,
                 diversidad=body.diversidad,tiempo_maximo_ms=body.tiempo_maximo_ms)
-            for result_schedule in result['horarios']:
+            for result_schedule in (result['horarios'] if uid is not None else ()):
                 result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
             obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,
                           metodo_busqueda=result['metodo'],resultado=result['estado'],horarios=len(result['horarios']),
@@ -280,6 +296,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     def delete_schedule(schedule_id:uuid.UUID,request:Request):
         uid=identity(request,True)
         with engine.begin() as c:
+            c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:sid,3))'), {'sid':str(schedule_id)})
             deleted=c.execute(text('DELETE FROM saved_schedule WHERE id=:id AND user_id=:uid RETURNING id'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
         if deleted is None: raise ApiFailure('NOT_FOUND',404)
         return Response(status_code=204)
@@ -316,4 +333,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     from api.admin import install_admin
     install_admin(router,engine=engine,identity=identity,rate_limit=rate_limit,funciones=app.state.funciones,
                   ApiFailure=ApiFailure,catalog_source=catalog_source,academic_term=academic_term)
+    from api import compartir, visitante
+    compartir.instalar(router,engine,identity,rate_limit,service,ApiFailure,catalog_source,vercel_proxy)
+    visitante.instalar(router,snapshot,service,rate_limit,generar,vercel_proxy)
     app.include_router(router)

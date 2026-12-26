@@ -4,7 +4,8 @@
 }
 https://127.0.0.1 {
     tls internal
-    handle /api/* {
+    @backend path /api/* /ready
+    handle @backend {
         reverse_proxy api:8000
     }
     handle {

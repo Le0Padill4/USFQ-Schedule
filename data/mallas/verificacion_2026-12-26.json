@@ -1,0 +1,1519 @@
+{
+ "carreras": {
+  "1ADG": {
+   "consultado": "2026-12-26T16:39:02Z",
+   "estado": "sigue_pendiente",
+   "http": 500
+  },
+  "1ADM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:34Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "45af8094cbfa4b083e08b7d33b22d78df77f872268e8efde27f4812c67781c65"
+  },
+  "1AGE": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:35Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "139a7f50477805700adf97cc8ed607f5a646eabc4037ee7ea17e63aa25be32a4"
+  },
+  "1AGR": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:36Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "21fda71bd69b65b12fac5c0ac2e07c3418d5b47c773452883271b937f5a936e4"
+  },
+  "1ALI": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:38Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "be6ddef32f05d794bd0b8fae72e3e91fc62b9fef5b85bb734566416b97f08c3e"
+  },
+  "1AND": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:39Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "6918c8c051bb528021f78072badab7705d6cc09d7f7b37bf0635f8620e6abe09"
+  },
+  "1ANT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:40Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "5f4187463dc376748390c7cfd5fca6980db6572dfe2afd33b9717db0323d4aa6"
+  },
+  "1AQQ": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:41Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "b3dab84a2c375f89931d25a78016a59819442bb25bfd619ef1d7a8ce14a298b2"
+  },
+  "1ARF": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:42Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "55af1a054244def237ec44ca05eb7eef00d058646df912263982b2bfa7307044"
+  },
+  "1ARL": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:43Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "9ae14085ed820b48bdf0eba6d2fbb9ef27e51ae2f36ba1da9add8bfcd995deea"
+  },
+  "1ARM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:45Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "4742ab4f2b5e55c5d3e7f182f28e9cebdc60f4797d70a0eace3efff30266fd5c"
+  },
+  "1ARQ": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:46Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "02a050f90265f6dd960af63ba6a3d60e46010bd39a22daa5bef85b6162f387a1"
+  },
+  "1ARV": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:47Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "cf78894cd566f3c62504233cdd4ec8c9e78b90178ca486720b9a955be9ee2dcd"
+  },
+  "1BIG": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:48Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "cdecffdaa0d5e8adcb6f8aab67a70030e4381e0206fa2a342c43c7c4f388bdff"
+  },
+  "1BIO": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:49Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "2ab859bf320487dedc46256e6cfec0a2bc5167ca361c24407f527e28d25bedfb"
+  },
+  "1BTC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:51Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "a2d5e6eef5621313cac335ad8a8c6c2baf8cd711ff65f91e8b64376c3817f887"
+  },
+  "1CIN": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:52Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "13535b28b1d453b3d8494976f16798519e748ce8d7e2450786a8eeb31198576d"
+  },
+  "1CMC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:53Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "5ffa32aa089a147b5f6bf6a8aa49b116c7976484fc9198cdc25ca997be3392fa"
+  },
+  "1CMP": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:54Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "12d03e27a13767dddac04f8e830a142017df5da54d160e0463c1d1837cd821cc"
+  },
+  "1COM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:56Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "29842022040472f9bb5f50ede87f7d11b2150b9a20a9cb3b91603008f30807ef"
+  },
+  "1DIC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:57Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "1a003fbac1b6a94c32f3df7791a2f170b7ea0e5247399531643d86e075460a21"
+  },
+  "1DIM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:58Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "e9f897f299795127bbbd7c5d63c32e79cde60c7a2cee659bde5141dcf7a1ca4a"
+  },
+  "1DIT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:36:59Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "11f5db19bb477830901ba7a09d67fd255f9492c073e2a64e1d60afb3e2172a97"
+  },
+  "1DMI": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:00Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "2b5d131d89ef43b74dfa85fad7edc7effd637b23a20bb1ed4eb92c47e6309114"
+  },
+  "1ECN": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:01Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "e98b2190d159d8e33a18b02682b87d44c9da68c2313faf0d75fb426ebd2fc881"
+  },
+  "1ECO": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:03Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "06ad856b1feda2d0422e9588198d009936044a286c5fc2f102377be3c2844f74"
+  },
+  "1EDU": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:04Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "e5686b09ebf7ea000be33f493148d6a35711d511c378c38b910b5875237c60f0"
+  },
+  "1EMC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:05Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "552a89c7306fa47c61707b2d0e7b32bb13b68cb3a1e9674e9155562ec82e5ca3"
+  },
+  "1FIN": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:06Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "f3f0e58d06ac619a6b341e3c8ded0aebb651d77e0331e268e9a7f4f26c025037"
+  },
+  "1FIS": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:08Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "643eafe77083478aeafac664d1a3771f395432024f3786351210a0046787b613"
+  },
+  "1GST": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:09Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "58b230c6b964ca3a46a8e2371174516988d2cc89c9e4274917c273f72ddbbb31"
+  },
+  "1HSP": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:10Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "c7635e431b26fc93b9688c2e7e054212e5e2886e0d4339103a2b1c4a56c90994"
+  },
+  "1ICV": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:11Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "b41fad1f07a82f88c1ff5522b1f426bf4be94ae709a34ddff43424189f2a2eab"
+  },
+  "1IEL": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:12Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "2db54b939dc6060c111f38868f1ca85631e440fef144157628aa8eea609d0492"
+  },
+  "1IIN": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:14Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "fea8c8806bd47f328d27131360fbf4c7ac7a6a86bd0f2e6d915cfdd5a777e007"
+  },
+  "1IME": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:15Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "4fe866dc53c6595af49c737870ae3fbf3a5ecda0eee3b0748ccc72aa8663ba80"
+  },
+  "1INA": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:16Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "c9fd7ddd32feac4be2c1a5dbed2bc0371c4bea59dea37b9d5be17ecccd987361"
+  },
+  "1INQ": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:17Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "bf8857f47377ff66a92b49904c68fed734f646abecf63545369520f5b1c01f99"
+  },
+  "1JUR": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:18Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "9fc8fdf1768d760d07ecb987e4acb81b89c5c589f1df601465cbaadc41dd123e"
+  },
+  "1LIT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:20Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "f09f3a974ea070b50a5464b76c45bb3df8ba6e8453b9de31573568843b8404f9"
+  },
+  "1MAC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:21Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "b6a898a64e305809d48a5a6e0f5c2a4829f645962a301493170c73f68478535f"
+  },
+  "1MAK": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:22Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "3d2058b0e7ab37eb0e3c2c794c21153ef4bcb41d4f734e5cceeab06e0c271d83"
+  },
+  "1MAT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:23Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "c713d797f4497cf606fb3daf20bd194a44d40936a9d32339f295e83bba960ee3"
+  },
+  "1MED": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:24Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "b20185e3297acb191af9509ab5f598b22e03bb72e2af29bf246839d5346bf36e"
+  },
+  "1MMC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:26Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "1982518f9a30f813d275fd65a1cd2e713ab141e89501193454b3d207b24257bf"
+  },
+  "1MPS": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:27Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "a40ed4cddfe04f174c6fa94bfaf2ce811be5b32363b7c6bff696c2c45265e8b8"
+  },
+  "1MUS": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:28Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "c12927655d1cacee47b505ad6f0ccca22bfd7ff8d82626d9344bd9cc16b027c7"
+  },
+  "1NIT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:29Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "5a8cfaa96db13e6c27ead4d556e60013cef91e7f046d59227d85973e22e43e1d"
+  },
+  "1NUD": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:30Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "478e3092fa2818e6148b03bbbdf62d3bb495095148d67ec6dc039416af6d05b5"
+  },
+  "1NUT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:31Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "957ee1619a5ad9296d4f0503547fca2469605c6b53bec0b7bf70077caef55807"
+  },
+  "1ODT": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:33Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "08ea9ff16acf3a79ad2004a355ad10d4df7032398b631a8b80467cbe69b49f37"
+  },
+  "1PCA": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:35Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "c39bb12e6dae7959a75d06ffb895f3d743bb1a35b2665aa374444db4a5927c90"
+  },
+  "1PER": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:36Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "6e2dcc5f6a408089d9cfdef68e2abb59eed9cee3d272f0cc29381cacab093bb4"
+  },
+  "1PMC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:37Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "d024c7fcf1424c1e4886f7079edbb8520ceb2f1fb17f0c6c984ce00917ccf8ff"
+  },
+  "1PMP": {
+   "consultado": "2026-12-26T16:39:03Z",
+   "estado": "sigue_pendiente",
+   "http": 500
+  },
+  "1POL": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:57Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "facb4ae2388028f8e68187a58334d9b86ea0a00af5cbc9f758fb84480e8792fa"
+  },
+  "1PSC": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:58Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "f9718d555b2081c2b86a72324f77aeab773f8e70fb88f584676f4c7f44173e1a"
+  },
+  "1PSI": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:37:59Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "a61b52eddcedf3edb15507860fd9c6633b9383037e2b816de8c597bc314b849a"
+  },
+  "1PUB": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:00Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "8b8da0eadf8f63ca5693fa4ad803b4e530f4cc433cca6f660c12fb4a3ca0b707"
+  },
+  "1REL": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:02Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "bca5057750f9a94193b1ff909c739d43bfee8d99052c4309ae866a642be01500"
+  },
+  "1VET": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:03Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "4ebfd43fb6fc76617979c5f9f4e5fd13a71e749fe0d61522896b109c3c49c9cd"
+  },
+  "2ADM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:04Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "7307368bd514d94ce782ae419c5b28e7ab7e026df63e3d4c65446db7e15e4c1b"
+  },
+  "2COM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:05Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "254c251ff312d62cb6d6ae16c86f67a66733a05a1df6f553b2225fc3b40fdf93"
+  },
+  "2EDU": {
+   "consultado": "2026-12-26T16:39:05Z",
+   "estado": "sigue_pendiente",
+   "http": 500
+  },
+  "2HSP": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:25Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "a67e96cf1e42e896682a6cb0fa0fcd37f6e338e80d6ac8a5b368bf947e24a1fb"
+  },
+  "2MAK": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:26Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "cf3cb848b178afabc54893bf08ac4758bf003cc157a54c08341a9b08badf28f6"
+  },
+  "2PER": {
+   "consultado": "2026-12-26T16:39:06Z",
+   "estado": "sigue_pendiente",
+   "http": 500
+  },
+  "2PSI": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:45Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "9b47b1975d69ec8201e791b4dda865b47caacec55eaa1efaf5eb67f0ac7b31a9"
+  },
+  "3ADM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:47Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "17ea79071ee6606601432eed4bbe169d82687cb4ba63df22aec8031e8c9ffc36"
+  },
+  "3GAM": {
+   "altas": [],
+   "bajas": [],
+   "cambios": [],
+   "consultado": "2026-12-26T16:38:48Z",
+   "estado": "coincide",
+   "http": 200,
+   "metadatos": [],
+   "sha256": "72d32267c867f2e2bb386484d7b708c221dab3e4eb6a4aaa968150ca995f74a7"
+  }
+ },
+ "inventario": {
+  "altas": [],
+  "bajas": [],
+  "cambios": [],
+  "codigos": 70,
+  "consultado": "2026-12-26T16:36:14Z",
+  "filas": 74
+ },
+ "local": {
+  "1ADM": {
+   "ajustes": {},
+   "avisos": [
+    "ADM 3001E: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [
+    "ADM 3001E"
+   ],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "fa4d88e58fd3b143d5f3b09830dabbce6af72b3e6bab6cbed9fae489338d2a19"
+  },
+  "1AGE": {
+   "ajustes": {},
+   "avisos": [
+    "AGR 4005E: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 145,
+   "desconocidas": [
+    "AGR 4005E"
+   ],
+   "entradas": 55,
+   "publicados": 145,
+   "version": "d3b944b42626f3d6a9ac5b7498452d5c436da3c8c0a04f43a4e6a3d7f9e65885"
+  },
+  "1AGR": {
+   "ajustes": {},
+   "avisos": [
+    "AGR 3003: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "AGR 4005E: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [
+    "AGR 3003",
+    "AGR 4005E"
+   ],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "bf61ba248fca9b924e3090b622d4695e622fa38c4cce8d279f9f9422616289fa"
+  },
+  "1ALI": {
+   "ajustes": {},
+   "avisos": [
+    "AGR 4005E: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 7,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [
+    "AGR 4005E"
+   ],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "598770bbca5d6133c7600cc29c939fe376e5adebfb89bd706dd2aaae51915b01"
+  },
+  "1AND": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "745e08df6b381f116cbb9798976906978dfc8ace311c0e2b49898541b5e30992"
+  },
+  "1ANT": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 24,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "653ea871666cb2d07a83675480b454665071528ed332cec41bd436e573bfe8be"
+  },
+  "1AQQ": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 150,
+   "desconocidas": [],
+   "entradas": 52,
+   "publicados": 150,
+   "version": "3f1e55a82a6d9033104682ed482f28fb67de4cb66b187947c75a67b3704d4239"
+  },
+  "1ARF": {
+   "ajustes": {},
+   "avisos": [
+    "la página publica DIC 1101 más de una vez (semestres 1 y 3); se conserva la primera aparición"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 146,
+   "desconocidas": [],
+   "entradas": 58,
+   "publicados": 149,
+   "version": "e690a00c9019fac5c0c4ebbe983c41869e531c12975078c2efc5348f13de759f"
+  },
+  "1ARL": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 28,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "4f89cd67ff9d13e857cb209e4a7bcbf20e03b0501ed8cf6caa086c410d8612f8"
+  },
+  "1ARM": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "b42e9b6e6f44cd1e94b8d43e4b3cce05aeb0d42bc65a0b91b0c9fd082d847917"
+  },
+  "1ARQ": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 145,
+   "desconocidas": [],
+   "entradas": 47,
+   "publicados": 145,
+   "version": "d26ffba329d90e5d1a414211318433d10c149af178fd64801d0651d3f7e22826"
+  },
+  "1ARV": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 16,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "f53fd502b80c2cce94f8961106580e88d5efd13e118ac0208e01486a246998cb"
+  },
+  "1BIG": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "f963e49e09e24dbd2f039a262a1baac877a5b3fe3cc7211b8d1cf60789720d4f"
+  },
+  "1BIO": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "e6cef95d0298e8748f9578802eed54c8e8da76b2a7310693dff0ad2a64065c0a"
+  },
+  "1BTC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 7,
+   "cohortes": [],
+   "creditos": 139,
+   "desconocidas": [],
+   "entradas": 53,
+   "publicados": 139,
+   "version": "a23aa3c0feb671b77ed86ec4d45e5509a9129d28021fb1738e814f037302e123"
+  },
+  "1CIN": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "2f4c8f98ccec97f448925a45410e8ae498960766fb4f05fb3b0097d8fdd69c06"
+  },
+  "1CMC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 13,
+   "cohortes": [],
+   "creditos": 125,
+   "desconocidas": [],
+   "entradas": 61,
+   "publicados": 125,
+   "version": "5c2aa343b7d7f7d22bb1dd92616ce583148dcb529575f9c32c306f198b7aa5be"
+  },
+  "1CMP": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "738e11258d11ca5d571cb4e4ab1f7ed86a8557ea476da58889e9c2ff4e213fcd"
+  },
+  "1COM": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "0d145f5872ca600e5f0958db28edcc13388b7cf9e7c57d8689e703d7492e1332"
+  },
+  "1DIC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "6f5d811d03329f1c87792b16122ec6db18a73303b5e1bef57c92fc69ada9d2c2"
+  },
+  "1DIM": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "acbb95e4d39ac55e0a14f55b1f0a487c543aa0dc699b134484c3a490d7e3c1f5"
+  },
+  "1DIT": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 127,
+   "version": "42ea1d665574c48447f66c5e03692bfc5153e7a5d2bfe37716e701ed577a0be6"
+  },
+  "1DMI": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "904523d389b041047a879c73d93b70d3f0ff833147f340860d7af0ac06bbc936"
+  },
+  "1ECN": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "7ca9fa328397f7745d412d0af6770f4894fb4a738db3cbedba4fc49398372b02"
+  },
+  "1ECO": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "43063afc2a09b17ecdca435e203079ae92640f0f3738ac6aa848a144f6779dbf"
+  },
+  "1EDU": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 127,
+   "version": "3f8d3a5a5e7e6b166a63de36d35d8e91819792f70e1681c27d6fae169ae5f6d1"
+  },
+  "1EMC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 24,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 63,
+   "publicados": 126,
+   "version": "5fe75c8da695f90f55f8f780006eaa362ea191c7f9c125c7dcb240be71c2b297"
+  },
+  "1FIN": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "6f75f224e4f6336252e3aceeade1e2bb83cddf347bf252989a1707ee431a783e"
+  },
+  "1FIS": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "9db0d5f4a7e1d6118680265f301587b2852f2b964f8d4f35023d9d1c2573fa3a"
+  },
+  "1GST": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "b0edc473872ee2e7d1229720ce0877e8b6a7127a31ed414f035e9101e4d463db"
+  },
+  "1HSP": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "cd8e8c4ffa71712d03b00ab6d5d8c909ebeacb64c79f9d6342229a1277a9fd25"
+  },
+  "1ICV": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 6,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "3fee6b4e010f4684da3b353542e2d4a0a0a6b38cc3a272df83bc53d162c1b33e"
+  },
+  "1IEL": {
+   "ajustes": {},
+   "avisos": [
+    "IEE 4001: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 7,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [
+    "IEE 4001"
+   ],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "a872d6ce81b973263a4919e53b141d2df5f8d94bc0f24b3536405782447cda4d"
+  },
+  "1IIN": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "1dabbb576db21013be02630b53c9195fd914b3a57fe263bb789c895c880308ca"
+  },
+  "1IME": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "952b11436f6601a00c7f3e161f65df8d4a8fd5b5735acfbdcf58e12f7651afcb"
+  },
+  "1INA": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 6,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "9601aaded143022b38535ead3ff647a7a4edd2ac5d196a7d4133cdc058bf368d"
+  },
+  "1INQ": {
+   "ajustes": {},
+   "avisos": [
+    "IEE 4001: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [
+    "IEE 4001"
+   ],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "a8d7a0d381401112e9ce92c33792d9b8dea3ef3c0366ed5c68b9d32285b75923"
+  },
+  "1JUR": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 147,
+   "desconocidas": [],
+   "entradas": 56,
+   "publicados": 147,
+   "version": "f6cc28fbfa5343f7ae39af9e2d4db03334d7327d812d852d377e66a74add3f2c"
+  },
+  "1LIT": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 26,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "dd0910131e4eed1f3874f70b67cf2f9bad01dd29ee2d5a4a4308066be71524cb"
+  },
+  "1MAC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 7,
+   "cohortes": [],
+   "creditos": 139,
+   "desconocidas": [],
+   "entradas": 53,
+   "publicados": 139,
+   "version": "e4173a1d5ff4dc23e8d50f11a21b9ca4371b062a8f2e776a235da675a84cae08"
+  },
+  "1MAK": {
+   "ajustes": {
+    "ADM 2003": "no se considera MAK 3002 como alternativa porque MAK 3002 depende, directa o indirectamente, de ADM 2003 (ciclo en la malla publicada); la regla queda más estricta"
+   },
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "4732f03ba1d23aa7aecbf95dbe473fe3ad6aa5f45fcc91d10e0563bf224710e6"
+  },
+  "1MAT": {
+   "ajustes": {},
+   "avisos": [
+    "MAT 2006: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "MAT 3501E: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 142,
+   "desconocidas": [
+    "MAT 2006",
+    "MAT 3501E"
+   ],
+   "entradas": 54,
+   "publicados": 142,
+   "version": "ddee1acb855a542f60121398d441fb982d8ea46901f5ee2f478987c1a36fa12c"
+  },
+  "1MED": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 6,
+   "cohortes": [],
+   "creditos": 232,
+   "desconocidas": [],
+   "entradas": 101,
+   "publicados": 232,
+   "version": "a064eb56df8e368f84d472615ba91b8fa9e0e80860e442fb82a6f2593b9b636e"
+  },
+  "1MMC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 125,
+   "desconocidas": [],
+   "entradas": 61,
+   "publicados": 125,
+   "version": "4e82fe530c0c32b2b97c7bfb3f5c0dcd1462f214cbb93e2abc15ea428eb6df95"
+  },
+  "1MPS": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 16,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 62,
+   "publicados": 126,
+   "version": "d3e09237c0af4af0674225df2636dcf18b98279c2cd646a26a5313659c42fba4"
+  },
+  "1MUS": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 18,
+   "cohortes": [],
+   "creditos": 125,
+   "desconocidas": [],
+   "entradas": 61,
+   "publicados": 125,
+   "version": "ba877726ec5ea09f006efaba468962090d23d6b880ad7820dfd2350d956ec515"
+  },
+  "1NIT": {
+   "ajustes": {},
+   "avisos": [
+    "NIT 3001: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "NIT 4003: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [
+    "NIT 3001",
+    "NIT 4003"
+   ],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "b13608d2ac752e11466e9893bdbb6cc324bbdbfea1ab9d85e04a3af0e13e24b9"
+  },
+  "1NUD": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 6,
+   "cohortes": [],
+   "creditos": 145,
+   "desconocidas": [],
+   "entradas": 47,
+   "publicados": 145,
+   "version": "738d095a34ab1bdefd4a26862f8585a6608817ce0fabe19bb648cef82e99840a"
+  },
+  "1NUT": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "a06703a3ca896cdcb8edba77406ed0d5470ee717845fefe80c6001fb300bd019"
+  },
+  "1ODT": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 2,
+   "cohortes": [],
+   "creditos": 178,
+   "desconocidas": [],
+   "entradas": 113,
+   "publicados": 178,
+   "version": "9ac2b96d82fcb7da61e83e8a51d631e57791ccf3ed06e14a283c7b105c5b8553"
+  },
+  "1PCA": {
+   "ajustes": {},
+   "avisos": [
+    "CCO 4001: la malla no publica su nombre",
+    "DIC 2102: la malla no publica su nombre"
+   ],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 137,
+   "desconocidas": [],
+   "entradas": 57,
+   "publicados": 137,
+   "version": "430927ccb7005e0cdf0d8c474b106cf6861edb9819a7de510c109fbe48fbe551"
+  },
+  "1PER": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "792951d4afca260b49297a3001b9d2e387aab6cd87054bbf809204ecabdc8377"
+  },
+  "1PMC": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 8,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "19b15ad1fbdb5420cc309a303e12ead15dc9b57035db9524b381e50d11e1d959"
+  },
+  "1POL": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 13,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "ba6acc6ec636db96771fbd3c7054156e209ef3d5d314316ffb9ac38dafa4da80"
+  },
+  "1PSC": {
+   "ajustes": {},
+   "avisos": [
+    "PSC 3008: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "PSC 3501: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "PSC 3401: requisito no interpretable (Y/O mezclados sin paréntesis)",
+    "PSC 4101: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 137,
+   "desconocidas": [
+    "PSC 3008",
+    "PSC 3401",
+    "PSC 3501",
+    "PSC 4101"
+   ],
+   "entradas": 53,
+   "publicados": 137,
+   "version": "57d2eb83d6219c87a012d2a494144e322e0bd6bf939e867476226269b5c5e5b7"
+  },
+  "1PSI": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "069f1a38164f8418a1b9d45f0ba12fb1e6eb294bbeaaf29f09cc21be53101cf4"
+  },
+  "1PUB": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "af0256e2f44b425fb85049cc1ba4c9834eaad34eeed566607a736f4223edef65"
+  },
+  "1REL": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 13,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "d1a973c4e501990c43eeb435cb299fd10eb32dca023999854e28702cf8c63044"
+  },
+  "1VET": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 20,
+   "cohortes": [],
+   "creditos": 148,
+   "desconocidas": [],
+   "entradas": 66,
+   "publicados": 148,
+   "version": "0a3cd315b81b0054370bfc4acaea3b7e40b1c77135742be3a99ed11d82a6c697"
+  },
+  "2ADM": {
+   "ajustes": {
+    "ADM 2003": "no se considera MAK 3002 como alternativa porque MAK 3002 depende, directa o indirectamente, de ADM 2003 (ciclo en la malla publicada); la regla queda más estricta; no se considera MAK 4001 como alternativa porque MAK 4001 depende, directa o indirectamente, de ADM 2003 (ciclo en la malla publicada); la regla queda más estricta"
+   },
+   "avisos": [
+    "ADM 3001: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [
+    "ADM 3001"
+   ],
+   "entradas": 48,
+   "publicados": 126,
+   "version": "3773320af823df7b68a5e00b496c762735c5ce8714f4911f1bd3f5f84da6ca5e"
+  },
+  "2COM": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 126,
+   "version": "8a2bad0fd4d46f229a37b3ea2ef28d6ce6ae52ef8c9d638f67cb2211e1aa664e"
+  },
+  "2HSP": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 12,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 126,
+   "version": "d89754fbd9837ab352baf624c8fcda56ac01cba86a27fd82e017bbc78d16771e"
+  },
+  "2MAK": {
+   "ajustes": {
+    "ADM 2003": "no se considera MAK 3002 como alternativa porque MAK 3002 depende, directa o indirectamente, de ADM 2003 (ciclo en la malla publicada); la regla queda más estricta; no se considera MAK 4001 como alternativa porque MAK 4001 depende, directa o indirectamente, de ADM 2003 (ciclo en la malla publicada); la regla queda más estricta"
+   },
+   "avisos": [],
+   "casillas": 11,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 126,
+   "version": "befcbda3a0e8c6e8080a645391672f52f5bd3ed4d4e439a6ed2d66d82771f479"
+  },
+  "2PSI": {
+   "ajustes": {},
+   "avisos": [],
+   "casillas": 10,
+   "cohortes": [],
+   "creditos": 126,
+   "desconocidas": [],
+   "entradas": 48,
+   "publicados": 126,
+   "version": "3e729bc080047825657b87126771f4b9fc39f4c61a038f233698cfca4bd47438"
+  },
+  "3ADM": {
+   "ajustes": {},
+   "avisos": [
+    "ADM 3001: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 9,
+   "cohortes": [],
+   "creditos": 127,
+   "desconocidas": [
+    "ADM 3001"
+   ],
+   "entradas": 49,
+   "publicados": 127,
+   "version": "eabd999d9595aae462973d195a35d45951ffacd4a9903ef30de93e3a6d5286db"
+  },
+  "3GAM": {
+   "ajustes": {},
+   "avisos": [
+    "ADM 3001: requisito no interpretable (Y/O mezclados sin paréntesis)"
+   ],
+   "casillas": 6,
+   "cohortes": [],
+   "creditos": 124,
+   "desconocidas": [
+    "ADM 3001"
+   ],
+   "entradas": 48,
+   "publicados": 124,
+   "version": "03852170ccdaade2a5d9e3eda719d4498eb394e1a52b68299e43e719dc7e0fb0"
+  }
+ },
+ "requiere_revision": false,
+ "requisitos": {
+  "alcance": "todos",
+  "cambios": {},
+  "consultados": 1031,
+  "desde": "2026-12-26T16:39:07Z",
+  "fallos": {},
+  "hasta": "2026-12-26T16:57:42Z",
+  "pendientes": [
+   "ADM 3001",
+   "ADM 3001E",
+   "AGR 3003",
+   "AGR 4005E",
+   "IEE 4001",
+   "MAT 2006",
+   "MAT 3501E",
+   "NIT 3001",
+   "NIT 4003",
+   "PSC 3008",
+   "PSC 3401",
+   "PSC 3501",
+   "PSC 4101"
+  ]
+ },
+ "resumen": {
+  "coincide": 66,
+  "sigue_pendiente": 4
+ }
+}

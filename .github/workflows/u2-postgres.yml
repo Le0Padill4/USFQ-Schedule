@@ -36,3 +36,16 @@ jobs:
           docker restart ${{ job.services.postgres.id }}
           for i in $(seq 1 30); do docker exec ${{ job.services.postgres.id }} pg_isready -U usfq_test -d usfq_test && break; sleep 1; done
           python -c "import os; from sqlalchemy import create_engine; from persistence.repository import CatalogRepository; r=CatalogRepository(create_engine(os.environ['USFQ_DATABASE_URL'])); assert len(r.offerings('SYN-1')) == 2"
+      - name: Restaurar el respaldo sintético en otra base y contrastar snapshot y RLS
+        env:
+          CONTENEDOR: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$CONTENEDOR" pg_dump -U usfq_test -Fc usfq_test > "$RUNNER_TEMP/catalogo.dump"
+          docker exec "$CONTENEDOR" createdb -U usfq_test restauracion
+          docker exec -i "$CONTENEDOR" pg_restore -U usfq_test -d restauracion --single-transaction < "$RUNNER_TEMP/catalogo.dump"
+          sql="SELECT version_num, digest, offer_digest, (SELECT count(*) FROM offering), (SELECT bool_and(rowsecurity) FROM pg_tables WHERE schemaname='public') FROM alembic_version CROSS JOIN catalog_snapshot WHERE status='published' ORDER BY digest"
+          for db in usfq_test restauracion; do
+            docker exec "$CONTENEDOR" psql -U usfq_test -d "$db" -v ON_ERROR_STOP=1 -Atc "$sql" > "$RUNNER_TEMP/$db.txt"
+          done
+          grep -q '^0008_enlaces_actividad|.*|2|t$' "$RUNNER_TEMP/restauracion.txt"
+          cmp "$RUNNER_TEMP/usfq_test.txt" "$RUNNER_TEMP/restauracion.txt"

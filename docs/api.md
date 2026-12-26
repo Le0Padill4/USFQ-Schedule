@@ -1,116 +1,213 @@
-# API REST — USFQ Schedule v1.0
+# API REST de USFQ Schedule v3.0
 
-**Formato.** La base es `/api/v1`, y todo es JSON. Los errores tienen la forma `{"error": {"codigo", "mensaje", ...}}`. FastAPI genera además el esquema OpenAPI en `/openapi.json`.
+La versión del producto es **v3.0**. La base HTTP se mantiene en **`/api/v1`**. Las rutas de las tablas
+son relativas a esa base salvo las de salud y `/openapi.json`. FastAPI publica en ese esquema los parámetros
+y los modelos de entrada. Las respuestas usan JSON excepto las de estado 204. Los errores tienen la forma
+`{"error":{"codigo":"INVALID_INPUT","mensaje":"…"}}` y pueden incluir `problemas`.
 
-**Reglas comunes:**
-- **Escrituras:** toda petición `POST`, `PATCH`, `PUT` o `DELETE` exige que `Origin` sea igual a `USFQ_ALLOWED_ORIGIN` (si no, 403 `ORIGIN`). Con sesión, además exige `X-CSRF-Token`, que se obtiene de `GET /auth/session` (si no, 403 `CSRF`).
-- **Sesión:** la cookie es `HttpOnly; Secure; SameSite=Lax` y dura 12 h. En la base se guarda solo el SHA-256 del token.
-- **Validación:** Pydantic con `extra='forbid'`. Un campo desconocido o un tipo inválido responde 422 `INVALID_INPUT`.
-- **Identidad:** las rutas `/me/*` usan la identidad de la sesión, nunca un identificador enviado por el cliente. El recurso de otro usuario responde 404.
+- Toda petición POST, PUT, PATCH o DELETE requiere `Origin` igual al origen HTTPS configurado.
+- Para operaciones que actúan sobre una sesión envía la cookie `usfq_session` y, en escrituras, el encabezado
+  `X-CSRF-Token` obtenido con `GET /auth/session`. Gastón también exige este encabezado si hay sesión.
+  El registro, inicio de sesión, recuperación, simulación de visitante y lectura por enlace no requieren CSRF.
+- Los cuerpos tipados rechazan campos ajenos al modelo. El servidor determina la identidad en las rutas
+  privadas. Un recurso ajeno devuelve 404. Las respuestas incluyen `Cache-Control: no-store`,
+  `X-Request-ID` y `Server-Timing`. No incluyas tokens, archivos, calificaciones ni datos de cuenta en URLs.
+- Los límites indicados se aplican en ventanas de un minuto. Las rutas académicas usan contadores
+  compartidos en PostgreSQL y, en un preview de solo lectura, límites en memoria por instancia.
 
 ## Salud
 
-| Método | Ruta | Respuesta |
+| Método | Ruta absoluta | Respuesta |
 |---|---|---|
-| GET | `/health` | Proceso vivo |
-| GET | `/ready` | 200 si hay un snapshot publicado para la fuente y el período; 503 `CATALOG_NOT_READY` si no, `SCHEMA_NOT_READY` si falta una migración que el código necesita (p. ej. `0006`) |
+| GET | `/health` | 200 con `status: ok` si el proceso responde |
+| GET | `/ready` | 200 con `entorno`, `solo_lectura`, `periodo`, `snapshot`, `fuente` y `plataforma`. Devuelve 503 ante fallo de conexión, catálogo ausente o esquema mínimo incompatible |
+
+`plataforma` comprueba la presencia de `career_plan` y `admin_audit` de 0007. **Una respuesta 200 no
+acredita la revisión 0008** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
+según [despliegue](despliegue.md#migraciones).
 
 ## Autenticación
 
-| Método | Ruta | Cuerpo | Notas |
-|---|---|---|---|
-| POST | `/auth/register` | `usuario` (3–40), `password` (10–128), `nickname` (3–20) | 201 y abre sesión. Límite: 30 registros por minuto por IP |
-| POST | `/auth/login` | `usuario`, `password` | Límite: 10 fallos por minuto por usuario y 100 por IP (429 `TOO_MANY_ATTEMPTS`) |
-| POST | `/auth/logout` | — | Revoca la sesión |
-| GET | `/auth/session` | — | `usuario`, `nickname`, `csrf`; 401 `NO_SESSION` sin sesión |
-| POST | `/auth/change-password` | `actual`, `nueva` | Verifica la contraseña anterior y revoca todas las sesiones |
-
-## Catálogo (público, del snapshot publicado)
-
-| Método | Ruta | Respuesta |
+| Método | Ruta | Cuerpo y resultado |
 |---|---|---|
-| GET | `/careers` | Carreras de todas las mallas cargadas (66 en el catálogo del repositorio), ordenadas por colegio y título, con `colegio`, `verificacion` y `reglas_desconocidas` |
-| GET | `/careers/{career}/curriculum` | Malla con semestres, créditos y requisitos; procedencia (`fuente`, `consultado`, `verificacion`) y, por materia, `estado_requisito` (`verificado`, `publicado`, `sin_requisitos`, `casilla`, `no_interpretable`, `no_consultado`), `notas_minimas` y `ajuste_regla` |
-| GET | `/careers/{career}/courses/{code}/prerequisites` | Grupos Y/O del requisito |
-| GET | `/offerings?term=&course_code=&career=&instructor=` | Secciones con horario, lugar, docentes, cupos y vínculos |
-| GET | `/offerings/{term}/{nrc}/components` | Componentes compatibles según «Agrupado con». Sin sesión exige `career` (422 `UNKNOWN_CAREER`); con sesión usa la carrera del perfil |
-| GET | `/instructors?term=&q=&course_code=` | Docentes de la oferta y sus NRC |
+| POST | `/auth/register` | `usuario` (3–40), `password` (10–128), `nickname` (3–20). Crea sesión y devuelve 201. Hasta 30 por IP |
+| POST | `/auth/login` | `usuario`, `password`. Hasta 10 fallos por usuario y 100 por IP |
+| GET | `/auth/session` | `usuario`, `nickname`, `csrf`. Sin sesión devuelve 401 |
+| POST | `/auth/logout` | Revoca la sesión actual y devuelve 204 |
+| POST | `/auth/change-password` | `actual`, `nueva`. Revoca todas las sesiones |
+| POST | `/auth/recover` | `usuario`, `codigo`, `nueva`. Consume un código verificado, revoca sesiones anteriores y abre otra |
+| GET | `/me/recovery` | Disponibilidad, activación, verificación y códigos restantes |
+| POST | `/me/recovery/codes` | `password`. Sustituye el juego anterior y entrega 10 códigos una sola vez |
+| POST | `/me/recovery/confirm` | `codigo`. Confirma el canal sin consumir el código |
+| GET | `/me/sessions` | Sesiones vigentes, identificador derivado, fechas y marca de sesión actual |
+| DELETE | `/me/sessions/{sid}` | Cierra una sesión propia |
+| POST | `/me/sessions/revoke-others` | Conserva solo la sesión actual |
+| GET | `/me/export` | JSON de cuenta, perfil, progreso, preferencias y horarios. Con 0007 incluye planes, reportes y estado de recuperación. Sin claves ni tokens. Hasta 5 por usuario |
+| POST | `/me/account/delete` | `password` y `confirmacion` con el usuario. Elimina la cuenta, sus sesiones y recursos en cascada. Los reportes conservan su texto y pierden el vínculo con la cuenta |
 
-## Perfil y progreso (con sesión)
+## Catálogo
 
-| Método | Ruta | Cuerpo y respuesta |
+Lectura pública de la publicación activa. El período configurado restringe las consultas a esa oferta.
+Los cupos, fechas de consulta y horarios corresponden a **datos históricos**. La aplicación no inscribe
+materias ni consulta disponibilidad en tiempo real.
+
+| Método | Ruta | Datos y filtros |
 |---|---|---|
-| GET / PATCH | `/me/profile` | `carrera`, `nickname`, `ingles_exonerado`, `exoneracion_posgrado`, `nivel` |
-| GET / PUT | `/me/passed-courses` | `aprobadas` (≤ 300) y `equivalencias`. Con un catálogo nuevo **o al cambiar de carrera**, los códigos fuera de la malla vigente vuelven en `historial` y no se borran (no se infieren equivalencias) |
-| GET / PUT | `/me/preferences` | Día libre, créditos, rangos preferidos y a evitar, días bloqueados, docentes preferidos y a evitar |
-| GET | `/me/eligibility` | Estado de cada materia con su motivo |
+| GET | `/careers` | Carreras, colegio, estado de verificación, reglas desconocidas y períodos |
+| GET | `/careers/coverage` | `term` opcional. Por carrera devuelve `id`, `titulo`, `materias`, `con_oferta` y `nrc`. Excluye casillas del denominador |
+| GET | `/careers/{career}/curriculum` | Malla, versión, procedencia, créditos, requisitos, notas mínimas publicadas y ajustes |
+| GET | `/careers/{career}/curriculum/cohorts/{year}` | Año de ingreso de 1900 a 2199. `documentada` incluye versión, fuente, fecha y malla. `sin_confirmar` devuelve `malla: null`. Consultar no cambia el perfil |
+| GET | `/careers/{career}/courses/{code}/prerequisites` | Grupos Y/O, estado de requisito y marca de verificación |
+| GET | `/offerings` | Filtros opcionales `term`, `course_code`, `career`, `instructor`. Secciones con reuniones, docente, cupos históricos y vínculos |
+| GET | `/offerings/{term}/{nrc}/components` | Componentes compatibles. Sin sesión exige `career`. Con sesión usa el perfil. `selected` permite hasta 100 NRC separados por coma |
+| GET | `/instructors` | Docentes y NRC por `term`, `q` y `course_code` opcionales |
+
+Los estados `no_interpretable` y `no_consultado` dejan el requisito pendiente de verificación.
+La [revisión de las mallas](evidencias/catalogo_v3_2026-12-26.md) explica qué carreras tienen evidencia curricular.
+
+## Perfil y progreso
+
+Estas operaciones exigen sesión.
+
+| Método | Ruta | Cuerpo y resultado |
+|---|---|---|
+| GET / PATCH | `/me/profile` | Carrera, versión de malla, nickname, exoneraciones, nivel e indicador de bienvenida completa |
+| GET / PUT | `/me/passed-courses` | La escritura reemplaza el progreso vigente con `aprobadas` y `equivalencias`, hasta 300 entradas de cada tipo. La lectura de un catálogo autorizado separa los códigos ajenos en `historial` |
+| PATCH | `/me/passed-courses` | Importación aditiva con `carrera` y de 1 a 300 códigos en `aprobadas`. Hasta 12 por usuario. Devuelve `agregadas` |
+| GET / PUT | `/me/preferences` | Día libre, créditos, rangos, días bloqueados y preferencias de docentes |
+| GET | `/me/eligibility` | Estado y motivo por materia. Acepta `term` opcional |
+| POST | `/me/plan/projection` | Proyección orientativa con el progreso actual. Hasta 60 por usuario |
+| GET / POST | `/me/plans` | Lista o crea un escenario con `nombre`, `parametros` y `notas` de texto opcionales. Hasta 10 por cuenta |
+| PUT / DELETE | `/me/plans/{plan_id}` | Edita o borra un escenario propio |
+
+El PATCH de progreso bloquea el perfil durante la transacción. Si cambia la carrera responde 409.
+Los códigos desconocidos y casillas invalidan el lote. Los duplicados y códigos con equivalencia
+existente no se vuelven a sumar. Ejemplo sintético de una importación confirmada en el navegador.
+
+```json
+{"carrera":"1CMP","aprobadas":["MAT 1201","CMP 1101"]}
+```
+
+La proyección acepta `creditos_max` de 3 a 24, `cargas` por semestre, `fijadas` por código y
+`en_curso`. La simulación cubre hasta 16 semestres. Las cargas hipotéticas no autorizan una matrícula.
+El CSV se procesa antes de enviar el PATCH. El GPA, la exploración del grafo y los escenarios
+de cambio, doble carrera y minor se calculan en el navegador con los datos disponibles en
+[Mi plan](estudios_v3.md). No hay un endpoint de calificaciones.
 
 ## Horarios
 
-| Método | Ruta | Notas |
+| Método | Ruta | Resultado |
 |---|---|---|
-| POST | `/schedules/validate` | Cruces, vínculos, restricciones, habilitación y créditos. Devuelve `resumen` (días, días libres, primera y última hora, huecos) y `alternativas`: para cada materia con problemas, hasta 3 combinaciones de la misma materia que encajan con el resto. No se aplican solas |
-| POST | `/schedules/generate` | Top-K con `estado` `optimo` o `parcial` (`motivo_parcial`: `nodos` o `tiempo`). Límite: 5 por minuto por usuario y 2 a la vez por proceso (429 `SERVER_BUSY`). Cada horario lleva `comprobante_puntaje` (HMAC) y `resumen`. Opcionales: `hora_entrada`/`hora_salida` (`HH:MM`) con `modo_horario`; `modo_profesores` `{preferidos, evitar}` (`obligatorio` o `preferencia`); `diversidad`; `tiempo_maximo_ms` (500–10000). Sin horarios, devuelve `sugerencias` verificadas que el cliente aplica solo si el usuario elige una. Detalle en [`CONTRATOS_INTEGRACION.md`](CONTRATOS_INTEGRACION.md#cambios-del-bloque-3-generador-personalizado-propuesta-2026-12-13) |
-| GET / POST | `/me/schedules` | Guardar exige un horario válido. El puntaje solo se conserva si coincide con su comprobante |
-| GET / DELETE | `/me/schedules/{id}` | Solo del propietario. Los de un snapshot anterior vuelven con `historico: true` |
+| POST | `/schedules/validate` | Recibe `periodo` y `nrcs` (hasta 100). Evalúa cruces, vínculos, restricciones, elegibilidad y créditos. Incluye resumen y hasta tres alternativas por materia con problemas |
+| POST | `/schedules/generate` | Hasta 5 solicitudes por usuario. Ordena resultados y firma cada puntaje con un comprobante asociado a cuenta, publicación y NRC |
+| GET / POST | `/me/schedules` | Lista o guarda un horario válido con `periodo`, `nrcs`, `nombre` y `origen` manual o generado. Guardar el puntaje requiere `comprobante_puntaje` válido |
+| GET / DELETE | `/me/schedules/{schedule_id}` | Detalle o eliminación por el propietario. `historico` distingue oferta anterior de una republicación con la misma oferta |
+
+La generación admite hasta ocho materias entre `requeridas` y `opcionales`. Cada opcional
+es un par de código y prioridad. Los límites de créditos deben estar entre 12 y 16 y respetar el
+orden mínimo y máximo. `k` admite 1 a 50. Ejemplo sintético de sustitución con un bloque personal.
+
+```json
+{
+  "periodo": "202620",
+  "requeridas": ["ESP 1001", "CMP 1001", "MAT 1201", "ECN 1001"],
+  "opcionales": [["MAT 1401", 3]],
+  "excluidos": ["4348"],
+  "franjas_bloqueadas": [{"dia": 4, "inicio": "08:00", "fin": "09:00"}],
+  "minimize_days": true,
+  "minimize_gaps": true,
+  "k": 3
+}
+```
+
+- `fijados` y `excluidos` admiten hasta 30 NRC cada uno y deben ser disjuntos. Las 28 franjas máximas
+  usan día 0–6 de lunes a domingo y horas `HH:MM` del mismo día. El inicio precede al fin.
+- También se admiten `hora_entrada`, `hora_salida`, `modo_horario`, `modo_profesores`, docentes
+  preferidos o a evitar, `diversidad` y `tiempo_maximo_ms` de 500 a 10 000. Consulta [el motor](motor_v3.md).
+- `estado` es `optimo` o `parcial`. En el segundo caso `motivo_parcial` identifica `nodos` o `tiempo`.
+  Las sugerencias de relajación necesitan una nueva solicitud para aplicarse. El primer horario es
+  el principal y los siguientes son alternativas. Sustituir no cambia el horario guardado.
+
+## Visita sin cuenta
+
+Los cuatro POST comparten un máximo de 60 solicitudes por IP. Usan un objeto `perfil` con `carrera`,
+`aprobadas` (hasta 300), `ingles_exonerado` (0–7), `exoneracion_posgrado` y `nivel`. Solo `carrera`
+es obligatoria dentro de `perfil`. La web omite credenciales y guarda el estado temporal en la pestaña.
+
+| Método | Ruta | Cuerpo |
+|---|---|---|
+| POST | `/visitor/eligibility` | `perfil` |
+| POST | `/visitor/projection` | `perfil` y `parametros` opcionales de proyección |
+| POST | `/visitor/validate` | `perfil` y `seleccion` con período y NRC |
+| POST | `/visitor/generate` | `perfil` y `solicitud` con el modelo de generación. Límite adicional de 5 por IP. Sin comprobante de puntaje |
+
+## Enlaces de lectura
+
+| Método | Ruta | Permisos y resultado |
+|---|---|---|
+| POST | `/me/schedules/{sid}/share` | Propietario con CSRF. Hasta 15 por usuario. Devuelve 201 con `token` y `expira`. Cada creación sustituye el enlace anterior |
+| DELETE | `/me/schedules/{sid}/share` | Propietario con CSRF. Revoca el enlace y devuelve 204 |
+| POST | `/shared-schedules` | Sin sesión. Hasta 60 por IP. Recibe únicamente `token` de 43 caracteres. Devuelve `periodo` y `secciones` con código, NRC, componente y reuniones |
+
+El enlace dura siete días. La web lo construye con el fragmento `#/compartido?t=…` y transmite el token
+en el cuerpo del POST. Quien lo tenga podrá ver esos horarios. El nombre del horario, la identidad,
+docentes, ubicación, progreso y puntaje quedan fuera de la respuesta. Un token bien formado pero
+vencido, sustituido o revocado devuelve 404. Un formato inválido devuelve 422.
 
 ## Gastón
 
 | Método | Ruta | Notas |
 |---|---|---|
-| GET | `/assistant/faq` | 22 preguntas frecuentes |
-| POST | `/assistant/messages` | `mensaje` (1–500) y `conversacion` opcional (≤ 4000 bytes). Límite: 30 por minuto por usuario o IP. Con sesión exige CSRF. Contrato en [`contratos_asistente.md`](contratos_asistente.md) |
+| GET | `/assistant/faq` | Preguntas frecuentes |
+| POST | `/assistant/messages` | `mensaje` de 1 a 500 caracteres y `conversacion` opcional de hasta 4 000 caracteres JSON serializados. Hasta 30 por usuario o IP. Devuelve `respuesta` |
 
-## Evolución 2 (diciembre de 2026)
+La sesión aporta datos personales. La conversación solo aporta referencias validadas. Las consultas
+de GPA que reconoce la web se resuelven localmente. Las [12 herramientas MCP](mcp.md) funcionan por
+separado y no constituyen rutas REST públicas.
 
-Las rutas que dependen de la migración `0007_plataforma` responden `503 FEATURE_NOT_READY` mientras no esté
-aplicada; el resto de la app sigue funcionando (`/ready` informa `"plataforma": true|false`).
+## Administración y reportes
 
-| Método | Ruta | Notas |
+| Método | Ruta | Resultado |
 |---|---|---|
-| GET | `/me/sessions` | Sesiones activas (creada, expira) con un id derivado del hash; marca la actual |
-| DELETE | `/me/sessions/{id}` | Cierra una sesión propia |
-| POST | `/me/sessions/revoke-others` | Cierra todas menos la actual |
-| GET | `/me/export` | Descarga en JSON los datos propios (cuenta, perfil, progreso, preferencias, horarios y, con 0007, planes, reportes y estado de recuperación); sin hashes ni tokens; 5 por minuto |
-| POST | `/me/account/delete` | `password` y `confirmacion` (el propio usuario, si no `422 CONFIRMATION_MISMATCH`); borra la cuenta y sus datos en cascada y cierra la sesión |
-| GET | `/me/recovery` | Estado de los códigos de recuperación (0007) |
-| POST | `/me/recovery/codes` | Genera 10 códigos de un solo uso (se muestran una vez; se guarda solo su hash) (0007) |
-| POST | `/me/recovery/confirm` | Confirma que se guardaron los códigos (0007) |
-| POST | `/auth/recover` | `usuario`, `codigo`, `nueva`: cambia la contraseña con un código y revoca todas las sesiones; con límite de intentos (0007) |
-| POST | `/me/plan/projection` | Proyección orientativa de «Mi plan de carrera» (no necesita 0007) |
-| GET/POST | `/me/plans` | Escenarios guardados (máximo 10, `409 PLAN_LIMIT`) (0007) |
-| PUT/DELETE | `/me/plans/{id}` | Edita o borra un escenario propio (0007) |
-| POST/GET | `/me/reports` | Reportes del estudiante (materia, requisito, horario, experiencia, otro) (0007) |
-| GET | `/admin/status` | `{"admin": bool}` para mostrar u ocultar el panel |
-| GET | `/admin/overview` | Snapshots, períodos, métricas agregadas (k-anonimato 5), `CRON_SECRET` configurado (sí/no), fallos de importación |
-| GET/PATCH | `/admin/reports`, `/admin/reports/{id}` | Bandeja de reportes sin datos del usuario; el cambio de estado queda auditado |
-| GET | `/admin/audit` | Últimos 100 eventos de auditoría |
-| POST | `/admin/snapshots/{id}/publish` | Vuelve a publicar un snapshot validado (`usfq_publicar_snapshot`); `409 SNAPSHOT_NO_PUBLICABLE` / `CARRERA_EN_USO` |
-| POST | `/admin/imports/validate` | Validación en seco de `mallas` + `oferta` (no escribe nada) |
+| POST / GET | `/me/reports` | Crea un reporte con `tipo`, `mensaje` de 5 a 1 000 caracteres y contexto opcional. Hasta 3 por usuario. Lista hasta 50 propios |
+| GET | `/admin/status` | Cualquier sesión puede consultar su propio estado `admin` y `disponible` |
+| GET | `/admin/overview` | Configuración sin secretos, últimos 20 catálogos, períodos, métricas, actividad, reportes y fallos de importación |
+| GET | `/admin/reports` | Hasta 200 reportes sin identificador de usuario. Filtro opcional `estado` |
+| PATCH | `/admin/reports/{rid}` | Cambia `estado` y `nota` opcional. Se audita |
+| GET | `/admin/audit` | Últimos 100 eventos administrativos |
+| POST | `/admin/snapshots/{sid}/publish` | Publica una versión preparada o retirada con control de carreras en uso y auditoría |
+| POST | `/admin/imports/validate` | Valida `mallas` y `oferta` en seco. No importa ni publica |
 
-Las rutas `/admin/*` responden `403 FORBIDDEN` a quien no tenga el rol `admin` en `app_role`.
+Salvo `/admin/status`, el panel exige una sesión con rol `admin`. El desglose `metricas.por_carrera`
+agrupa bajo `otras` los programas con menos de cinco perfiles. La cobertura se solicita a `/careers/coverage`.
 
-| Código | HTTP | Significado |
-|---|---|---|
-| `FEATURE_NOT_READY` | 503 | Falta aplicar la migración `0007_plataforma` |
-| `FORBIDDEN` | 403 | Se requiere el rol de administración |
-| `PLAN_LIMIT` | 409 | Ya hay 10 escenarios guardados |
-| `SNAPSHOT_NO_PUBLICABLE` | 409 | Ese snapshot no se puede publicar |
-| `CARRERA_EN_USO` | 409 | La publicación dejaría sin malla a una carrera con estudiantes |
+En `actividad`, `sesiones_activas` cuenta usuarios distintos con sesión vigente y `sin_terminar`
+cuenta perfiles incompletos con más de 24 horas desde el registro. Son aproximaciones a actividad y
+abandono. Con 0008 se agregan el día UTC actual y los seis anteriores. `generaciones`, `gaston`
+y `proyecciones` cuentan solicitudes, incluidas las fallidas y las de visita cuando corresponda.
+`errores` suma respuestas 5xx de la API. `media_ms` es la media ponderada de las tres operaciones,
+o `null` sin datos. Los contadores son de mejor esfuerzo.
+
+`GET /internal/maintenance/purge` es una operación interna excluida de OpenAPI. Requiere autorización
+del cron y no debe utilizarse como prueba de salud. Consulta [mantenimiento](despliegue.md#mantenimiento-programado).
 
 ## Códigos de error frecuentes
 
-| Código | HTTP | Significado |
+| HTTP | Código | Condición |
 |---|---|---|
-| `INVALID_INPUT` | 400 / 422 | Entrada inválida |
-| `ORIGIN` | 403 | Origen no autorizado |
-| `CSRF` | 403 | Token CSRF ausente o incorrecto |
-| `NO_SESSION` | 401 | Se requiere sesión |
-| `NOT_FOUND` | 404 | Recurso inexistente o de otro usuario |
-| `INVALID_SCHEDULE` | 422 | Horario con problemas; el detalle va en `problemas` |
-| `TOO_MANY_ATTEMPTS` | 429 | Límite de intentos superado |
-| `SERVER_BUSY` | 429 | Sin cupo de generación |
-| `CATALOG_NOT_READY` | 503 | No hay catálogo publicado para el período |
-| `MESSAGE_TOO_LONG` | 413 | Mensaje del asistente de más de 500 caracteres |
+| 400 / 422 | `INVALID_INPUT` | Entrada inválida |
+| 400 | `UNKNOWN_COURSE` | Código no importable en el PATCH |
+| 401 | `NO_SESSION`, `INVALID_CREDENTIALS`, `INVALID_RECOVERY` | Sesión o credenciales inválidas |
+| 403 | `ORIGIN`, `CSRF`, `FORBIDDEN` | Origen, token de sesión o rol no autorizado |
+| 404 | `NOT_FOUND`, `UNKNOWN_TERM`, `CAREER_NOT_SUPPORTED` | Recurso, enlace, período o carrera no disponible |
+| 409 | `CURRICULUM_MISMATCH`, `NO_CAREER`, `PLAN_LIMIT` | Carrera incompatible o ausente, o límite de escenarios |
+| 409 | `SNAPSHOT_NO_PUBLICABLE`, `CARRERA_EN_USO` | El catálogo no se puede publicar sin revisión |
+| 413 | `MESSAGE_TOO_LONG` | Mensaje de Gastón por encima del límite |
+| 422 | `INVALID_SCHEDULE`, `CONFIRMATION_MISMATCH`, `INVALID_YEAR` | Horario inválido, confirmación incorrecta o año fuera de formato |
+| 429 | `TOO_MANY_ATTEMPTS`, `SERVER_BUSY` | Límite de frecuencia o concurrencia |
+| 503 | `DATABASE_NOT_READY`, `CATALOG_NOT_READY`, `SCHEMA_NOT_READY` | Problema de conexión, publicación o esquema |
+| 503 | `PREVIEW_READ_ONLY`, `FEATURE_NOT_READY` | Escritura bloqueada en preview o función dependiente de 0007 aún no disponible |
 
-Las pruebas del contrato son `tests/test_i1_api_contrato.py` (con el adaptador), `tests/aceptacion/test_api_http.py` (13 escenarios contra FastAPI y PostgreSQL) e `integration_tests/` (28 pruebas con PostgreSQL).
+Los listados de planes, reportes, recuperación y estado administrativo pueden indicar
+`disponible: false` si falta 0007. El acceso a los enlaces requiere 0008. Pruebas del contrato en
+[`tests/aceptacion/`](../tests/aceptacion/) e [`integration_tests/`](../integration_tests/).

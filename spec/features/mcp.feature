@@ -8,7 +8,7 @@ Característica: Servidor MCP de solo lectura sobre el motor académico (R23–R
   Escenario: Inicialización y listado de herramientas
     Cuando un cliente MCP inicializa la sesión por stdio
     Entonces el servidor anuncia la capacidad de herramientas
-    Y lista exactamente get_curriculum, search_courses, get_prerequisites, get_eligible_courses, list_offerings, get_linked_components, validate_schedule y generate_schedules
+    Y lista exactamente get_curriculum, search_courses, get_prerequisites, get_eligible_courses, list_offerings, get_linked_components, validate_schedule, generate_schedules, get_progress, audit_graduation, plan_semesters y compare_schedules
     Y cada esquema de entrada rechaza propiedades adicionales
 
   Escenario: Materias habilitadas después de Inglés 3
@@ -46,4 +46,14 @@ Característica: Servidor MCP de solo lectura sobre el motor académico (R23–R
     Cuando se intenta arrancar el transporte HTTP sin USFQ_MCP_HTTP_PRUEBAS=1 o fuera de loopback
     Entonces el servidor se niega a arrancar
     Cuando se arranca en loopback para pruebas
-    Entonces un cliente MCP por Streamable HTTP lista e invoca las 8 herramientas
+    Entonces un cliente MCP por Streamable HTTP lista e invoca las 12 herramientas
+
+  Escenario: Un estudiante comparte solo su resumen de progreso con un proceso local
+    Dado un archivo privado con autorización explícita para una versión publicada de su malla
+    Cuando su cliente inicia el servidor stdio con --progreso-local
+    Entonces get_progress devuelve los agregados de la malla autorizada
+    Y audit_graduation informa qué queda por verificar sin certificar una graduación
+    Y plan_semesters simula la carga sin guardarla
+    Y compare_schedules descarta del ranking los horarios inválidos
+    Y ninguna herramienta admite cambiar de perfil ni leer otra ruta
+    Y el transporte HTTP rechaza el resumen personal incluso en modo de pruebas

@@ -19,6 +19,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from api.actividad import resumen as actividad_agregada
+
 K_ANONIMATO = 5
 TIPOS = Literal['materia', 'requisito', 'horario', 'experiencia', 'otro']
 ESTADOS = Literal['abierto', 'en_revision', 'resuelto', 'descartado']
@@ -120,6 +122,7 @@ def install_admin(router, *, engine, identity, rate_limit, funciones, ApiFailure
                 "SELECT t.id, count(s.id) AS snapshots, bool_or(s.status='published') AS publicado "
                 'FROM academic_term t LEFT JOIN catalog_snapshot s ON s.term_id=t.id GROUP BY t.id ORDER BY t.id DESC'
             )).mappings().all()
+            actividad = actividad_agregada(c)
             usuarios = c.execute(text('SELECT count(*) FROM app_user')).scalar_one()
             con_carrera = c.execute(text('SELECT career_code, count(*) AS n FROM user_profile '
                                          'WHERE career_code IS NOT NULL GROUP BY career_code')).all()
@@ -143,6 +146,7 @@ def install_admin(router, *, engine, identity, rate_limit, funciones, ApiFailure
                           for s in snaps],
             'periodos': [{'id': p['id'], 'snapshots': p['snapshots'], 'publicado': bool(p['publicado'])}
                          for p in periodos],
+            'actividad': actividad,
             'metricas': {'usuarios': usuarios, 'horarios_guardados': horarios, 'planes': planes,
                          'k_anonimato': K_ANONIMATO,
                          'por_carrera': [{'carrera': k, 'estudiantes': n} for k, n in visibles] +

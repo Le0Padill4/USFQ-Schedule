@@ -75,8 +75,18 @@ export async function vistaAdmin(app) {
         <div class="stat"><b>${m.planes}</b>Planes de carrera</div>
         <div class="stat stat-red"><b>${r.reportes.abierto}</b>Reportes abiertos</div>
       </div>
+      ${r.actividad ? `<h2>Actividad agregada</h2>
+      <p>${esc(r.actividad.sesiones_activas)} cuentas con sesión vigente · ${esc(r.actividad.sin_terminar)} sin terminar la bienvenida tras 24 h.</p>
+      <p class="small muted">La sesión vigente indica acceso reciente. Una bienvenida incompleta no confirma abandono.</p>
+      ${r.actividad.generaciones == null ? "" : `<p>Últimos siete días UTC, incluido hoy</p>
+      <div class="stats actividad-stats">
+      <div class="stat"><b>${esc(r.actividad.generaciones)}</b>Solicitudes de horarios</div>
+      <div class="stat"><b>${esc(r.actividad.gaston)}</b>Consultas a Gastón</div>
+      <div class="stat"><b>${esc(r.actividad.proyecciones)}</b>Proyecciones</div>
+      <div class="stat"><b>${esc(r.actividad.errores)}</b>Errores del servidor</div></div>
+      <p class="small">Latencia media de las tres operaciones · ${r.actividad.media_ms == null ? "sin datos" : esc(r.actividad.media_ms)+" ms"}</p>`}` : ""}
       <h2>Configuración</h2>
-      <table class="nrc"><tbody>
+      <table class="nrc" tabindex="0"><tbody>
         <tr><th scope="row">CRON_SECRET configurado</th><td>${siNo(r.configuracion.cron_secret)}</td></tr>
         <tr><th scope="row">Migración de plataforma (0007)</th><td>${siNo(r.configuracion.plataforma)}</td></tr>
       </tbody></table>
@@ -84,13 +94,15 @@ export async function vistaAdmin(app) {
     <section class="card"><h2>Períodos y catálogos</h2>
       <p class="small muted">Publicar un catálogo retirado lo restaura de forma segura: si algún estudiante perdiera su
         carrera, no se publica. Cada publicación queda en la auditoría.</p>
-      <div class="tabla-desplazable"><table class="nrc" id="tabla-snapshots"><thead><tr><th>Snapshot</th><th>Período</th>
+      <div class="tabla-desplazable" tabindex="0"><table class="nrc" id="tabla-snapshots"><thead><tr><th>Snapshot</th><th>Período</th>
         <th>Fuente</th><th>Estado</th><th>NRC</th><th>Carreras</th><th>Creado</th><th></th></tr></thead><tbody>
         ${r.snapshots.map((s) => `<tr><td class="num">${s.id}</td><td>${esc(s.periodo)}</td><td>${esc(s.fuente)}</td>
           <td><span class="tag ${s.estado === "published" ? "tag-black" : ""}">${esc({ published: "Publicado", retired: "Retirado", staged: "Preparado" }[s.estado] || s.estado)}</span></td>
           <td>${s.ofertas}</td><td>${s.carreras}</td><td class="small">${esc(fecha(s.creado))}</td>
           <td>${s.estado === "published" ? "" : `<button class="btn btn-sm btn-ghost" data-publicar="${s.id}">${s.estado === "retired" ? "Restaurar" : "Publicar"}</button>`}</td></tr>`).join("")}
       </tbody></table></div>
+      ${r.actividad ? `<details id="admin-cobertura"><summary>Cobertura histórica por carrera</summary>
+      <div role="status"></div></details>` : ""}
       <p class="small">Períodos: ${r.periodos.map((p) => `${esc(p.id)} (${p.snapshots} snapshot${p.snapshots === 1 ? "" : "s"}${p.publicado ? ", publicado" : ""})`).join(" · ")}</p>
     </section>
     <section class="card"><h2>Validar una importación</h2>
@@ -140,6 +152,19 @@ export async function vistaAdmin(app) {
       }));
     } catch (e) { zona.innerHTML = errorHtml(e); }
   }
+  app.querySelector("#admin-cobertura")?.addEventListener("toggle", async (ev) => {
+    const caja = ev.target;
+    if (!caja.open || caja.dataset.lista) return;
+    const salida = caja.querySelector("[role=status]");
+    salida.textContent = "Consultando el catálogo…";
+    try {
+      const { periodo, carreras } = await api.cobertura(r.periodo_configurado);
+      salida.innerHTML = `<p>Período ${esc(periodo)} · ${carreras.length} mallas</p>
+        <ul class="lista">${carreras.map((c) => `<li>${esc(c.id)} · ${esc(c.titulo)}
+        <span>${c.con_oferta} de ${c.materias} asignaturas con secciones · ${c.nrc} NRC</span></li>`).join("")}</ul>`;
+      caja.dataset.lista = "si";
+    } catch (e) { salida.textContent = e.message; }
+  });
   async function cargarAuditoria() {
     const zona = app.querySelector("#admin-auditoria");
     try {

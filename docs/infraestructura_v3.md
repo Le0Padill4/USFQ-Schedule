@@ -35,3 +35,41 @@ La auditoría completa del PR 81 detectó CVE-2026-137940 en Pillow 13.0.0 por M
 Los gráficos de los tres benchmarks conservan PNG, ejes logarítmicos, marcadores y bandas mediante
 SVG escapado generado en memoria y resvg-py 0.6.0 (MIT, solo desarrollo). La prueba valida la firma
 y el tamaño del PNG, incluso si falta el renderizador. No hay exclusiones de vulnerabilidades.
+
+## Medición con sesiones distintas
+
+El mismo entorno y tamaños de ráfaga se probaron con `python benchmarks/carga_v3.py --perfiles`.
+El script exige el socket Unix, la base local `carga` y snapshots exclusivamente sintéticos.
+Genera 1.000 cuentas efímeras con sesiones distintas antes de medir. Cada cliente solicita una vez
+`GET /api/v1/me/profile` y se comprueba que llegue el apodo sintético propio. Al salir elimina sus
+propias cuentas de prueba. No mide registro, Argon2, altas en paralelo, ni generación.
+
+| Clientes | p50/p95/p99 antes (ms) | p50/p95/p99 después (ms) | Errores antes/después | RSS KiB antes/después | CPU s antes/después |
+|---|---|---|---|---|---|
+|100|61,3 / 89,7 / 90,6|62,5 / 90,3 / 91,8|0 / 0|106224 / 107872|0,489 / 0,444|
+|500|281,3 / 449,7 / 460,5|268,2 / 427,2 / 436,7|0 / 0|122752 / 122912|1,101 / 1,088|
+|1000|508,8 / 842,0 / 866,7|503,4 / 835,7 / 862,4|0 / 0|143584 / 141808|1,874 / 1,823|
+
+Quince conexiones de pico en cada muestra. Se sustituyó la transferencia del currículo JSON completo
+por la extracción del campo de fecha en SQL. Con el catálogo sintético pequeño la diferencia es
+modesta e incluso subió el p95 a 100 clientes. Al repetir la prueba de carreras en la última rama,
+los p95 fueron 58,2 / 299,4 / 594,2 ms sin errores. Los límites del pool local y del equipo de prueba
+no se trasladan a la infraestructura alojada. La API en Vercel utiliza NullPool por instancia y el
+pooler de Supabase. El motor admite dos búsquedas en curso por instancia. Los presupuestos por
+usuario o por dirección se sincronizan en PostgreSQL en producción.
+
+## Índices y migración
+
+Para aislar la selección por dueño y fecha se ejecutó
+`psql -X -v ON_ERROR_STOP=1 -f benchmarks/indices_v3.sql` en PostgreSQL 17 local. En una tabla
+temporal con 20.000 filas y 1.000 propietarios, el recorrido secuencial filtró 19.980 filas y
+tocó 228 bloques en 0,504 ms. Con el índice de 0008, el plan eligió Bitmap Index Scan y Bitmap
+Heap Scan con 20 aciertos y dos lecturas locales en 0,031 ms. Es una muestra del filtro de
+horarios, no del tiempo de la petición completa con vínculos y agregaciones.
+
+Se restauró el respaldo de 0007 en una instancia local sin red. Como el volcado excluye privilegios,
+se reaplicaron los permisos del rol de la API antes de ensayar 0008. Coincidieron las 29 huellas
+de las tablas persistentes anteriores al cambio dentro de la transacción y después del commit.
+La 0008 incorpora ocho índices, enlaces y contadores. El procedimiento y la marcha atrás se
+detallan en [despliegue](despliegue.md). El CI prueba también restauración de una base sintética
+en PostgreSQL 16 y coteja versión, digest del catálogo, digest de la oferta, secciones y RLS.

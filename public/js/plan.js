@@ -1,12 +1,18 @@
 // «Mi plan de carrera»: proyección orientativa de los semestres que faltan. La calcula la API con el grafo
 // curricular; aquí solo se eligen los parámetros (carga, cargas por semestre, materias en curso o fijadas)
 // y se guardan escenarios. Un escenario guarda solo parámetros: siempre se recalcula con el progreso actual.
+import { menuPlan, mostrarEstudios } from "./estudios.js";
 import { api } from "./api.js";
 import { confirmar, errorHtml, esc, toast } from "./ui.js";
 
 const vacios = () => ({ creditos_max: null, cargas: {}, fijadas: {}, en_curso: [] });
 
-export async function vistaPlan(app, { eleg }) {
+export async function vistaPlan(app, contexto) {
+  const { eleg } = contexto;
+  const vista = new URLSearchParams(location.hash.split("?")[1]).get("ver");
+  if (vista && contexto.malla && mostrarEstudios(app, contexto, vista)) return;
+  const ruta = location.hash;
+  let revision = 0;
   const estado = { parametros: vacios(), plan: null, planes: [], disponible: false, activo: null, nombre: "" };
   const habilitables = (eleg?.materias || []).filter((m) => m.estado !== "aprobada" && m.estado !== "exonerada");
   try {
@@ -17,24 +23,29 @@ export async function vistaPlan(app, { eleg }) {
     if (e.estado === 401) throw e;
   }
 
+  if (location.hash !== ruta) return;
+
   async function calcular() {
+    const solicitud = ++revision;
     const zona = app.querySelector("#plan-resultado");
     zona.setAttribute("aria-busy", "true");
     try {
-      estado.plan = await api.proyectarPlan(estado.parametros);
+      const resultado = await api.proyectarPlan(estado.parametros);
+      if (solicitud !== revision || !zona.isConnected) return;
+      estado.plan = resultado;
       const carga = app.querySelector("#plan-carga");
       if (carga && !carga.value) carga.value = estado.plan.parametros.creditos_max; // la sugerida por la malla
       pintarResultado();
     } catch (e) {
-      zona.innerHTML = errorHtml(e);
+      if (solicitud === revision) zona.innerHTML = errorHtml(e);
     } finally {
-      zona.removeAttribute("aria-busy");
+      if (solicitud === revision) zona.removeAttribute("aria-busy");
     }
   }
 
   function pintar() {
     const p = estado.parametros;
-    app.innerHTML = `<section class="card plan-cabecera">
+    app.innerHTML = `${menuPlan("proyeccion")}<section class="card plan-cabecera">
       <h1>Mi plan de carrera</h1>
       <p class="muted">Una proyección de los semestres que te faltan, calculada con los prerrequisitos de tu malla
         y lo que ya aprobaste. Ajusta la carga, marca lo que cursas ahora y fija materias en un semestre.</p>
@@ -168,10 +179,10 @@ export async function vistaPlan(app, { eleg }) {
       ${r.avisos.map((a) => `<p class="notice">${esc(a)}</p>`).join("")}
     </section>
     ${r.criticas.length ? `<section class="card"><h2>Prioriza estas materias</h2>
-      <p class="muted">Abren las cadenas de prerrequisitos más largas: si se retrasan, se retrasa todo lo que depende
-        de ellas.</p>
+      <p class="muted">Aparecen en cadenas largas de prerrequisitos. Puede haber vías alternativas.
+        <a href="#/plan?ver=grafo">Explorar la ruta crítica</a></p>
       <ol class="plan-criticas">${r.criticas.slice(0, 6).map((m) => `<li><b>${esc(m.codigo)}</b> ${esc(m.nombre)}
-        <span class="small muted">— desbloquea ${m.desbloquea} ${m.desbloquea === 1 ? "materia" : "materias"}</span>
+        <span class="small muted">— se relaciona con ${m.desbloquea} ${m.desbloquea === 1 ? "materia" : "materias"}</span>
         </li>`).join("")}</ol></section>` : ""}
     ${r.en_curso.length ? `<section class="card"><h2>En curso</h2><ul class="plan-materias">${r.en_curso.map((m) =>
       `<li class="en-curso"><span><b>${esc(m.codigo)}</b> ${esc(m.nombre)}</span>

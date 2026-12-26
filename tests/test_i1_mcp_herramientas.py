@@ -1,4 +1,4 @@
-"""Conformidad de las 8 herramientas de solo lectura (docs/mcp_herramientas_i2.md).
+"""Conformidad de las 12 herramientas de solo lectura (docs/mcp_herramientas_i2.md).
 
 I2 puede reutilizar estos casos contra su servidor MCP: misma entrada, mismo resultado o mismo código de error.
 Contexto sintético: 1CMP con ESL 0001–0003 aprobadas, período 202620 con docentes seudónimos.
@@ -25,7 +25,7 @@ class HerramientasMcpTest(unittest.TestCase):
         self.assertEqual(e.exception.codigo, codigo)
 
     def test_01_catalogo_de_esquemas(self):
-        self.assertEqual(len(HERRAMIENTAS), 8)
+        self.assertEqual(len(HERRAMIENTAS), 12)
         for nombre, h in HERRAMIENTAS.items():
             with self.subTest(nombre):
                 self.assertFalse(h["parametros"]["additionalProperties"])

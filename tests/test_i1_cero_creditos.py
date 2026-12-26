@@ -59,7 +59,9 @@ def referencia(ofertas, creditos, requeridas, opcionales, cmin, cmax, k, free_da
         secs = por_curso.get(codigo, [])
         if not secs:
             return []
-        comps = sorted({s["tipo"] for s in secs})
+        # El requisito del componente procede de toda la oferta. Si todos sus NRC están
+        # llenos, el producto de opciones es vacío y la teoría no se inscribe sola.
+        comps = sorted({s["tipo"] for s in ofertas if s["codigo"] == codigo})
         salida = []
         for combo in product(*[[s for s in secs if s["tipo"] == c] for c in comps]):
             if all(set(a["vinculos"]) & set(b["vinculos"]) for a, b in combinations(combo, 2)):

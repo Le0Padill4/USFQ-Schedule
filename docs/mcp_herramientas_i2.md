@@ -1,5 +1,9 @@
 # Herramientas del asistente expuestas por MCP
 
+**Versión 3.** Las cuatro herramientas adicionales de progreso, auditoría, escenarios y comparación, el
+parámetro `excluidos` y el modo de autorización mediante resumen privado local están en [MCP](mcp.md#progreso-y-escenarios).
+Estos cambios amplían el contrato histórico. El modo local no acepta el parámetro `perfil` en ninguna consulta.
+
 **Actualización 2026-12-02.** Por acuerdo del cierre de PAA, el servidor MCP lo implementa I1 en `servidor_mcp/` (ver `docs/mcp.md`). I2 lo incorpora al Compose definitivo y aplica el rol de solo lectura. Este documento sigue siendo el contrato de las herramientas; `tests/test_i1_mcp_herramientas.py` es su conformidad unitaria y `tests/mcp/test_protocolo_mcp.py`, la del protocolo.
 
 - **Implementación de referencia:** `services/asistente/herramientas.py`, con `HERRAMIENTAS`, `ejecutar` y `REGLAS_SISTEMA`.
@@ -39,7 +43,7 @@
    - 30 llamadas por minuto por usuario, igual que el asistente;
    - tiempo máximo de 30 s para `generate_schedules`, que ya tiene un presupuesto interno de 400 000 nodos y devuelve `estado: "parcial"` si lo agota.
 
-## Las 8 herramientas
+## Las 8 herramientas originales
 
 ### 1. `get_curriculum`
 - **Parámetros:** `{}`, sin argumentos.
@@ -118,7 +122,7 @@
 
 | # | Herramienta | Entrada | Resultado esperado |
 |---|---|---|---|
-| 1 | todas | catálogo de esquemas | exactamente las 8 herramientas, cada una con `additionalProperties: false` |
+| 1 | todas | catálogo de esquemas | exactamente las 12 herramientas, cada una con `additionalProperties: false` |
 | 2 | `get_curriculum` | `{}` | 54 materias de 1CMP |
 | 3 | `search_courses` | `{"texto": "cálculo"}` | el primer resultado es MAT 1201 |
 | 4 | `get_prerequisites` | `{"codigo": "MAT 1202"}` | un grupo O que contiene MAT 1201 |

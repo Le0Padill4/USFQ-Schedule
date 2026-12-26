@@ -1,11 +1,15 @@
-"""Perfil académico sintético explícito para el MCP (R25).
+"""Perfil académico sintético o resumen autorizado en un proceso stdio dedicado (R25).
 
-El MCP **no** lee perfiles persistentes, porque aún no hay un mecanismo de autorización acordado con I2. Las
-consultas personalizadas reciben el perfil en la llamada (``perfil``), con ``sintetico: true`` declarado. El
+El MCP no consulta tablas de perfiles. Sin resumen local, las consultas personalizadas reciben un perfil
+sintético en la llamada. Con resumen local, ninguna herramienta acepta reemplazar el perfil. El
 servidor lo valida contra el catálogo publicado antes de construir el ``Contexto``. No existen ``user_id`` ni
 ``usuario``: un dato que dé el agente no prueba identidad.
 """
 from __future__ import annotations
+
+import json
+import os
+import stat
 
 from services import ErrorServicio, ServicioAcademico
 from services.asistente.asistente import Contexto
@@ -32,17 +36,57 @@ ESQUEMA_PERFIL = {
 }
 
 
+def leer_progreso(ruta) -> dict:
+    """Solo al iniciar stdio. Una herramienta nunca recibe una ruta del sistema."""
+    import jsonschema
+
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "getuid"):
+        raise ValueError("No se pueden verificar permisos locales")
+    fd = os.open(ruta, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("El archivo debe ser regular, privado y del usuario local")
+        contenido = os.read(fd, 16385)
+    finally:
+        os.close(fd)
+    if len(contenido) > 16384:
+        raise ValueError("Resumen demasiado grande")
+    datos = json.loads(contenido)
+    permitidos = ("carrera", "aprobadas", "ingles_exonerado", "exoneracion_posgrado")
+    propiedades = {k: ESQUEMA_PERFIL["properties"][k] for k in permitidos}
+    propiedades["autorizar_mcp"] = {"const": True}
+    propiedades["version"] = {"type": "string", "minLength": 1, "maxLength": 200}
+    esquema = {"type": "object", "properties": propiedades, "additionalProperties": False,
+               "required": ["autorizar_mcp", "version", "carrera", "aprobadas"]}
+    if not jsonschema.Draft202012Validator(esquema).is_valid(datos):
+        raise ValueError("No es un resumen local autorizado")
+    return datos
+
+
 def contexto_sintetico(servicio: ServicioAcademico, perfil: dict | None, periodo: str) -> Contexto:
+    if perfil is not None and perfil.get("sintetico") is not True:
+        raise ErrorServicio("INVALID_PROFILE", "Se requiere un perfil sintético")
+    return _contexto(servicio, perfil, periodo)
+
+
+def contexto_local(servicio: ServicioAcademico, perfil: dict, periodo: str) -> Contexto:
+    if perfil["version"] != servicio.malla(perfil["carrera"])["version"]:
+        raise ErrorServicio("CURRICULUM_MISMATCH", "El resumen corresponde a otra versión de malla")
+    return _contexto(servicio, perfil, periodo)
+
+
+def _contexto(servicio: ServicioAcademico, perfil: dict | None, periodo: str) -> Contexto:
     """Valida el perfil contra el catálogo publicado y construye el contexto. Sin perfil: solo catálogo."""
     if perfil is None:
         return Contexto(carrera=None, periodo=periodo)
     carreras = {c["id"] for c in servicio.carreras()["carreras"]}
     if perfil["carrera"] not in carreras:
-        raise ErrorServicio("INVALID_PROFILE", f"carrera no publicada: {perfil['carrera']!r}")
+        raise ErrorServicio("INVALID_PROFILE", "carrera no publicada")
     codigos = {m["codigo"] for m in servicio.malla(perfil["carrera"])["materias"]}
     ajenos = sorted((set(perfil.get("aprobadas", [])) | set(perfil.get("equivalencias", {}))) - codigos)
     if ajenos:
-        raise ErrorServicio("INVALID_PROFILE", f"códigos que no están en la malla de {perfil['carrera']}: {ajenos[:5]}")
+        raise ErrorServicio("INVALID_PROFILE", "El perfil incluye códigos ajenos a la malla")
     return Contexto(carrera=perfil["carrera"], periodo=periodo, aprobadas=list(perfil.get("aprobadas", [])),
                     ingles_exonerado=perfil.get("ingles_exonerado", 0),
                     exoneracion_posgrado=perfil.get("exoneracion_posgrado", False),

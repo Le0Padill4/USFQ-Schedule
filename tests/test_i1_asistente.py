@@ -155,7 +155,8 @@ class SeguridadTest(unittest.TestCase):
         s = ServicioAcademico()
         self.assertEqual(set(HERRAMIENTAS), {"get_curriculum", "search_courses", "get_prerequisites",
                                              "get_eligible_courses", "list_offerings", "get_linked_components",
-                                             "validate_schedule", "generate_schedules"})
+                                             "validate_schedule", "generate_schedules", "get_progress",
+                                             "audit_graduation", "plan_semesters", "compare_schedules"})
         r = ejecutar(s, self.ctx, "get_prerequisites", {"codigo": "MAT 1202"})
         self.assertEqual(r["codigo"], "MAT 1202")
         for nombre, args in [("run_sql", {"q": "select 1"}), ("get_eligible_courses", {"carrera": "1MAC"}),

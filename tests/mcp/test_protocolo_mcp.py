@@ -20,6 +20,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -38,9 +39,14 @@ URL_PG = os.environ.get("USFQ_MCP_TEST_DATABASE_URL", "")
 PERFIL = {"sintetico": True, "carrera": "1CMP", "aprobadas": ["ESL 0001", "ESL 0002", "ESL 0003"]}
 PRIMER = ["ESP 1001", "CMP 1001", "MAT 1201", "ECN 1001", "MAT 1401"]
 NOMBRES = ["get_curriculum", "search_courses", "get_prerequisites", "get_eligible_courses", "list_offerings",
-           "get_linked_components", "validate_schedule", "generate_schedules"]
+           "get_linked_components", "validate_schedule", "generate_schedules", "get_progress",
+           "audit_graduation", "plan_semesters", "compare_schedules"]
 # Una invocación válida por herramienta (los mismos casos de docs/mcp_herramientas_i2.md).
 INVOCACIONES = {
+    "get_progress": {"perfil": PERFIL},
+    "audit_graduation": {"perfil": PERFIL},
+    "plan_semesters": {"perfil": PERFIL, "creditos_max": 12},
+    "compare_schedules": {"perfil": PERFIL, "a": ["4348"], "b": ["4348", "4355"]},
     "get_curriculum": {"perfil": PERFIL},
     "search_courses": {"texto": "estruc"},
     "get_prerequisites": {"perfil": PERFIL, "codigo": "CMP 3002"},
@@ -114,7 +120,9 @@ class ProtocoloStdio(unittest.TestCase):
                 self.assertFalse(t.annotations.destructive_hint)
                 self.assertEqual(t.output_schema["type"], "object")
 
-    def test_03_las_ocho_herramientas_y_equivalencia(self):
+    def test_03_herramientas_y_equivalencia(self):
+        self.assertEqual(set(INVOCACIONES), set(NOMBRES))
+
         async def fn(c):
             return {n: await c.call_tool(n, a) for n, a in INVOCACIONES.items()}
         resultados = self.sesion(fn)
@@ -228,6 +236,66 @@ def _puerto_libre() -> int:
         return s.getsockname()[1]
 
 
+class ProgresoLocal(unittest.TestCase):
+    def test_archivo_minimo_autorizado_no_admite_otro_perfil(self):
+        async def sesion(ruta, *, version_vigente):
+            p = StdioServerParameters(command=sys.executable, args=["-m", "servidor_mcp", "--progreso-local", ruta],
+                                      cwd=str(RAIZ), env=entorno_servidor())
+            async with Client(p) as c:
+                for t in (await c.list_tools()).tools:
+                    self.assertNotIn("perfil", t.input_schema["properties"])
+                r = await c.call_tool("get_progress", {})
+                if not version_vigente:
+                    self.assertTrue(r.is_error)
+                    self.assertIn("CURRICULUM_MISMATCH", r.content[0].text)
+                    self.assertNotIn("version-no-publicada", r.content[0].text)
+                    return
+                self.assertFalse(r.is_error)
+                self.assertEqual(r.structured_content["materias"]["aprobadas"], 1)
+                for args in ({"perfil": PERFIL}, {"ruta": "otro"}, {"usuario": "otro"}):
+                    r = await c.call_tool("get_progress", args)
+                    self.assertTrue(r.is_error)
+                    self.assertNotIn("otro", r.content[0].text)
+
+        with tempfile.TemporaryDirectory() as carpeta:
+            archivo = Path(carpeta) / "progreso.json"
+            archivo.write_text(json.dumps({"carrera": "1CMP", "aprobadas": ["CMP 1001"], "autorizar_mcp": True,
+                                           "version": ServicioAcademico().malla("1CMP")["version"]}))
+            archivo.chmod(0o600)
+            correr(sesion(str(archivo), version_vigente=True))
+            datos = json.loads(archivo.read_text())
+            datos["version"] = "version-no-publicada"
+            archivo.write_text(json.dumps(datos))
+            correr(sesion(str(archivo), version_vigente=False))
+
+    def test_no_admite_archivos_compartidos_o_exportaciones_completas(self):
+        from servidor_mcp.perfil import leer_progreso
+        with tempfile.TemporaryDirectory() as carpeta:
+            archivo = Path(carpeta) / "progreso.json"
+            datos = {"carrera": "1CMP", "version": "prueba", "aprobadas": [], "autorizar_mcp": True}
+            archivo.write_text(json.dumps(datos))
+            archivo.chmod(0o644)
+            with self.assertRaises(ValueError):
+                leer_progreso(archivo)
+            archivo.chmod(0o600)
+            self.assertEqual(leer_progreso(archivo), datos)
+            enlace = Path(carpeta) / "enlace.json"
+            enlace.symlink_to(archivo)
+            with self.assertRaises(OSError):
+                leer_progreso(enlace)
+            for extra in ({"usuario": "otro"}, {"autorizar_mcp": False}, {"aprobadas": ["X" * 20000]}):
+                archivo.write_text(json.dumps({**datos, **extra}))
+                with self.assertRaises(ValueError):
+                    leer_progreso(archivo)
+
+    def test_nunca_se_usa_en_http(self):
+        r = subprocess.run([sys.executable, "-m", "servidor_mcp", "--transport", "http", "--progreso-local",
+                            "inexistente.json"], cwd=RAIZ, env=entorno_servidor(USFQ_MCP_HTTP_PRUEBAS="1"),
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("stdio", r.stderr)
+
+
 class TransporteHttp(unittest.TestCase):
     """Streamable HTTP: restringido por defecto; en loopback de pruebas, mismo comportamiento que stdio."""
 
@@ -302,6 +370,9 @@ class PermisosPostgres(unittest.TestCase):
 
     def test_13_lee_solo_el_catalogo_publicado(self):
         self.assertGreaterEqual(self.consulta("SELECT count(*) FROM catalog_snapshot WHERE status='published'"), 1)
+        self.assertEqual(self.consulta("SELECT count(*) FROM catalog_snapshot WHERE status <> 'published'"), 0)
+        self.assertEqual(self.consulta("SELECT count(*) FROM pg_policies WHERE schemaname=current_schema() "
+                                       "AND policyname='mcp_solo_publicados' AND permissive='RESTRICTIVE'"), 2)
         for tabla in ("app_user", "user_session", "login_attempt", "user_profile", "user_passed_course",
                       "user_preference", "saved_schedule", "offering"):
             with self.subTest(tabla), self.assertRaises(Exception) as e:

@@ -29,3 +29,7 @@ jobs:
           if missing:
               raise SystemExit("Required docs missing: " + ", ".join(missing))
           PYCODE
+      - name: Mallas, conteos y prerrequisitos (sin consultas externas)
+        run: |
+          python -m scripts.mallas.verificar --local
+          python .claude/skills/usfq-catalog-validator/scripts/validar_catalogo.py public/data/mallas.json

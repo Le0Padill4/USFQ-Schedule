@@ -15,7 +15,7 @@ class Funciones:
         self.engine = engine
         self._lock = threading.Lock()
         self._plataforma = False
-        self._revisado = 0.0
+        self._revisado = float("-inf")  # Sin consulta previa, incluso en un arranque en frío.
 
     def plataforma(self) -> bool:
         """True cuando la 0007 está aplicada. Un resultado positivo no se vuelve a consultar."""

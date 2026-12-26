@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .generation import Stats, generate_csp, offerings_conflict
+from .generation import Stats, generate_csp
 from .models import Offering
 from .request import Problem
 from .scoring import ScheduleResult, _overlap_minutes, score_schedule
@@ -95,6 +95,16 @@ def score_upper_bound(problem: Problem) -> int:
     return bound(frozenset(), 0, 0, 0, 0)
 
 
+def _minutes(offering: Offering) -> int:
+    """One bit for each minute of the week. Meetings use half-open intervals."""
+    occupied = 0
+    for meeting in offering.meetings:
+        duration = meeting.end_minute - meeting.start_minute
+        offset = 1440 * meeting.day + meeting.start_minute
+        occupied |= ((1 << duration) - 1) << offset
+    return occupied
+
+
 def best_schedules_bnb(
     problem: Problem,
     stats: Stats | None = None,
@@ -108,8 +118,10 @@ def best_schedules_bnb(
     bound, infos, credit_suf = _build_bound(problem)
     heap = BoundedHeap(problem.max_results, st)
     chosen: list[Offering] = []
+    # The cache belongs to this problem only; NRCs may recur in a different term.
+    minutes = {off.nrc: _minutes(off) for slot in slots for off in slot.options}
 
-    def rec(i: int, credits: int, days: frozenset[int], pref: int, avoid: int, prio: int, tp: int) -> None:
+    def rec(i: int, credits: int, days: frozenset[int], pref: int, avoid: int, prio: int, tp: int, busy: int) -> None:
         st.nodes += 1
         if credits + credit_suf[i] < problem.min_credits:
             return
@@ -122,14 +134,10 @@ def best_schedules_bnb(
         for off in slot.options:
             if problem.max_credits is not None and credits + slot.credits > problem.max_credits:
                 continue
-            clash = False
-            for other in chosen:
+            if busy:
                 st.conflict_checks += 1
-                if offerings_conflict(other, off):
-                    clash = True
-                    break
-            if clash:
-                continue
+                if busy & minutes[off.nrc]:
+                    continue
             d, pf, av, tpo = infos[off.nrc]
             nd, npf, nav, npr, ntp = days | d, pref + pf, avoid + av, prio + slot.priority, tp + tpo
             st.bounds += 1
@@ -150,13 +158,13 @@ def best_schedules_bnb(
                 st.pruned += 1
                 break  # hijos ordenados por cota decreciente: el resto tampoco entra
             if off is None:
-                rec(i + 1, credits, nd, npf, nav, npr, ntp)
+                rec(i + 1, credits, nd, npf, nav, npr, ntp, busy)
             else:
                 chosen.append(off)
-                rec(i + 1, credits + slot.credits, nd, npf, nav, npr, ntp)
+                rec(i + 1, credits + slot.credits, nd, npf, nav, npr, ntp, busy | minutes[off.nrc])
                 chosen.pop()
 
-    rec(0, 0, frozenset(), 0, 0, 0, 0)
+    rec(0, 0, frozenset(), 0, 0, 0, 0, 0)
     return heap.best_first()
 
 

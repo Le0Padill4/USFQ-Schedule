@@ -1,0 +1,43 @@
+/* Texto secundario sobre fondos del tema, incluidos los horarios. */
+.foot, .week, .gaston-globo, .gaston-ocultar { background-color: var(--paper); }
+
+/* Enlaces aislados junto a botones, y desplegables del perfil. */
+.auth .small a, .foot a { display: inline-block; padding-block: 6px; }
+.seguridad summary { padding-block: 8px; cursor: pointer; }
+
+/* El foco debe distinguirse sobre la barra y las superficies oscuras. */
+:root[data-tema="oscuro"] :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--link);
+}
+.topbar :is(a, button):focus-visible, .asis-cab button:focus-visible { outline-color: #fff; }
+.mainnav a:focus-visible { outline-offset: -3px; outline-color: #fff; }
+.segmentado button:focus-visible { outline-offset: -4px; }
+.malla { padding: 5px 5px 8px; }
+
+/* Conservar los códigos y las horas al desplazarse. El calendario impreso
+   sigue aprovechando el ancho del papel, sin desplazar el documento. */
+@media screen {
+  .cal { max-width: 100%; min-width: 0; overflow-x: auto; }
+  .cal .week { min-width: calc(52px + var(--days) * 138px); }
+  .cal .week.compact { min-width: calc(52px + var(--days) * 102px); }
+  .cal .week .hours, .cal .week .hdr:first-child { position: sticky; left: 0; z-index: 1; }
+  .cal .week .hours { background: var(--paper); }
+  .cal .week.compact .block b { white-space: normal; }
+  .comparar-calendarios > div { min-width: 0; }
+}
+
+/* Un único contenedor por tabla desplazable, con foco en su borde. */
+.tabla-desplazable > table.nrc { display: table; overflow: visible; }
+#det, .acciones-horario > details { min-width: 0; }
+#det .card, .grid-2:has(> #det) .lista { overflow-wrap: anywhere; }
+@media screen and (min-width: 901px) {
+  /* En Mis horarios la lista va a la izquierda y el detalle usa el espacio restante. */
+  .grid-2:has(> #det):not(.comparando) { grid-template-columns: minmax(250px, 27%) minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  fieldset.sem { min-inline-size: 0; }
+  .check-list .check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .check-list .check > span:not(.cr,.code) { grid-area: 2 / 2 / 3 / 4; overflow-wrap: anywhere; }
+  .plan-semestres { grid-template-columns: minmax(0, 1fr); }
+}

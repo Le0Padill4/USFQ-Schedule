@@ -17,10 +17,19 @@ from sqlalchemy import create_engine
 from persistence.catalog_import import import_catalog, republish_curriculum, InvalidCatalog
 
 
+def unique_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise InvalidCatalog('CLAVE_DUPLICADA')
+        result[key] = value
+    return result
+
+
 def expected_courses(value):
     if value.startswith('@'):
-        with open(value[1:],encoding='utf8') as f: return json.load(f)
-    return json.loads(value)
+        with open(value[1:],encoding='utf8') as f: return json.load(f, object_pairs_hook=unique_keys)
+    return json.loads(value, object_pairs_hook=unique_keys)
 
 
 def main():
@@ -38,12 +47,12 @@ def main():
     url=os.environ.get('USFQ_DATABASE_URL','')
     if not url.startswith('postgresql+psycopg://'): p.error('USFQ_DATABASE_URL debe indicar PostgreSQL explícitamente')
     try:
-        with open(args.mallas,encoding='utf8') as f: mallas=json.load(f)
+        with open(args.mallas,encoding='utf8') as f: mallas=json.load(f, object_pairs_hook=unique_keys)
         expected=expected_courses(args.expected_courses)
         engine=create_engine(url, hide_parameters=True)
         try:
             if args.oferta:
-                with open(args.oferta,encoding='utf8') as f: oferta=json.load(f)
+                with open(args.oferta,encoding='utf8') as f: oferta=json.load(f, object_pairs_hook=unique_keys)
                 snapshot=import_catalog(engine,mallas,oferta,expected_offerings=args.expected_offerings,expected_courses=expected,teacher_names='authorized' if args.docentes_autorizados or args.catalog_mode == 'authorized' else 'pseudonyms',catalog_source=args.catalog_mode)
                 count=len(oferta['ofertas'])
             else:

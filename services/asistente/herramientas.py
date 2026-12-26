@@ -1,6 +1,6 @@
 """Nivel 3 (preparado, sin activar): herramientas para un modelo de lenguaje en el backend de I2.
 
-Aquí se define el **contrato** de las 8 herramientas de solo lectura que un modelo podría
+Aquí se define el **contrato** de las 12 herramientas de solo lectura que un modelo podría
 usar, con esquemas JSON y un ejecutor que inyecta el contexto del usuario autenticado
 (carrera, aprobadas, exoneraciones…) desde la sesión. El modelo nunca elige el usuario,
 nunca recibe contraseñas ni tokens y no tiene herramientas de escritura, SQL ni comandos.
@@ -16,10 +16,12 @@ from typing import Any, Protocol
 
 from services import ErrorServicio, ServicioAcademico
 
+from . import diagnostico
 from .asistente import Contexto
 
 _CODIGO = {"type": "string", "pattern": r"^[A-Z]{2,5} \d{4}[A-Z]?$", "maxLength": 12}
-_NRC = {"type": "string", "pattern": r"^\d{3,6}$"}
+_NRC = {"type": "string", "pattern": r"^[0-9]{3,6}$"}
+_SELECCION = {"type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": True, "items": _NRC}
 
 HERRAMIENTAS: dict[str, dict] = {
     "get_curriculum": {"descripcion": "Malla de la carrera del usuario (materias, créditos, semestre, requisito).",
@@ -33,7 +35,7 @@ HERRAMIENTAS: dict[str, dict] = {
     "get_eligible_courses": {"descripcion": "Estado de cada materia para el usuario: aprobada, habilitada, "
                                             "bloqueada o exonerada.",
                              "parametros": {"type": "object", "properties": {}, "additionalProperties": False}},
-    "list_offerings": {"descripcion": "NRC, horarios, cupos y vínculos de una materia; admite filtrar por profesor.",
+    "list_offerings": {"descripcion": "NRC, horarios, cupos históricos y vínculos. Filtro por profesor.",
                        "parametros": {"type": "object", "properties": {
                            "codigo": _CODIGO, "profesor": {"type": "string", "minLength": 1, "maxLength": 120}},
                            "required": ["codigo"], "additionalProperties": False}},
@@ -50,8 +52,21 @@ HERRAMIENTAS: dict[str, dict] = {
                                "opcionales": {"type": "array", "items": _CODIGO, "maxItems": 8},
                                "dias_bloqueados": {"type": "array", "maxItems": 7, "uniqueItems": True,
                                                    "items": {"type": "integer", "minimum": 0, "maximum": 6}},
+                               "excluidos": {"type": "array", "maxItems": 30, "items": _NRC, "uniqueItems": True},
                                "k": {"type": "integer", "minimum": 1, "maximum": 5}},
                                "additionalProperties": False}},
+    "get_progress": {"descripcion": "Créditos y materias del progreso autorizado, sin datos de cuenta.",
+                     "parametros": {"type": "object", "properties": {}, "additionalProperties": False}},
+    "audit_graduation": {"descripcion": "Pendientes, reglas por verificar y créditos. No certifica graduación.",
+                         "parametros": {"type": "object", "properties": {}, "additionalProperties": False}},
+    "plan_semesters": {"descripcion": "Simula un escenario con una carga por semestre. No guarda cambios.",
+                       "parametros": {"type": "object", "properties": {
+                           "creditos_max": {"type": "integer", "minimum": 3, "maximum": 24}},
+                           "additionalProperties": False}},
+    "compare_schedules": {"descripcion": "Compara dos listas de NRC por validez, créditos, días y huecos.",
+                          "parametros": {"type": "object", "required": ["a", "b"],
+                                         "properties": {"a": _SELECCION, "b": _SELECCION},
+                                         "additionalProperties": False}},
 }
 
 REGLAS_SISTEMA = """Eres el asistente académico de USFQ Schedule.
@@ -80,12 +95,14 @@ def _validar(nombre: str, args: dict) -> dict:
         prop = esquema["properties"][k]
         valores = v if prop.get("type") == "array" else [v]
         if prop.get("type") == "array":
-            if not isinstance(v, list) or len(v) > prop.get("maxItems", 50):
+            if not isinstance(v, list) or not prop.get("minItems", 0) <= len(v) <= prop.get("maxItems", 50):
                 raise ErrorServicio("INVALID_TOOL_ARGS", f"{k}: lista inválida")
+            if prop.get("uniqueItems") and any(x in v[:i] for i, x in enumerate(v)):
+                raise ErrorServicio("INVALID_TOOL_ARGS", f"{k}: contiene valores repetidos")
             prop = prop["items"]
         for x in valores:
             if prop.get("type") == "string":
-                if not isinstance(x, str) or len(x) > prop.get("maxLength", 60) or (
+                if not isinstance(x, str) or not prop.get("minLength", 0) <= len(x) <= prop.get("maxLength", 60) or (
                         "pattern" in prop and not re.fullmatch(prop["pattern"], x)):
                     raise ErrorServicio("INVALID_TOOL_ARGS", f"{k}: valor inválido")
             if prop.get("type") == "integer":
@@ -116,11 +133,18 @@ def ejecutar(servicio: ServicioAcademico, ctx: Contexto, nombre: str, args: dict
     if nombre == "validate_schedule":
         return s.validar_horario(c.periodo, c.carrera, a["nrcs"], nivel=c.nivel, **progreso)
     if nombre == "generate_schedules":
-        return s.generar_horarios(c.periodo, c.carrera, c.aprobadas, requeridas=a.get("requeridas", []),
-                                  opcionales=a.get("opcionales", []), dias_bloqueados=a.get("dias_bloqueados", []),
-                                  k=a.get("k", 3), ingles_exonerado=c.ingles_exonerado,
-                                  exoneracion_posgrado=c.exoneracion_posgrado, equivalencias=c.equivalencias,
-                                  nivel=c.nivel)
+        r = s.generar_horarios(c.periodo, c.carrera, **progreso, requeridas=a.get("requeridas", []),
+                               opcionales=a.get("opcionales", []), dias_bloqueados=a.get("dias_bloqueados", []),
+                               k=a.get("k", 3), nivel=c.nivel, excluidos=a.get("excluidos", []))
+        # La latencia es telemetría de la llamada, no parte del resultado académico reproducible.
+        r.pop("duracion_ms", None)
+        return r
+    if nombre in {"get_progress", "audit_graduation"}:
+        return diagnostico.diagnostico(s, c, auditar=nombre == "audit_graduation")
+    if nombre == "plan_semesters":
+        return diagnostico.plan(s, c, a.get("creditos_max"))
+    if nombre == "compare_schedules":
+        return diagnostico.comparar(s, c, a["a"], a["b"])
     raise ErrorServicio("TOOL_NOT_ALLOWED", nombre)  # inalcanzable
 
 

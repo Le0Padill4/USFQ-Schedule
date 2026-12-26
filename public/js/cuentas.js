@@ -67,6 +67,11 @@ export async function seccionSeguridad(cont, { usuario, alSalir }) {
         <p class="small">Descarga en JSON tu perfil, progreso, preferencias, horarios, planes y reportes. No incluye tu
           contraseña ni tus sesiones.</p>
         <button class="btn btn-ghost" id="exportar">Exportar mis datos</button>
+        <details><summary>Progreso para MCP local</summary>
+          <p class="small">Descarga tu carrera, versión de malla, códigos aprobados o con equivalencia declarada y
+            exoneraciones. Solo para un cliente de confianza. El archivo contiene información académica privada.</p>
+          <button class="btn btn-ghost" id="exportar-progreso-mcp" aria-label="Descargar resumen MCP">Descargar resumen MCP</button>
+        </details>
         <p class="small muted">Lee el <a href="#/privacidad">aviso de privacidad</a> y los <a href="#/terminos">términos de uso</a>.</p>
       </section>
       <section class="card zona-peligro" aria-labelledby="t-eliminar"><h3 id="t-eliminar">Eliminar cuenta</h3>
@@ -88,6 +93,24 @@ export async function seccionSeguridad(cont, { usuario, alSalir }) {
       descargar(`usfq-schedule-${usuario}.json`, JSON.stringify(datos, null, 2), "application/json;charset=utf-8");
       toast("Exportación descargada");
     } catch (e) { toast(e.message); } finally { ev.target.disabled = false; }
+  });
+
+  cont.querySelector("#exportar-progreso-mcp").addEventListener("click", async (ev) => {
+    if (!(await confirmar("¿Descargar tu progreso académico para autorizar su lectura por un cliente MCP local? " +
+      "Guarda el archivo en privado. El cliente que elijas podrá consultar tu avance.", "Descargar"))) return;
+    ev.target.disabled = true;
+    try {
+      const estado = await api.elegibilidad();
+      if (!cont.isConnected) return;
+      const resumen = {
+        carrera: estado.carrera, version: estado.version,
+        aprobadas: estado.materias.filter((m) => m.estado === "aprobada").map((m) => m.codigo),
+        ingles_exonerado: estado.ingles_exonerado, exoneracion_posgrado: estado.exoneracion_posgrado,
+        autorizar_mcp: true,
+      };
+      descargar("exportacion-mcp-local.json", JSON.stringify(resumen), "application/json;charset=utf-8");
+      toast("Resumen descargado. Guárdalo con permisos privados.");
+    } catch (e) { toast(e.message, "error"); } finally { ev.target.disabled = false; }
   });
 
   const fc = cont.querySelector("#f-clave");
@@ -217,7 +240,7 @@ function mostrarCodigos(caja, codigos, usuario) {
 export function vistaPrivacidad(app) {
   app.innerHTML = `<article class="card documento">
     <h1>Aviso de privacidad</h1>
-    <p class="small muted">Vigente desde el 14 de diciembre de 2026.</p>
+    <p class="small muted">Actualizado el 26 de diciembre de 2026.</p>
     <h2>Qué guardamos</h2>
     <ul>
       <li><strong>Cuenta:</strong> usuario, nickname y un hash Argon2 de tu contraseña (nunca la contraseña).</li>
@@ -227,10 +250,20 @@ export function vistaPrivacidad(app) {
       <li><strong>Recuperación:</strong> hashes de tus códigos de un solo uso. No pedimos correo ni teléfono.</li>
       <li><strong>Reportes</strong> que envíes sobre materias, requisitos, horarios o la aplicación.</li>
     </ul>
+    <h2>Tu visita y tus simulaciones</h2>
+    <p>Sin cuenta, el progreso y los horarios duran hasta salir o recargar la pestaña. Para calcular
+      resultados, enviamos a la API tu selección, carrera, materias y exoneraciones. Las preferencias de tema,
+      idioma y avisos se guardan en este navegador. El CSV se lee aquí y solo se guardan los códigos
+      que confirmes. Las notas del simulador de GPA se calculan en esta página.</p>
+    <p>Si creas un enlace, quien lo tenga podrá leer materias, componentes, NRC, días y horas durante
+      siete días. Puedes revocarlo o sustituirlo desde Mis horarios. El servidor guarda una huella del enlace.</p>
+    <p>Contamos por día solicitudes, tiempos y errores sin asociar esos totales a cuentas. Para limitar
+      abusos usamos identificadores técnicos temporales. Descarga el resumen de progreso para MCP solo en
+      un equipo de confianza. El archivo contiene información académica.</p>
     <h2>Qué no hacemos</h2>
     <ul>
       <li>No pedimos tu usuario ni tu contraseña institucional de la USFQ, y no nos conectamos a tu cuenta universitaria.</li>
-      <li>No vendemos ni compartimos tus datos, ni usamos publicidad o rastreadores de terceros.</li>
+      <li>No vendemos tus datos ni usamos publicidad o rastreadores de terceros.</li>
       <li>Gastón no usa servicios externos de inteligencia artificial: responde con el catálogo y el motor académico.</li>
       <li>La aplicación instalada no guarda tus datos personales en su caché sin conexión.</li>
     </ul>

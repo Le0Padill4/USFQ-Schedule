@@ -1,86 +1,138 @@
-# Seguridad — USFQ Schedule v2 (producto multicarrera)
+# Seguridad de USFQ Schedule v3.0
 
-Revisión defensiva del producto después de PAA. **No es una auditoría de penetración ni una certificación:**
-que una herramienta no encuentre fallos no prueba que no existan.
-- **Fecha:** 13 de diciembre de 2026, rama `evolucion/b1-infra-seguridad` (Bloque 1).
-- **Autor:** I1, con asistencia de Claude. La revisión v1.0 (3 de diciembre) queda resumida en la sección 7.
-- **Alcance:** código del repositorio, configuración de Vercel (`vercel.json`), migraciones y roles de
-  PostgreSQL/Supabase. **No** se accedió al panel de Vercel ni al proyecto de Supabase de producción
-  (los administra I2): lo que depende de ellos está marcado como «acción de I2».
+La revisión defensiva cubre controles del código, permisos previstos y pruebas reproducibles.
+El estado efectivo de Vercel y Supabase se comprueba por despliegue mediante la
+[guía de operación](despliegue.md). Las comprobaciones locales no acreditan por sí solas el estado
+de la configuración alojada ni una certificación de seguridad.
 
 ## 1. Modelo de amenazas
 
-| Activo | Amenaza | Actor | Controles (sección 2) |
-|---|---|---|---|
-| Cuentas y sesiones | Fuerza bruta, robo o fijación de sesión, CSRF | Atacante externo | C1–C5 |
-| Progreso, preferencias y horarios | Acceso o modificación por otro usuario (IDOR) | Usuario autenticado | C6, C17 |
-| Tablas de usuarios en Supabase | Lectura directa por la **Data API (PostgREST)** con la clave `anon` del proyecto | Atacante externo | **C13** |
-| Datos de producción | Un **preview** de Vercel que escribe en la base de producción | Error de operación | **C11** |
-| Catálogo publicado | Alteración desde la API; importación sin procedencia o con datos personales | Usuario, error de operación | C9, C14 |
-| Base de datos | Inyección SQL; credencial de la API con privilegios de dueño | Atacante que compromete la API | C7, C14 |
-| Navegador | XSS por respuestas de Gastón, nombres de horarios o datos del catálogo; *clickjacking* | Usuario o datos de la fuente | C8, **C12** |
-| Disponibilidad | Generaciones costosas en paralelo; abuso de Gastón; varias instancias serverless | Usuario o bot | C10, C15 |
-| Secretos y datos | Secretos o datos institucionales en Git o en los logs | Error humano o del agente | C16, **C18** |
-| Agentes (MCP y Gastón) | Instrucciones para leer perfiles ajenos, ejecutar SQL o escribir | Agente o usuario | C6, C19 |
+| Activo | Riesgo | Controles |
+|---|---|---|
+| Cuentas y sesiones | Suplantación, intentos repetidos, CSRF o reutilización de sesión | C1–C5 |
+| Historial, GPA, escenarios y horarios | Acceso cruzado, importación accidental o persistencia excesiva | C6, C17, C20, C21 |
+| Catálogo y PostgreSQL | Escritura con credenciales de lectura, acceso desde la Data API o SQL inyectado | C7, C9, C13, C14 |
+| Infraestructura | Escrituras desde preview, fuga de secretos y dependencia vulnerable | C11, C16, C24 |
+| Navegador | Inyección de contenido, incrustación no autorizada o caché de datos privados | C8, C12, C21 |
+| Motor y asistente | Agotamiento de recursos, instrucciones maliciosas o acceso a otros perfiles | C6, C10, C15, C19 |
+| Horario compartido | Reenvío de una credencial de lectura o exposición de datos no necesarios | C22 |
+| Reportes, administración y métricas | Exposición de texto libre, acceso indebido al panel o seguimiento individual | C18, C23 |
 
 ## 2. Controles
 
-| # | Control | Implementación | Verificación |
-|---|---|---|---|
-| C1 | Contraseñas | **Argon2id** (`argon2-cffi`, `time_cost=2`, `memory_cost=19456`, `parallelism=1`); mínimo 10 caracteres; verificación contra un hash ficticio si el usuario no existe (tiempo uniforme) | `integration_tests/test_u3_auth.py` |
-| C2 | Sesión | Token aleatorio de 32 bytes; en la base solo su SHA-256; cookie `HttpOnly; Secure; SameSite=Lax` de 12 h | `test_u3_auth.py` |
-| C3 | Revocación | Logout borra la sesión; el cambio de contraseña revoca **todas** | `test_u3_auth.py` |
-| C4 | CSRF y Origin | Token por sesión en `X-CSRF-Token` (`hmac.compare_digest`); toda escritura exige `Origin` igual al origen HTTPS configurado | Aceptación HTTP 13/13 |
-| C5 | Límites de autenticación | 10 fallos/min por usuario, 100 por IP, 30 registros/min por IP; huellas HMAC y `pg_advisory_xact_lock`. **Compartidos entre instancias** porque viven en PostgreSQL (`login_attempt`) | `test_u3_auth.py` |
-| C6 | Aislamiento entre usuarios | La identidad sale solo de la sesión; todas las consultas de usuario filtran por `user_id`; un recurso ajeno responde 404; Gastón arma el contexto en el servidor | `test_u3_auth.py::test_progress_preferences_and_user_isolation`, `test_u4_academic.py` |
-| C7 | Consultas parametrizadas | SQLAlchemy `text()` con parámetros; los únicos nombres de columna dinámicos salen de un diccionario fijo | Revisión de `api/` y `persistence/` |
-| C8 | XSS | El frontend escapa todo dato (`esc`) o usa `textContent`; Gastón solo acepta enlaces de dominios de la USFQ y rutas `#/[a-z]+` | E2E «mensaje malicioso» |
-| C9 | Validación de entradas | Pydantic `extra='forbid'` con longitudes; `jsonschema` en el MCP; el importador valida formato, procedencia y privacidad | Pruebas de contrato |
-| C10 | Límites de generación y Gastón | 5 generaciones/min por usuario y 30 mensajes/min (en PostgreSQL, compartidos); 2 generaciones simultáneas **por instancia** (`SERVER_BUSY`); presupuesto de 400.000 nodos por búsqueda | `test_u4_academic.py` |
-| C11 | **Previews aislados (nuevo)** | `api/entorno.py`: en `VERCEL_ENV=preview` la API usa `USFQ_PREVIEW_DATABASE_URL`; si falta (o es la misma URL de producción), **todas** las transacciones empiezan con `SET TRANSACTION READ ONLY` y PostgreSQL rechaza cualquier escritura (`PREVIEW_READ_ONLY`, 503). Los límites de Gastón pasan a memoria en ese modo | `tests/test_infra_seguridad.py`, `integration_tests/test_infra_bloque1.py::PreviewSoloLecturaTest` |
-| C12 | **Encabezados HTTP (nuevo)** | CSP sin scripts en línea ni `eval`, `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP y HSTS. Iguales en FastAPI, `vercel.json` (CDN) y `deploy/nginx.conf`. Se quitó el único manejador en línea (`onerror` del logo) | `tests/test_infra_seguridad.py::EncabezadosTest` |
-| C13 | **RLS y Data API de Supabase (nuevo)** | Migración `0005_rls_supabase`: RLS en todas las tablas, política que excluye a `anon` y `authenticated`, revocación de sus privilegios y de los privilegios por defecto. El acceso sigue decidido por los GRANT de cada rol | `test_infra_bloque1.py::RlsYRolesTest` |
-| C14 | **Roles separados (ampliado)** | Ver tabla «Roles». Nuevo `usfq_importador`; rollback en `persistence/sql/rollback_roles.sql` | `test_rol_api.py`, `RlsYRolesTest` |
-| C15 | Base no disponible | Error de conexión → 503 `DATABASE_NOT_READY` (antes 500); error inesperado → 500 `INTERNAL_ERROR` sin traza | Prueba de humo local (sección 3) |
-| C16 | Secretos fuera de Git | `.env`, `data/privado/` y `data/cache/` ignorados; `.env.example` sin valores; CI con credenciales sintéticas | Sección 3 |
-| C17 | Puntaje no falsificable | El puntaje de un horario generado se firma con HMAC | `test_u4_academic.py` |
-| C18 | **Logs sin datos personales (nuevo)** | `api/observabilidad.py` registra solo campos de una lista blanca: plantilla de ruta (no la URL), estado, duración, código de error e ID de solicitud. Nunca usuario, IP, cookies, cuerpos, NRC elegidos ni texto de excepciones | `tests/test_infra_seguridad.py::ObservabilidadTest` |
-| C19 | MCP de solo lectura | Rol `usfq_mcp_lectura`, stdio, `default_transaction_read_only`, sin HTTP remoto | `tests/mcp/` |
+| Código | Implementación | Comprobación |
+|---|---|---|
+| C1 | Argon2id con coste de tiempo 2, memoria 19 456 KiB y paralelismo 1. Contraseñas de 10 a 128 caracteres. Verificación ficticia si falla la búsqueda del usuario | `integration_tests/test_u3_auth.py` |
+| C2 | Token aleatorio de sesión de 32 bytes. En base se guarda su SHA-256. Cookie de 12 horas con HttpOnly, Secure y SameSite=Lax | `api/app.py` y pruebas de autenticación |
+| C3 | Cierre de sesión y revocación de otras sesiones. Cambiar la clave revoca todas. La recuperación requiere códigos verificados, de un solo uso y almacenados como hashes. Recuperar abre una sesión nueva | `integration_tests/test_cuentas_api.py` |
+| C4 | Origin HTTPS exacto para POST, PUT, PATCH y DELETE. Las operaciones con identidad de sesión comprueban además X-CSRF-Token mediante comparación de tiempo constante | `tests/aceptacion/test_api_http.py` |
+| C5 | Límite de 10 fallos de acceso por usuario, 100 por IP y 30 registros por IP en un minuto. Huellas HMAC y bloqueos transaccionales compartidos entre instancias | `integration_tests/test_u3_auth.py` |
+| C6 | Identidad derivada de la sesión, consultas por propietario e identificador. Un recurso ajeno da 404. El asistente reconstruye el contexto académico autorizado en el servidor | `integration_tests/test_u4_academic.py` |
+| C7 | Parámetros de SQLAlchemy y selección de columnas mediante un mapa fijo. Las funciones administrativas validan el rol del actor y fijan el esquema al crearse | `api/app.py`, `0007_plataforma.py` |
+| C8 | Renderizado mediante texto o HTML escapado. Gastón restringe fuentes externas y destinos internos, incluidas las vistas de Mi plan permitidas | `tests/e2e/test_asistente.py` |
+| C9 | Modelos de entrada cerrados, tamaños máximos y validación de catálogo, procedencia y privacidad. Perfiles de visita y mensajes no admiten identidad suministrada por el cliente | `integration_tests/test_plataforma_v3.py` |
+| C10 | Límites de frecuencia, dos plazas de generación o de Gastón por instancia y presupuesto del motor de 400 000 nodos | `integration_tests/test_u4_academic.py` y [motor](motor_v3.md) |
+| C11 | Selección de entorno de preview y transacciones de solo lectura si falta una base independiente o coincide su hostname y ruta | `api/entorno.py` y `integration_tests/test_infra_bloque1.py` |
+| C12 | CSP de mismo origen sin scripts en línea ni eval, bloqueo de marcos, nosniff, HSTS, política de referencias, permisos, COOP y CORP | `api/seguridad_http.py`, `vercel.json` y `deploy/nginx.conf` |
+| C13 | RLS, esquema privado y retirada de permisos de la Data API. Las dos tablas de 0008 restringen su política a los roles de aplicación | Migraciones 0005, 0007 y 0008 |
+| C14 | Roles separados de ejecución, importación, operación administrativa y MCP | [Roles de PostgreSQL](#roles-de-postgresql) |
+| C15 | Error de conexión con 503 y error inesperado con 500. El cliente no recibe trazas SQL | `api/app.py` |
+| C16 | Secretos y respaldos fuera de Git. Datos de prueba sintéticos. La autorización para mostrar docentes en el catálogo funcional no permite redistribuirlos en pruebas o capturas | [Privacidad de docentes](privacidad_docentes.md) |
+| C17 | HMAC de cuenta, publicación, NRC y puntaje de un horario generado. Guardar también vuelve a validar el horario | `integration_tests/test_u4_academic.py` |
+| C18 | Registro de aplicación con campos permitidos, identificador de solicitud, plantilla de ruta, código y duración. No se incluyen cuerpos, credenciales ni mensajes de Gastón | `api/observabilidad.py` |
+| C19 | MCP con esquemas cerrados, solo lectura, concurrencia acotada, resumen local voluntario y transporte remoto deshabilitado. Gastón usa reglas locales y rechaza suplantaciones | [MCP](mcp.md), `tests/test_asistente_v3.py` |
+| C20 | Importación de aprobadas aditiva e idempotente, con bloqueo de perfil, validación de carrera y exclusión de casillas y equivalencias | `integration_tests/test_historial_v3.py` |
+| C21 | Visita en memoria sin credenciales. Notas y CSV procesados localmente. La PWA excluye las rutas de la API de su caché | `tests/e2e/test_estudios_v3.py`, `tests/e2e/test_motor_v3.py`, `public/sw.js` |
+| C22 | Enlaces de lectura revocables con rotación, caducidad, comprobación de propietario y proyección mínima de datos | `integration_tests/test_plataforma_v3.py` |
+| C23 | Rol administrativo verificado por el backend, informes agregados, contadores diarios sin identidad y auditoría separada de acciones administrativas | `api/admin.py`, `api/actividad.py`, `integration_tests/test_admin.py` |
+| C24 | Gitleaks con salida redactada y comprobación de dependencias directas y transitivas con pip-audit | [Flujo de seguridad](../.github/workflows/seguridad.yml) |
 
 ### Roles de PostgreSQL
 
-| Uso | Rol | Puede | No puede |
-|---|---|---|---|
-| Migraciones (`alembic`) | Dueño del esquema (`postgres` en Supabase) | DDL | — (se usa solo al migrar) |
-| Importador académico | **`usfq_importador`** (`persistence/sql/rol_importador.sql`, nuevo) | Leer y escribir el catálogo, registrar importaciones y fallos; leer **solo** la columna `user_profile.career_code` (bloque 2: rechaza catálogos que quiten una carrera en uso) | Usuarios, sesiones, progreso, otras columnas del perfil, DDL, `TRUNCATE` |
-| FastAPI | **`usfq_api`** (`persistence/sql/rol_api.sql`) | Leer el catálogo; DML en las 9 tablas de usuario | DDL, `TRUNCATE`, catálogo, importaciones, `alembic_version` |
-| MCP | `usfq_mcp_lectura` (`servidor_mcp/sql/rol_lectura.sql`) | `SELECT` en `catalog_snapshot` y `curriculum_snapshot`, solo lectura | Todo lo demás |
-| Data API de Supabase | `anon`, `authenticated` | **Nada** tras `0005_rls_supabase` | — |
+| Contexto | Acceso previsto |
+|---|---|
+| Dueño del esquema | Migraciones en línea y gestión de permisos en una conexión distinta de la API |
+| Aplicación alojada | `usfq_schedule_api` en `usfq_schedule_private`. Lee catálogo y roles. Gestiona los recursos de cuenta, enlaces y contadores. Puede agregar registros de auditoría, sin editarlos ni asignar roles |
+| Pruebas en esquema genérico | `usfq_api` con el script de pruebas para `public`. Se verifica con `integration_tests/test_rol_api.py` |
+| Importación | Rol separado con permisos sobre el catálogo y control de carreras en uso. El script genérico `rol_importador.sql` configura `usfq_importador` para el esquema de prueba |
+| MCP | `usfq_mcp_lectura` con SELECT exclusivamente en `catalog_snapshot` y `curriculum_snapshot`, limitado por RLS a versiones publicadas y sus mallas |
+| Data API | `anon` y `authenticated` deben carecer de acceso a las tablas de Schedule |
 
-**¿Usa producción el rol `usfq_api`?** No se pudo comprobar desde el repositorio: no hay acceso al panel
-de Vercel ni a Supabase. La consulta para comprobarlo y el procedimiento de adopción y rollback están en
-[`despliegue.md`](despliegue.md#roles-de-mínimo-privilegio) (acción de I2). Las pruebas de los tres roles
-corren en CI contra PostgreSQL 16 aislado.
+El aislamiento entre estudiantes lo aplica FastAPI con controles de sesión y propiedad. RLS protege
+frente a roles ajenos a la aplicación, sin identificar al estudiante dentro de cada transacción. Los
+permisos que se otorgan al rol web importan incluso cuando las políticas están activas. Verifica
+membresías, privilegios heredados, propietarios, acceso de PUBLIC y políticas sobre el esquema real.
+No expongas el esquema privado en la Data API de Supabase.
 
-### RLS: qué se adoptó y qué no
+Las funciones `usfq_publicar_snapshot` y `usfq_admin_fallos_importacion` son SECURITY DEFINER.
+La revisión 0007 retira su ejecución pública. La API usa la identidad de sesión para comprobar el
+rol y para invocarlas. Revisa [los permisos adicionales de 0007](../persistence/sql/plataforma_privada.sql)
+y [los controles de 0008](despliegue.md#roles-de-mínimo-privilegio) en la base de destino.
 
-- **Adoptado:** RLS como barrera contra la Data API de Supabase (C13). Es la amenaza concreta de este
-  despliegue: PostgREST expone `public` a la clave `anon`, que es pública por diseño en Supabase.
-- **Evaluado y no adoptado (todavía):** políticas por usuario (`user_id = current_setting('app.user_id')`).
-  Exigirían fijar la identidad en cada transacción (`SET LOCAL`) antes de leer la sesión, que es justo la
-  consulta que determina la identidad; con `NullPool` y el pooler en modo transacción es viable, pero
-  cambia todas las consultas de usuario. El aislamiento sigue garantizado por el backend (C6) y probado.
-  Queda como mejora con su propio PR y pruebas.
+### Privacidad de los datos y retención
 
-### Varias instancias en Vercel
+| Dato | Dónde se procesa y hasta cuándo |
+|---|---|
+| Visita | Perfil y horarios temporales en la pestaña hasta recargarla, cerrarla o salir. Las simulaciones envían solo el perfil académico necesario y la solicitud. Se aplican límites de frecuencia |
+| GPA y CSV | El simulador calcula notas en el navegador. Cambiar de ruta o limpiar las notas retira también las respuestas locales del chat. Del CSV confirmado solo se envían códigos y carrera para agregar aprobadas |
+| Cuenta | Al eliminarla se borran en cascada perfiles, progreso, horarios, enlaces asociados y planes. Los reportes pierden la referencia al usuario. Su texto se conserva. La auditoría puede conservar el nombre del administrador |
+| Enlaces | Un enlace por horario, vigente durante siete días o hasta ser reemplazado o revocado. El servidor comprueba la expiración en cada lectura |
+| Sesiones e intentos | Las sesiones caducan a las 12 horas. La purga elimina sesiones vencidas e intentos de más de 24 horas |
+| Métricas | Una fila por tipo y día UTC, con recuento, duración acumulada y errores 5xx. Se conservan 30 días UTC si la purga se ejecuta. El panel resume siete días |
+| Cron | `/api/v1/internal/maintenance/purge` exige un secreto de al menos 32 caracteres. Rechaza llamadas no autorizadas con 404. En modo de lectura no purga datos |
 
-Vercel puede ejecutar varias instancias de la función a la vez. Los límites de C5 y C10 que viven en
-PostgreSQL **ya son compartidos**. El semáforo de 2 generaciones simultáneas es por instancia: acota CPU y
-memoria de cada instancia, que es su propósito; el límite global por usuario lo da la ventana de 5
-generaciones por minuto en PostgreSQL. La caché de catálogos (Bloque 2) es por instancia y solo guarda
-snapshots publicados, que son inmutables y no contienen datos de usuarios.
+Los archivos de exportación, los calendarios importados y el resumen MCP quedan bajo control del
+estudiante. El borrado de la cuenta no retira esas copias externas. Las alertas de agenda, el tema y
+otras preferencias locales de interfaz pueden persistir en el dispositivo. Verifica la retención de
+copias de seguridad y registros del proveedor por separado.
 
-## 3. Pruebas y revisiones de esta versión (13 de diciembre de 2026)
+### Enlaces compartidos
+
+El propietario crea o revoca mediante sesión y CSRF. La rotación, la revocación y el borrado de un
+horario se serializan por id en PostgreSQL. La base conserva la huella SHA-256 del token aleatorio de
+32 bytes. La web usa un fragmento para transportar el enlace y envía el token mediante POST sin
+incluirlo en la ruta HTTP. Un fragmento puede permanecer en el historial del navegador o el
+portapapeles. Trátalo como credencial privada.
+
+La lectura devuelve solo período, materias, NRC, componentes y bloques horarios. El titular del
+enlace podría inferir rutinas personales o reenviarlo. Si el enlace se divulga, revócalo o emite uno
+nuevo. Las capturas y copias que ya existan pueden seguir circulando.
+
+### Asistente y automatización
+
+El asistente trata fuentes, conversación y resultados como datos. No hay acceso directo a SQL ni
+herramientas de inscripción. Guardar un horario requiere confirmación del estudiante. Para preguntas
+distintas de la consulta local de GPA, el texto puede viajar al servidor. Nunca introduzcas credenciales
+o notas en el chat. El MCP verifica tamaño, esquema y permisos del resumen local. La autorización
+voluntaria mediante archivo da acceso a su contenido a un cliente stdio de confianza hasta terminar
+el proceso. Se rechazan perfiles alternativos, versiones de malla incompatibles y enlaces simbólicos
+en la ruta final. [Configuración y límites](mcp.md#resumen-personal-voluntario-en-un-proceso-dedicado).
+
+### Disponibilidad y varias instancias
+
+- La API admite 5 solicitudes de generación por cuenta o por IP de visita por minuto y hasta 30
+  consultas a Gastón por usuario o IP. Las operaciones de visita comparten una ventana de 60 por IP.
+  La lectura compartida admite 60 por IP y la creación de enlaces 15 por cuenta.
+- Los límites normales usan PostgreSQL. El semáforo de dos plazas y la caché del catálogo son por
+  proceso. Los previews de solo lectura usan límites académicos en memoria por instancia.
+- Solo se confía en `x-vercel-forwarded-for` dentro del adaptador de Vercel y si representa una IP válida.
+  La CSP permite estilos en atributos para la disposición del calendario. Los scripts siguen limitados
+  al mismo origen.
+
+## 3. Verificación y antecedentes
+
+El flujo de seguridad ejecuta Gitleaks sobre el directorio de trabajo y pip-audit sobre las listas
+de dependencias configuradas. El [informe de infraestructura](infraestructura_v3.md) documenta el
+hallazgo en Pillow y la retirada de esa dependencia de benchmarks. Revisa siempre el resultado del
+SHA candidato. Un escaneo del árbol actual no cubre todo el historial de Git.
+
+La [validación de MCP](mcp.md) incluye pruebas locales sobre PostgreSQL 16 con la revisión 0008,
+aislamiento del rol, equivalencia de herramientas y concurrencia. Los casos de enlace comprueban
+caducidad, rotación, revocación, denegación a otro propietario y campos de la respuesta. Las pruebas
+web verifican la privacidad del GPA y el archivo mínimo exportado. Utiliza solo fixtures sintéticos
+en los flujos de escritura. Consulta [las comprobaciones de promoción](despliegue.md#promoción-y-reversión).
+
+### Antecedentes de v2 del 13 de diciembre de 2026
 
 | Revisión | Resultado |
 |---|---|
@@ -94,28 +146,32 @@ snapshots publicados, que son inmutables y no contienen datos de usuarios.
 
 ## 4. Riesgos residuales
 
-| Riesgo | Mitigación | Estado |
-|---|---|---|
-| Producción podría seguir usando la credencial del dueño para la API | `usfq_api` listo, probado y documentado | Adopción: acción de I2 |
-| La migración `0005` no está aplicada en producción | Procedimiento y verificación en `despliegue.md` | Acción de I2 |
-| Previews sin base propia no permiten probar flujos con cuenta | Solo lectura por diseño; crear una base/rama de Supabase para previews | Acción de I2 (opcional) |
-| Límites por IP detrás de un proxy que no sea Vercel | Solo se confía en `x-vercel-forwarded-for` en Vercel | Aceptado |
-| Ataques distribuidos de fuerza bruta | Límites por usuario e IP; Argon2id | Fuera del alcance |
-| Filtros de privacidad del importador incompletos | Revisión humana; modo autorizado exige procedencia | Aceptado |
-| Dependencias con avisos nuevos | Versiones fijas; `pip-audit` antes de cada release | Recurrente |
+- El recuento de carreras agrupa en «otras» las que tienen menos de cinco perfiles. El total de ese
+  grupo puede ser pequeño. El umbral no se aplica a todos los indicadores del panel. Restringe su
+  acceso administrativo y evita publicar desgloses sensibles.
+- Las sesiones vigentes y la bienvenida incompleta tras 24 horas son aproximaciones. Los contadores
+  pueden omitir solicitudes si hay contención o fallos en la escritura de la métrica.
+- Los reportes contienen texto libre. Omitir el identificador no elimina datos personales escritos
+  por el remitente. Evita incluirlos en reportes, capturas o tickets.
+- Los límites por dirección de red y por cuenta no constituyen protección completa frente a tráfico
+  distribuido. La capacidad local medida no garantiza el mismo rendimiento en producción.
+- Distintos hostnames pueden resolver a la misma base. Confirma el destino de los previews por proyecto
+  y rama antes de habilitar escrituras. Revisa acceso de colaboradores a secretos y respaldos.
+- Si la tarea programada carece del secreto o deja de ejecutarse, se acumularán registros caducados.
+  Comprueba por separado ejecución y retención.
 
 ## 5. Limitaciones de esta revisión
 
-- Sin pruebas de penetración ni de carga contra producción; solo se ejecutaron pruebas defensivas en
-  entornos propios (máquina local y CI).
-- No se revisaron la configuración del panel de Vercel (protección de previews, variables por entorno)
-  ni la de Supabase (plan, backups, red): se documentan las comprobaciones para I2.
-- No se usó un escáner de secretos dedicado; el escaneo de la v1.0 cubrió todo el historial con
-  expresiones regulares.
+La revisión abarca la implementación, ensayos locales y procedimientos de verificación. No sustituye una
+prueba de penetración, una auditoría independiente de privacidad, una revisión contractual del proveedor
+ni una prueba de carga sobre producción. La configuración desplegada se acredita con la evidencia del
+entorno correspondiente.
 
 ## 6. Cómo reportar un problema
 
-Abrir un *issue* privado o escribir a los integrantes; no publicar datos de usuarios ni secretos en el issue.
+Usa el canal privado del equipo para incidencias de seguridad. Incluye resultado esperado, resultado
+observado, fecha, entorno e identificador de solicitud si lo tienes. Omite credenciales, enlaces privados,
+documentos, datos de estudiantes y capturas que los incluyan.
 
 ## 7. Revisión v1.0 (3 de diciembre de 2026), resumen
 

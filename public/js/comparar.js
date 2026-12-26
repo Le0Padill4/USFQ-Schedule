@@ -101,9 +101,8 @@ export function explicar(horarios, ms) {
     const np = mejor("cumplidas", false);
     if (np) frases.push(`«${np}» cumple más de tus preferencias guardadas.`);
   }
-  const comunes = ms.reduce((acc, m) => acc.filter((c) => m.materias.includes(c)), ms[0].materias);
   ms.forEach((m, i) => {
-    const propias = m.materias.filter((c) => !comunes.includes(c));
+    const propias = m.materias.filter((c) => !ms.some((otro, j) => j !== i && otro.materias.includes(c)));
     if (propias.length) frases.push(`Solo «${nombres[i]}» incluye ${propias.join(", ")}.`);
   });
   const nrcs = horarios.map((h) => new Set((h.detalle.secciones || []).map((x) => x.nrc)));
@@ -111,7 +110,7 @@ export function explicar(horarios, ms) {
   const materiasCambian = [...new Set(distintos.flat().map((x) => x.codigo))].sort();
   if (!frases.length) frases.push("Empatan en días, huecos, horas de entrada y salida y créditos.");
   if (materiasCambian.length) {
-    frases.push(`Cambian de NRC (y por tanto de horario${ms.some((m) => m.docentes.join() !== ms[0].docentes.join()) ? " y docente" : ""}) en ${materiasCambian.join(", ")}.`);
+    frases.push(`Cambian los NRC en ${materiasCambian.join(", ")}.`);
   }
   return frases;
 }
@@ -126,8 +125,9 @@ export function comparacionHtml(horarios, pref) {
   })).join("");
   return `<section class="card comparacion">
     <h2>Comparación</h2>
+    <p class="small muted">Oferta histórica. Confirma secciones, docentes y cupos al matricularte.</p>
     <ul class="explicacion">${explicar(horarios, ms).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-    <div class="tabla-desplazable"><table class="nrc comparar">
+    <div class="tabla-desplazable" tabindex="0"><table class="nrc comparar">
       <thead><tr><th></th>${nombres.map((n) => `<th scope="col">${esc(n)}</th>`).join("")}</tr></thead>
       <tbody>
         ${fila("Créditos", (m) => `<b>${m.creditos}</b>`)}

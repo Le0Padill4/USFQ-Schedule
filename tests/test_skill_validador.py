@@ -53,6 +53,17 @@ class SkillTest(unittest.TestCase):
         self.assertTrue(any("solo en la versión anterior" in d for d in detalles))
         self.assertEqual(h.errores, [])
 
+    def test_comparar_detecta_nombre_y_reglas_sin_reproducir_texto(self):
+        def cursos(nombre, estado):
+            return {"careers": {"9SYN": {"courses": [
+                {"code": "SYN 1001", "name": nombre, "estado_requisito": estado}]}}}
+
+        h = validador.Hallazgos()
+        validador.comparar_versiones("test", cursos("Inicial", "sin_requisitos"),
+                                    cursos("Texto de prueba", "no_interpretable"), h)
+        self.assertEqual(len(h.items), 2)
+        self.assertNotIn("Texto de prueba", str(h.items))
+
     def test_no_reproduce_valores_personales(self):
         h = validador.validar([FX / "oferta_personales.json"])
         salida = json.dumps(h.items, ensure_ascii=False)

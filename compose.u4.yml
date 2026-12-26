@@ -42,6 +42,9 @@ services:
     restart: "no"
   api:
     <<: *app
+    environment:
+      <<: *app-env
+      USFQ_ENVIRONMENT: ${USFQ_ENVIRONMENT:-development}
     depends_on:
       postgres: {condition: service_healthy}
       importer: {condition: service_completed_successfully}

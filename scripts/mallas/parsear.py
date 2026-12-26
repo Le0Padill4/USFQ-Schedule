@@ -19,6 +19,8 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
+from services.requisitos import mezcla_sin_parentesis as mezcla_sin_parentesis
+
 # Ordinales que usa la malla digital en los encabezados de semestre (español e inglés).
 ORDINALES = {
     "PRIMER": 1, "PRIMERO": 1, "SEGUNDO": 2, "TERCER": 3, "TERCERO": 3, "CUARTO": 4, "QUINTO": 5,
@@ -251,10 +253,18 @@ def parsear_prerrequisitos(documento: str) -> Requisito:
     tablas = _Tablas()
     tablas.feed(documento)
     filas = []
+    if not re.search(r"(?i)<table\b[^>]*>.*?</table>", documento, re.S):
+        if "NO EXISTEN PRERREQUISITOS PARA ESTE CURSO" in texto_plano(documento).upper():
+            return Requisito("", [], {}, "sin_requisitos", {})
+        return Requisito("", [], {}, "no_interpretable", {}, "respuesta sin tabla ni aviso de la universidad")
     for fila in tablas.filas:
         celdas = [_limpio(c) for c in fila["celdas"]]
-        if len(celdas) != 7:
+        if not celdas and fila["th"]:
             continue
+        if not celdas and "titulo" in fila:
+            continue
+        if len(celdas) != 7:
+            return Requisito("", filas, {}, "no_interpretable", {}, "estructura de tabla desconocida")
         abre, conector, materia, curso, descripcion, nota, cierra = celdas
         filas.append({"abre": abre, "conector": conector.upper(), "materia": materia, "curso": curso,
                       "descripcion": descripcion, "nota": nota, "cierra": cierra})
@@ -299,7 +309,7 @@ def parsear_prerrequisitos(documento: str) -> Requisito:
             return Requisito("", filas, {}, "no_interpretable", {}, f"paréntesis vacío en la fila {i + 1}")
         partes.extend(cierra)
     if not partes:
-        return Requisito("", filas, {}, "sin_requisitos", {})
+        return Requisito("", filas, {}, "no_interpretable", {}, "tabla sin operandos")
     expresion = " ".join(partes).replace("( ", "(").replace(" )", ")")
     if expresion.count("(") != expresion.count(")"):
         return Requisito("", filas, {}, "no_interpretable", {}, "paréntesis desbalanceados")
@@ -308,22 +318,6 @@ def parsear_prerrequisitos(documento: str) -> Requisito:
         # desde la página pública, así que la regla queda desconocida en lugar de adivinarla.
         return Requisito("", filas, notas, "no_interpretable", nombres, "Y/O mezclados sin paréntesis")
     return Requisito(expresion, filas, notas, "publicado", nombres)
-
-
-def mezcla_sin_parentesis(partes: list[str]) -> bool:
-    """True si en un mismo nivel de paréntesis aparecen '&' y '|'."""
-    niveles: list[set[str]] = [set()]
-    for parte in partes:
-        if parte == "(":
-            niveles.append(set())
-        elif parte == ")":
-            if len(niveles) > 1:
-                niveles.pop()
-        elif parte in ("&", "|"):
-            niveles[-1].add(parte)
-            if len(niveles[-1]) == 2:
-                return True
-    return False
 
 
 def creditos_enteros(texto: str) -> int | None:

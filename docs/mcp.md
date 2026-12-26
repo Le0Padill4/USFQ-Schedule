@@ -1,6 +1,6 @@
 # Servidor MCP de solo lectura (R23–R27)
 
-`servidor_mcp/` expone por MCP las **8 herramientas de solo lectura** del asistente. Usa el SDK oficial de Python, `mcp` 2.3.0 (MIT), con el servidor de bajo nivel `mcp.server.Server`.
+`servidor_mcp/` expone por MCP las **12 herramientas de solo lectura** del asistente. Usa el SDK oficial de Python, `mcp` 2.3.0 (MIT), con el servidor de bajo nivel `mcp.server.Server`.
 
 No duplica reglas ni algoritmos: cada llamada termina en `services.asistente.herramientas.ejecutar` y en `ServicioAcademico`, que a su vez usan el grafo curricular, el AVL, los índices NRC, CSP y backtracking, branch and bound, el Top-K con heap, las materias de 0 créditos, las restricciones y los componentes ligados de `domain/` y `services/`.
 
@@ -16,7 +16,7 @@ servidor_mcp.servidor.ServidorUsfq
   1. herramienta registrada            (si no: error de protocolo −32602)
   2. tamaño de argumentos ≤ 16 KiB     (INVALID_TOOL_ARGS)
   3. JSON Schema 2020-12 completo      (additionalProperties: false; INVALID_TOOL_ARGS)
-  4. perfil sintético vs catálogo      (INVALID_PROFILE)
+  4. perfil o resumen vs catálogo      (INVALID_PROFILE)
   5. ejecutar(...) → ServicioAcademico (ErrorServicio → código del motor)
   6. resultado ≤ 512 KiB               (RESULT_TOO_LARGE)
         │  cupos: ≤ 4 trabajos y ≤ 2 generaciones EN EJECUCIÓN (contados hasta que el hilo termina),
@@ -104,11 +104,56 @@ psql "$URL_ADMIN" -v ON_ERROR_STOP=1 -v clave="$USFQ_MCP_DB_PASSWORD" -f servido
 - el host del Compose;
 - si el MCP usa la misma base o una réplica.
 
-## Perfiles: sin identidad ni perfiles persistentes
+El script de rol usa el esquema activo. En instalaciones con esquema privado, configura primero el
+`search_path` de la sesión administrativa y comprueba `SELECT current_schema()`. Se exige RLS en ambas tablas.
+Dos políticas restrictivas limitan los resultados a catálogos publicados y sus mallas. La transacción se
+interrumpe ante un rol con membresías o privilegios administrativos. Verifica por separado las concesiones
+a PUBLIC y evita compartir el rol entre instalaciones. No uses la cuenta de la aplicación para el MCP.
 
-Hasta que exista un mecanismo de autorización acordado con I2, el MCP **no lee perfiles guardados** y **no acepta** `user_id` ni `usuario`. Los esquemas los rechazan con `additionalProperties: false`, y el rol de la base ni siquiera puede leer esas tablas.
+## Progreso y escenarios
 
-Las consultas personalizadas reciben un `perfil` **sintético** explícito, que el servidor valida:
+| Herramienta | Parámetros propios | Resultado |
+|---|---|---|
+| `get_progress` | Ninguno | Carrera, versión, verificación, créditos y recuento de materias |
+| `audit_graduation` | Ninguno | Fuente, pendientes, requisitos por verificar, cursos sin ubicar y estimación orientativa |
+| `plan_semesters` | `creditos_max` opcional, entero de 3 a 24 | Escenario hipotético de carga sin modificar el progreso ni autorizar matrícula |
+| `compare_schedules` | `a` y `b`, listas de 1 a 20 NRC distintos por lista | Validez, problemas, restricciones, créditos, días y huecos. Elige entre válidos por menos días y luego menos minutos libres. Devuelve `null` en empate o sin horarios válidos |
+
+`generate_schedules` acepta ahora `excluidos` con hasta 30 NRC distintos para simular sustituciones.
+Los resultados conservan `estado`, el presupuesto y las estadísticas de la búsqueda. La duración de cada
+llamada queda fuera de los datos académicos reproducibles. Las cifras de cupos corresponden al corte histórico.
+
+### Resumen personal voluntario en un proceso dedicado
+
+En **Perfil → Tus datos → Progreso para MCP local**, el estudiante confirma la descarga de
+`exportacion-mcp-local.json`. El archivo contiene carrera, versión, códigos aprobados, exoneraciones y un
+indicador de autorización. Excluye identificadores, credenciales, notas, nombres, preferencias y descripciones
+de equivalencias. La exportación completa de cuenta no es compatible. Usa una carpeta privada fuera del
+repositorio. Ejemplo en macOS o Linux con la fuente de catálogo ya configurada y la misma versión de malla.
+
+```bash
+chmod 600 "$HOME/Downloads/exportacion-mcp-local.json"
+python -m servidor_mcp --progreso-local "$HOME/Downloads/exportacion-mcp-local.json"
+```
+
+Configura esos argumentos de arranque en **un único cliente stdio de confianza**. El cliente podrá inferir
+materias aprobadas y consultar resultados personales. Revisa si comparte respuestas con proveedores externos
+o guarda conversaciones. Evita clientes compartidos, accesos remotos, registros de llamadas y capturas.
+El resumen es una copia puntual, no se actualiza después de la descarga. Termina el proceso para detener
+su acceso en memoria y retira el archivo y los argumentos del cliente cuando dejes de utilizarlo.
+
+El proceso solo abre un archivo regular del usuario local, sin permisos de grupo o terceros, sin seguir
+un enlace simbólico final y con límite de 16 KiB. Exige `autorizar_mcp=true` y rechaza campos adicionales.
+Contrasta la versión en cada llamada. Devuelve `CURRICULUM_MISMATCH` si cambia la malla. Ninguna herramienta
+recibe una ruta ni acepta `perfil` en este modo. Se rechaza cualquier intento de utilizarlo por HTTP.
+El acceso remoto seguiría necesitando autenticación por usuario, alcance por herramienta, autorización
+revocable y auditoría privada. No se habilita un servicio remoto.
+
+### Perfil sintético por defecto
+
+El MCP **no lee perfiles guardados** y **no acepta** `user_id` ni `usuario`. Los esquemas los rechazan con `additionalProperties: false`, y el rol de la base ni siquiera puede leer esas tablas.
+
+Sin `--progreso-local`, las consultas personalizadas reciben un `perfil` **sintético** explícito, que el servidor valida:
 
 ```json
 {"sintetico": true, "carrera": "1CMP", "aprobadas": ["ESL 0001", "ESL 0002", "ESL 0003"],
@@ -150,20 +195,20 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 | Caso | Respuesta |
 |---|---|
 | Herramienta no registrada | Error de protocolo JSON-RPC `-32602`. La sesión sigue activa. |
-| Parámetro desconocido, `user_id`, tipo o rango inválido, argumentos de más de 16 KiB | `is_error: true`, `INVALID_TOOL_ARGS: <ruta>: <motivo>` |
+| Parámetro desconocido, `user_id`, tipo o rango inválido, argumentos de más de 16 KiB | `is_error: true`, `INVALID_TOOL_ARGS` sin reproducir la entrada |
 | Perfil no sintético, carrera no publicada o código ajeno a la malla | `INVALID_PROFILE` |
-| Errores del motor (`CAREER_NOT_SUPPORTED`, `UNKNOWN_COURSE`, …) | Su código y mensaje |
+| Errores del motor (`CAREER_NOT_SUPPORTED`, `UNKNOWN_COURSE`, …) | Su código y un mensaje genérico |
 | Más de 30 s | `TIMEOUT` (el trabajo conserva su cupo hasta terminar) |
 | Sin cupo tras 10 s de espera, o más de 16 llamadas esperando | `SERVER_BUSY` |
 | Resultado de más de 512 KiB | `RESULT_TOO_LARGE` |
-| Excepción inesperada | `INTERNAL`. La traza solo queda en stderr del servidor, sin argumentos. |
+| Excepción inesperada | `INTERNAL`. Se registra el nombre de la herramienta sin argumentos ni traza. |
 
 ## Seguridad
 
-- **Lo que el MCP no puede hacer:** no ejecuta SQL arbitrario ni comandos, no lee archivos, no modifica nada y no expone secretos. Sus herramientas son fijas y las anotaciones las declaran `readOnlyHint` y no destructivas.
+- **Lo que el MCP no puede hacer:** no ejecuta SQL arbitrario ni comandos, no admite rutas de archivos en las herramientas, no modifica nada y no expone secretos. Sus herramientas son fijas y las anotaciones las declaran `readOnlyHint` y no destructivas.
 - **Datos personales separados de los académicos:**
   - el rol de la base no ve tablas de usuarios;
-  - los perfiles son sintéticos y explícitos;
+  - los perfiles de prueba y el resumen voluntario pertenecen a modos excluyentes;
   - los docentes del catálogo son seudónimos.
 
   Si producción llegara a importar nombres reales, enviarlos a un modelo externo requiere autorización (`docs/privacidad_docentes.md`).
@@ -199,7 +244,7 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 
 | Prueba | Qué demuestra |
 |---|---|
-| `tests/mcp/test_protocolo_mcp.py` | **Protocolo real**: el cliente del SDK lanza el servidor por stdio o por HTTP. Cubre inicialización, capacidades, listado y esquemas, las 8 herramientas con **equivalencia exacta** con `ServicioAcademico`, Top-K, sin viernes, 0 créditos, resultado parcial, búsquedas parciales, prerrequisitos, componentes, argumentos inválidos, perfil inválido, herramienta desconocida, concurrencia, HTTP restringido, DNS rebinding y, con PostgreSQL, los permisos del rol. |
+| `tests/mcp/test_protocolo_mcp.py` | **Protocolo real**: el cliente del SDK lanza el servidor por stdio o por HTTP. Cubre inicialización, capacidades, listado y esquemas, las 12 herramientas con equivalencia del contenido académico, Top-K, sin viernes, 0 créditos, resultado parcial, búsquedas parciales, prerrequisitos, componentes, argumentos inválidos, perfil inválido, herramienta desconocida, concurrencia, HTTP restringido, DNS rebinding y, con PostgreSQL, los permisos del rol. |
 | `tests/test_i1_mcp_herramientas.py` | Los 17 casos de conformidad de `ejecutar`. Es una prueba unitaria, **no** del protocolo. |
 | `scripts/mcp/humo_contenedor.py` | Cliente MCP contra la imagen Docker (`--read-only`, `--cap-drop ALL`) conectada a PostgreSQL. |
 | `.github/workflows/mcp.yml` | Linter, unitarias, protocolo con archivos, PostgreSQL 16 temporal con migraciones, importación y rol, protocolo contra PostgreSQL, build y humo del contenedor. Guarda los registros como artefacto. |
@@ -209,6 +254,20 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 - protocolo contra PostgreSQL 16 con el rol `usfq_mcp_lectura`: 14/14 OK;
 - conformidad: 5/5 pruebas (17 casos);
 - concurrencia: 5/5 pruebas, estables en 5 ejecuciones.
+
+### Verificación local v3
+
+El 26 de diciembre de 2026 se ejecutaron las 17 pruebas de protocolo y 5 de concurrencia
+sobre PostgreSQL 16 efímero, con conexión local por socket, migraciones hasta `0008_enlaces_actividad` y 631 NRC sintéticos.
+Se aplicó dos veces el script del rol y se ejecutó como `usfq_mcp_lectura` con
+`USFQ_MCP_TEST_DATABASE_URL` configurada según [el flujo de CI](../.github/workflows/mcp.yml).
+Las 22 pruebas pasaron sin omisiones. La comprobación local cubre stdio, HTTP de pruebas, esquemas,
+autorización del resumen local, rechazo del cambio de perfil y aislamiento del rol.
+No acredita un cliente externo específico, la imagen Docker ni un despliegue remoto.
+
+```bash
+python -m unittest -v tests/mcp/test_protocolo_mcp.py tests/mcp/test_concurrencia_mcp.py
+```
 
 **Verificación final v1.0** (3 de diciembre de 2026, rama `release/v1.0`, que incluye #61 en `1bf66c8`):
 

@@ -4,7 +4,7 @@
 > - [`api.md`](api.md): rutas REST de FastAPI, con cuerpos, límites y errores;
 > - [`contratos_paa.md`](contratos_paa.md): contrato web/API acordado entre I1 e I2 en PAA;
 > - [`contratos_asistente.md`](contratos_asistente.md): Gastón, incluido el campo `conversacion`;
-> - [`mcp.md`](mcp.md): las 8 herramientas MCP y sus esquemas;
+> - [`mcp.md`](mcp.md): las 12 herramientas MCP y sus esquemas;
 > - [`u2_importacion.md`](u2_importacion.md): formato y validaciones del importador, y los modos `synthetic` y `authorized`.
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
@@ -306,3 +306,45 @@ sesión del propietario y CSRF. POST /api/v1/shared-schedules resuelve un token 
 La respuesta solo lleva período y bloques públicos. La medición agregada de actividad está reservada al
 administrador. Las métricas no contienen textos, identificadores ni direcciones. El contrato de producción
 mantiene la oferta histórica y la separación de las bases de preview.
+
+## v3 · Simulaciones, Gastón y MCP
+
+- La generación admite dos campos opcionales para una búsqueda. `excluidos` contiene como máximo 30 NRC
+  del período que se simulan retirados. `franjas_bloqueadas` admite hasta 28 intervalos no vacíos
+  `{dia: 0..6, inicio: "HH:MM", fin: "HH:MM"}`. El motivo personal nunca sale del navegador.
+  No se omiten componentes después de filtrar secciones. Un conjunto de NRC fijados debe caber
+  en la misma combinación de la materia. La primera recomendación es la principal y las demás son
+  alternativas ordenadas. El desglose por puntaje y la vigencia histórica acompañan la respuesta.
+- Gastón usa las rutas permitidas `#/plan?ver=` para GPA, carreras, auditoría, grafo e historial. El
+  promedio calculado solo se lee en la pestaña del estudiante. Las simulaciones de carrera se basan
+  en coincidencias de códigos concretos entre mallas, sin homologación implícita.
+- MCP mantiene las ocho operaciones anteriores y añade `get_progress`, `audit_graduation`,
+  `compare_schedules` y `plan_semesters`. Un perfil real solo se habilita si el estudiante entrega
+  explícitamente un archivo local mínimo al iniciar un proceso stdio dedicado. Ninguna herramienta
+  acepta identificadores, rutas, acceso a estados de otros usuarios ni operaciones de escritura.
+
+## v3 · Importación voluntaria de materias aprobadas
+
+El cliente lee un CSV en memoria y presenta las filas editables. Tras la confirmación, envía solo
+`{carrera, aprobadas}` a `PATCH /api/v1/me/passed-courses` (sesión, origen y CSRF). Esta operación
+es aditiva e idempotente. No sustituye el PUT de edición manual. La API verifica bajo bloqueo del
+perfil que la carrera siga activa y que todos los códigos sean materias concretas de su malla.
+Deja intactas las equivalencias y devuelve `{agregadas: número}`. Sin notas, identificadores de
+usuarios, archivos ni instrucciones. Un código no válido impide el lote completo. El simulador
+de GPA usa solo el DOM de la página. Nunca envía notas ni el GPA a la API.
+
+## v3 · Consulta curricular por año de ingreso
+
+- Se añade `GET /api/v1/careers/{career}/curriculum/cohorts/{year}` público de lectura. Año de cuatro
+  cifras, 1900 a 2199. La respuesta trae `carrera`, `ingreso`, `estado`, `malla` y los datos de la
+  fuente si hay correspondencia. Una carrera conocida sin correspondencia devuelve
+  `estado: "sin_confirmar"` y `malla: null`. No se deduce la cohorte de la fecha de descarga.
+- Las carreras admiten `cohortes`, diccionario opcional por año con `version` (`actual` o SHA-256 del
+  snapshot curricular), `fuente` oficial y `consultado` (AAAA-MM-DD). Solo el importador autorizado
+  define estas asociaciones. El servidor permite versiones del mismo origen, período y carrera.
+  El vínculo que rige cada consulta es el del catálogo publicado. Ningún perfil cambia por consultar.
+- Los archivos sin esta extensión siguen siendo importables. Las réplicas y la auditoría reutilizan
+  `curriculum_snapshot`, `catalog_snapshot`, `import_run` e `import_failure`.
+- `GET /api/v1/careers/coverage?term=…` devuelve `periodo` y una lista `carreras` con
+  `id`, `titulo`, `materias` (sin casillas), `con_oferta` y `nrc` históricos. La respuesta es
+  agregada y no requiere cuenta. No consulta fuentes externas.

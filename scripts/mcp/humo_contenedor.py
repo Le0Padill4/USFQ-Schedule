@@ -19,7 +19,7 @@ async def principal(imagen: str, url: str) -> int:
                                                       imagen])
     async with Client(p) as c:
         nombres = [t.name for t in (await c.list_tools()).tools]
-        assert len(nombres) == 8, nombres
+        assert len(nombres) == 12, nombres
         r = await c.call_tool("get_eligible_courses", {"perfil": PERFIL})
         assert not r.is_error, r.content
         assert r.meta["usfq/fuente"] == "postgresql", r.meta

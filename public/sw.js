@@ -3,8 +3,9 @@
 // - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
 // - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
-const VERSION = "usfq-schedule-v2";
+const VERSION = "usfq-schedule-v3";
 const ESTATICOS = [
+  "plan-academico.css", "js/academico.js", "js/estudios.js", "js/visitante.js", "js/cobertura.js", "js/enlaces.js", "js/fechas.js", "estudiantes.css", "accesibilidad.css",
   "./", "index.html", "styles.css", "app.css", "tema-oscuro.css", "config.js", "manifest.webmanifest",
   "js/tema.js", "js/app.js", "js/api.js", "js/ui.js", "js/ics.js", "js/asistente.js", "js/cuentas.js", "js/plan.js",
   "js/comparar.js", "js/admin.js", "js/i18n.js", "js/pwa.js", "js/errores.js",
@@ -25,7 +26,7 @@ self.addEventListener("message", (ev) => {
 });
 
 function esPublico(url, peticion) {
-  if (url.origin !== self.location.origin || peticion.method !== "GET") return false;
+  if (url.search || url.origin !== self.location.origin || peticion.method !== "GET") return false;
   if (url.pathname.startsWith("/api/") || url.pathname === "/ready" || url.pathname === "/health") return false;
   if (peticion.headers.get("authorization")) return false;
   return peticion.mode === "navigate" || /\.(?:html|css|js|png|svg|webmanifest|woff2?)$/.test(url.pathname);

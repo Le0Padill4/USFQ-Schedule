@@ -32,6 +32,7 @@ from pathlib import Path
 
 from domain.carreras import VERIFICADAS_V1
 from scripts.mallas.extraer_mallas import BASE, url_malla
+from services.cohortes import version_carrera
 
 INFO_COPIADA = ("colegio", "nombre_banner", "titulos_otorgados", "titulo_publicado", "creditos_totales_publicados",
                 "guia_especializacion")
@@ -97,6 +98,14 @@ def combinar(base: dict, extraidas: dict, inventario: dict, procedencia: dict) -
     for codigo in VERIFICADAS_V1:  # nunca se pierde una carrera verificada
         if codigo not in careers and codigo in base["careers"]:
             careers[codigo] = base["careers"][codigo]
+    ausentes = base["careers"].keys() - careers.keys()
+    if ausentes:
+        raise ValueError("EXTRACCION_INCOMPLETA " + ", ".join(sorted(ausentes)))
+    for codigo, anterior in base["careers"].items():
+        if anterior.get("cohortes"):
+            if version_carrera(anterior) != version_carrera(careers[codigo]):
+                raise ValueError(f"COHORTE_REQUIERE_REVISION {codigo}")
+            careers[codigo] = dict(careers[codigo], cohortes=anterior["cohortes"])
     nombres = dict(base.get("names", {}))
     for codigo, nombre in extraidas.get("names", {}).items():
         nombres.setdefault(codigo, nombre)
@@ -265,6 +274,8 @@ def main(argv=None):
     p.add_argument("--reporte", type=Path, default=Path("docs/mallas_importacion.md"))
     a = p.parse_args(argv)
     mallas, conteos, informe = combinar(_leer(a.base), _leer(a.extraidas), _leer(a.inventario), _leer(a.procedencia))
+    from persistence.catalog_import import validate_curriculum
+    validate_curriculum(mallas)
     cob = cobertura(mallas, codigos_ofertados(a.oferta)) if a.oferta else None
     a.salida.write_text(json.dumps(mallas, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     a.conteos.parent.mkdir(parents=True, exist_ok=True)

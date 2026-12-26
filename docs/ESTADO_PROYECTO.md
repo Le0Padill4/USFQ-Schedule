@@ -1,5 +1,19 @@
 # Estado del proyecto
 
+## v3.0 · 26 de diciembre de 2026
+
+El PR #81 incorporó la preparación del esquema privado y la infraestructura. La producción
+se verificó con la migración 0007 aplicada, snapshot 4 y 1.181 NRC conservados. El cambio
+curricular corresponde a 1ARM. Las secciones anteriores de este documento reflejan el estado
+en su fecha de publicación.
+
+- [Cambios y límites](../CHANGELOG.md), [manual](manual_v3.md) y [notas de la versión](entrega/release_v3.0.md).
+- [Cotejo oficial](evidencias/catalogo_v3_2026-12-26.md), [motor y referencia](motor_v3.md), [planificación](estudios_v3.md).
+- [Migraciones y operación](despliegue.md) y [evidencia de capacidad](infraestructura_v3.md).
+- La segunda entrega requiere 0008 para enlaces y actividad. Verificar la revisión en PostgreSQL
+  además de comprobar la plataforma en `/ready`. Los permisos administrativos se conceden
+  individualmente a cuentas identificadas. No registrar nombres ni credenciales aquí.
+
 ## Evolución 2 (14 y 15 de diciembre de 2026) — v2.0
 
 - **Fusionado en `main`:**

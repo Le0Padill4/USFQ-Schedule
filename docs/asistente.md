@@ -7,6 +7,28 @@ Gastón es el asistente de USFQ Schedule: una mascota flotante y una ventana de 
 
 **No es un sistema RAG completo ni usa un modelo de lenguaje.** Recupera respuestas verificadas de una base de conocimiento, reconoce intenciones con reglas sobre el texto normalizado y llama a los servicios Python existentes. No simula una conexión a un modelo que no existe.
 
+## Planificación y datos personales en la versión 3
+
+- «¿Qué me falta para graduarme?» usa las aprobadas de la sesión. Separa créditos, casillas pendientes y
+  materias sin ubicar. «¿Qué materias debo priorizar?» consulta las cadenas de requisitos de esa malla.
+- «Compara mis horarios» vuelve a validar hasta tres opciones del período. Un horario con un NRC retirado,
+  cruces o componentes incompletos queda fuera de la recomendación. La oferta y los cupos son históricos.
+- «Doble carrera con 1MAC» y después «¿Y con 1PSC?» contrastan códigos concretos y créditos potenciales.
+  El reconocimiento de equivalencias requiere confirmación oficial. Los dos minor con guía enlazada son
+  Computación y Emprendimiento. Para los demás, consulta a la coordinación.
+- «¿Cuál es mi GPA?» se resuelve en el navegador. Solo una solicitud directa en la vista del simulador
+  lee sus tres promedios visibles. Al limpiar notas o cambiar de ruta se retiran esas filas del chat.
+  Ingresa tus calificaciones únicamente en el simulador. El resto de preguntas puede viajar a la API.
+- Las acciones de navegación admiten destinos específicos de Mi plan para grafo, historial, GPA, auditoría
+  y carreras. La conversación solo mantiene referencias validadas. Las aprobadas y horarios provienen de
+  la sesión incluso si un mensaje o una fuente pide suplantarla.
+
+Se conserva el motor determinista y el proveedor opcional queda desactivado. Un modelo podría ampliar la
+comprensión de lenguaje libre, pero introduciría transferencia de datos, coste y respuestas que habría
+que volver a contrastar por herramienta. Ninguna regla necesita una API de pago. El [MCP](mcp.md)
+comparte servicios de lectura y permite un resumen voluntario en un proceso local dedicado. No ofrece
+acciones de matrícula, edición de cuentas o cambios de notas.
+
 ## Identidad
 
 - **Nombre y descripción:** «Gastón» y «Tu compañero académico», en la cabecera de la ventana y en las etiquetas accesibles.
@@ -202,7 +224,7 @@ Las 22 entradas verificadas se conservan, con BM25 (k1 = 1,2; b = 0,75) y un umb
 
 ### 8. Modelo de lenguaje (futuro)
 
-`herramientas.py` define las 8 herramientas de solo lectura con esquemas JSON y un ejecutor que valida los argumentos e inyecta el contexto de la sesión. El proveedor es `ProveedorNulo`. Ver `docs/contratos_asistente.md`.
+`herramientas.py` define las 12 herramientas de solo lectura con esquemas JSON y un ejecutor que valida los argumentos e inyecta el contexto de la sesión. El proveedor es `ProveedorNulo`. Ver `docs/contratos_asistente.md`.
 
 ## Seguridad
 

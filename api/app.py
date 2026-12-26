@@ -18,7 +18,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from api.client_ip import client_ip
 from api import observabilidad as obs
-from api import seguridad_http
+from api import seguridad_http, actividad
+from starlette.concurrency import run_in_threadpool
 
 COOKIE='usfq_session'
 USERNAME=re.compile(r'^[a-z0-9._-]{3,40}$')
@@ -53,6 +54,11 @@ class Progress(BaseModel):
     model_config=ConfigDict(extra='forbid')
     aprobadas: list[str] = Field(max_length=300)
     equivalencias: dict[str,str] = Field(max_length=300)
+
+class ProgressImport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    carrera: str = Field(pattern=r"^[0-9][A-Z0-9]{2,5}$")
+    aprobadas: list[str] = Field(min_length=1, max_length=300)
 
 class TimeRange(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -154,6 +160,8 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
             except Exception as exc:  # último recurso: sin detalles al cliente ni texto de la excepción en logs
                 obs.registrar('error_no_controlado',obs.logging.ERROR,id_solicitud=rid,ruta=obs.plantilla_ruta(request),excepcion=type(exc).__name__)
                 response=error('INTERNAL_ERROR',500)
+        if not read_only and (request.url.path in actividad.CLASES or response.status_code>=500):
+            await run_in_threadpool(actividad.contar,engine,request.url.path,response.status_code,reloj.ms)
         code=response.headers.get('X-Error-Code')
         if code: del response.headers['X-Error-Code']
         response.headers['Cache-Control']='no-store'
@@ -274,9 +282,11 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
             row=c.execute(text('SELECT p.nickname,p.career_code AS carrera,p.english_exempt_level AS ingles_exonerado,p.postgrad_exemption AS exoneracion_posgrado,p.class_standing AS nivel,p.onboarding_completed AS onboarding_completo,p.curriculum_id FROM user_profile p WHERE p.user_id=:uid'),{'uid':uid}).mappings().one()
             value=dict(row)
             curriculum_id=active_curriculum(c,value.pop('curriculum_id'),value['carrera'])
-            curriculum=c.execute(text('SELECT raw FROM curriculum_snapshot WHERE id=:id'),
-                                 {'id':curriculum_id}).scalar_one_or_none()
-            value['version_malla']=('malla-publica@'+curriculum.get('retrieved','sin-fecha')) if curriculum else None
+            # El perfil solo necesita la fecha, nunca el JSON de las 66 mallas.
+            value['version_malla'] = c.execute(text(
+                "SELECT 'malla-publica@' || COALESCE(raw->>'retrieved','sin-fecha') "
+                "FROM curriculum_snapshot WHERE id=:id"
+            ), {'id':curriculum_id}).scalar_one_or_none() if curriculum_id is not None else None
             return value
 
     @app.get('/api/v1/me/profile')
@@ -310,9 +320,9 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                 else:
                     requested=values.get('version_malla')
                     if requested is None:
-                        record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND s.source=:source AND (CAST(:term AS text) IS NULL OR s.term_id=:term) AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career,'source':catalog_source,'term':academic_term}).mappings().first()
+                        record=c.execute(text("SELECT s.curriculum_id FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND s.source=:source AND (CAST(:term AS text) IS NULL OR s.term_id=:term) AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career,'source':catalog_source,'term':academic_term}).mappings().first()
                     else:
-                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id,cv.raw FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND s.source=:source AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested,'source':catalog_source}).mappings().all()
+                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND s.source=:source AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested,'source':catalog_source}).mappings().all()
                         if len(versions)>1: return error('AMBIGUOUS_CURRICULUM',409)
                         record=versions[0] if versions else None
                     if not record: return error('UNKNOWN_CURRICULUM' if requested is not None else 'UNKNOWN_CAREER',422)
@@ -364,6 +374,44 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                     return {'aprobadas':passed,'equivalencias':dict(equivalents),
                             'historial':{'aprobadas':legacy,'equivalencias':legacy_equivalents}}
         return {'aprobadas':passed,'equivalencias':dict(equivalents)}
+
+    @app.patch("/api/v1/me/passed-courses")
+    def add_progress(body: ProgressImport, request: Request):
+        found = session(request)
+        if not found:
+            return error("NO_SESSION", 401)
+        if not check_csrf(request, found[1]):
+            return error("CSRF", 403)
+        if read_only:
+            return error("PREVIEW_READ_ONLY", 503)
+        if any(not x or len(x) > 64 or "\x00" in x for x in body.aprobadas):
+            return error("INVALID_INPUT", 422)
+        uid = found[1]["user_id"]
+        rate_key = hmac.new(rate_secret, f"import-progress:{uid}".encode(), hashlib.sha256).hexdigest()
+        with engine.begin() as c:
+            if lock_and_check(c, [(rate_key, 12)]):
+                return error("TOO_MANY_ATTEMPTS", 429)
+            record_attempt(c, [(rate_key, 12)])
+            # The same row serializes profile changes, PUT and concurrent imports.
+            profile = c.execute(text("SELECT curriculum_id,career_code FROM user_profile "
+                                     "WHERE user_id=:uid FOR UPDATE"), {"uid": uid}).mappings().one()
+            if profile["career_code"] != body.carrera:
+                return error("CURRICULUM_MISMATCH", 409)
+            curriculum = active_curriculum(c, profile["curriculum_id"], body.carrera)
+            codes = sorted(set(body.aprobadas))
+            allowed = c.execute(text("SELECT code FROM curriculum_course WHERE snapshot_id=:snap "
+                                     "AND career_code=:career AND NOT placeholder AND code=ANY(:codes)"),
+                                {"snap": curriculum, "career": body.carrera, "codes": codes}).scalars().all()
+            if set(allowed) != set(codes):
+                return error("UNKNOWN_COURSE", 400)
+            added = c.execute(text("""
+                INSERT INTO user_passed_course (user_id,course_code)
+                  SELECT :uid, x.code FROM unnest(CAST(:codes AS text[])) AS x(code)
+                  WHERE NOT EXISTS (SELECT 1 FROM user_equivalence e
+                                    WHERE e.user_id=:uid AND e.course_code=x.code)
+                ON CONFLICT (user_id,course_code) DO NOTHING RETURNING course_code
+                """), {"uid": uid, "codes": codes}).scalars().all()
+        return {"agregadas": len(added)}
 
     @app.put('/api/v1/me/passed-courses')
     def put_progress(body:Progress,request:Request):

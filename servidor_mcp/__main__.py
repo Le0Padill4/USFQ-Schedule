@@ -23,7 +23,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--progreso-local", help="Resumen privado exportado por el estudiante. Solo stdio.")
     a = p.parse_args(argv)
+    progreso_local = None
+    if a.progreso_local is not None:
+        if a.transport != "stdio":
+            p.error("Un resumen personal solo puede abrirse por stdio")
+        from servidor_mcp.perfil import leer_progreso
+        try:
+            progreso_local = leer_progreso(a.progreso_local)
+        except (ValueError, OSError, RecursionError):
+            p.error("Se necesita un resumen MCP válido y privado, con permisos 0600")
     logging.basicConfig(stream=sys.stderr, level=os.environ.get("USFQ_MCP_LOG", "WARNING"),
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -41,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     from servidor_mcp.servidor import crear_servidor
 
     try:
-        servidor, estado = crear_servidor()
+        servidor, estado = crear_servidor(progreso_local=progreso_local)
     except ConfiguracionInvalida as e:
         print(f"Configuración inválida: {e}", file=sys.stderr)
         return 2

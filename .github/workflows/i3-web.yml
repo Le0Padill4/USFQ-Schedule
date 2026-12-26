@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -28,6 +31,13 @@ jobs:
         run: python tests/e2e/test_asistente.py /tmp/capturas
       - name: Gastón (mascota flotante, estados, globos, minimizar, ocultar, contexto, móvil, movimiento reducido)
         run: python tests/e2e/test_gaston.py /tmp/capturas
+      - name: Cobertura histórica por carrera y consulta de cohorte
+        run: python tests/e2e/test_cobertura_v3.py /tmp/capturas
+      - name: Motor, historial, proyecciones y simulación multicarrera
+        run: |
+          node --test tests/estudios_v3.mjs
+          python tests/e2e/test_motor_v3.py /tmp/capturas
+          python tests/e2e/test_estudios_v3.py /tmp/capturas
       - name: Generador B3 (hora de salida, sugerencia aceptada por clic, resumen, diversidad, cancelación)
         run: python tests/e2e/test_generador_b3.py /tmp/capturas
       - name: Gastón B4 (carreras, semestre con fuente, homónimas, plan con sugerencia aceptada y guardado confirmado)
