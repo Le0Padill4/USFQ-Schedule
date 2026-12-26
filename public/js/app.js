@@ -1,3 +1,4 @@
+import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
@@ -646,6 +647,7 @@ async function vistaMalla() {
         <div class="leyenda small"><span class="lg aprobada"></span>Aprobada <span class="lg habilitada"></span>Disponible
           <span class="lg bloqueada"></span>Bloqueada</div>
       </section>
+      ${coberturaMalla(E.malla, E.eleg, E.periodo)}
       <div class="row herramientas-malla"><a class="btn btn-ghost" href="#/plan?ver=grafo">Explorar prerrequisitos y rutas</a>
         <a class="btn btn-ghost" href="#/plan?ver=historial">Importar aprobadas</a></div>
       <div class="malla">${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
@@ -657,6 +659,7 @@ async function vistaMalla() {
       <div id="detalle"></div>`;
     app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => pintar(b.dataset.f)));
     app.querySelectorAll("[data-c]").forEach((b) => b.addEventListener("click", () => detalleMateria(b.dataset.c, f, pintar)));
+    instalarCohortes(app);
     const buscar = app.querySelector("#buscar-malla");
     const filtrar = () => {
       consulta = buscar.value.trim();
