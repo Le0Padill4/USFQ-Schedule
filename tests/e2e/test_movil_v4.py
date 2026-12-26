@@ -32,6 +32,49 @@ def probar(motor, base, carpeta):
         errores = []
         page.on("pageerror", lambda exc: errores.append(str(exc)))
         page.goto(base)
+        page.tap("#visitar")
+        elegir(page)
+        expect(page.locator(".toast")).to_have_count(0, timeout=10000)
+        page.tap('#nav > a[href="#/horarios"]')
+        expect(page.locator('.primer-horario a[href="#/generar"]')).to_be_visible()
+        expect(page.locator('.primer-horario a[href="#/clases"]')).to_be_visible()
+        expect(page.locator("#det")).to_be_hidden()
+        page.tap("#nav-mas")
+        page.tap('#nav-extra a[href="#/semestre"]')
+        expect(page.locator("#sm-agregar")).to_be_visible()
+        expect(page.locator("#nav-extra")).to_be_hidden()
+        page.tap('nav a[href="#/panel"]')
+        page.tap(".suscripcion summary")
+        expect(page.locator("#grado-url")).to_have_value("https://usfq-schedule.vercel.app/grado-202620.ics")
+        expect(page.get_by_role("button", name="Copiar URL del calendario de grado")).to_be_visible()
+        expect(page.get_by_role("link", name="Abrir en mi calendario las fechas públicas de grado")).to_be_visible()
+        page.tap("#nav-mas")
+        page.tap("main h1")
+        expect(page.locator("#nav-extra")).to_be_hidden()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=str(carpeta / f"movil-{motor.name}.png"))
+        # Completar el recorrido táctil antes de cambiar repetidamente la geometría del dispositivo.
+        for ancho in (320, 390, 430, 844, 375):
+            page.set_viewport_size({"width": ancho, "height": 390 if ancho == 844 else 812})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.locator(".stat").first).to_contain_text("3")
+            if ancho == 844:
+                expect(page.locator("#nav-mas")).to_be_hidden()
+                expect(page.locator('#nav-extra a[href="#/semestre"]')).to_be_visible()
+                continue
+            comprobar_controles(page, [
+                "#btn-salir", "#conservar-visita", ".panel-v3 a[href='#/generar']",
+                *[f"#nav > a[href='#/{ruta}']" for ruta in ("panel", "malla", "generar", "horarios")],
+                "#nav-mas",
+            ])
+            assert page.locator(".panel-v3 [role=progressbar]").get_attribute("aria-valuenow") is not None
+        # La prueba del teclado y el giro con el chat abierto parte de una visita independiente.
+        page.close()
+        page = navegador.new_page(**opciones_contexto(
+            viewport={"width": 375, "height": 812}, has_touch=True, is_mobile=True, locale="es-EC"))
+        page.set_default_timeout(10000)
+        page.on("pageerror", lambda exc: errores.append(str(exc)))
+        page.goto(base)
         expect(page.locator("#visitar")).to_be_visible()
         comprobar_controles(page, ["#btn-tema", "#btn-idioma", "#asis-boton", "#visitar", "#f-entrar button"])
         page.tap("#asis-boton")
@@ -51,40 +94,7 @@ def probar(motor, base, carpeta):
         page.set_viewport_size({"width": 375, "height": 812})
         expect(page.locator("#asis-boton")).to_be_focused()
         page.tap("#visitar")
-        elegir(page)
-        expect(page.locator(".toast")).to_have_count(0, timeout=10000)
-        for ancho in (320, 390, 430, 844, 375):
-            page.set_viewport_size({"width": ancho, "height": 390 if ancho == 844 else 812})
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            expect(page.locator(".stat").first).to_contain_text("3")
-            if ancho == 844:
-                expect(page.locator("#nav-mas")).to_be_hidden()
-                expect(page.locator('#nav-extra a[href="#/semestre"]')).to_be_visible()
-                continue
-            comprobar_controles(page, [
-                "#btn-salir", "#conservar-visita", ".panel-v3 a[href='#/generar']",
-                *[f"#nav > a[href='#/{ruta}']" for ruta in ("panel", "malla", "generar", "horarios")],
-                "#nav-mas",
-            ])
-            assert page.locator(".panel-v3 [role=progressbar]").get_attribute("aria-valuenow") is not None
-        page.tap('#nav > a[href="#/horarios"]')
-        expect(page.locator('.primer-horario a[href="#/generar"]')).to_be_visible()
-        expect(page.locator('.primer-horario a[href="#/clases"]')).to_be_visible()
-        expect(page.locator("#det")).to_be_hidden()
-        page.tap("#nav-mas")
-        page.tap('#nav-extra a[href="#/semestre"]')
-        expect(page.locator("#sm-agregar")).to_be_visible()
-        expect(page.locator("#nav-extra")).to_be_hidden()
-        page.tap('nav a[href="#/panel"]')
-        page.tap(".suscripcion summary")
-        expect(page.locator("#grado-url")).to_have_value("https://usfq-schedule.vercel.app/grado-202620.ics")
-        expect(page.get_by_role("button", name="Copiar URL del calendario de grado")).to_be_visible()
-        expect(page.get_by_role("link", name="Abrir en mi calendario las fechas públicas de grado")).to_be_visible()
-        page.tap("#nav-mas")
-        page.tap("main h1")
-        expect(page.locator("#nav-extra")).to_be_hidden()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.screenshot(path=str(carpeta / f"movil-{motor.name}.png"))
+        expect(page.locator("[data-carrera='1CMP']")).to_be_visible()
         assert not errores, errores
         print(motor.name, "OK menú táctil, suscripción y cierre desde fuera")
     finally:
