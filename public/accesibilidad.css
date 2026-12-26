@@ -1,5 +1,5 @@
 /* Texto secundario sobre fondos del tema, incluidos los horarios. */
-.foot, .week { background-color: var(--paper); }
+.foot, .week, .gaston-globo, .gaston-ocultar { background-color: var(--paper); }
 
 /* Enlaces aislados junto a botones, y desplegables del perfil. */
 .auth .small a, .foot a { display: inline-block; padding-block: 6px; }
@@ -24,4 +24,13 @@
   .cal .week .hours { background: var(--paper); }
   .cal .week.compact .block b { white-space: normal; }
   .comparar-calendarios > div { min-width: 0; }
+}
+
+/* Un único contenedor por tabla desplazable, con foco en su borde. */
+.tabla-desplazable > table.nrc { display: table; overflow: visible; }
+#det, .acciones-horario > details { min-width: 0; }
+#det .card, .grid-2:has(> #det) .lista { overflow-wrap: anywhere; }
+@media screen and (min-width: 901px) {
+  /* En Mis horarios la lista va a la izquierda y el detalle usa el espacio restante. */
+  .grid-2:has(> #det):not(.comparando) { grid-template-columns: minmax(250px, 27%) minmax(0, 1fr); }
 }
