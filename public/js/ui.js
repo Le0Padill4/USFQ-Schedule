@@ -108,7 +108,7 @@ export function calendario(bloques, { compacto = false } = {}) {
   const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const ordenadas = [...todas].sort((a, b) => a.dia - b.dia || minutos(a.inicio) - minutos(b.inicio));
   const resumen = `Calendario semanal: ${ordenadas.length} clases, de ${hhmm(ini)} a ${hhmm(fin)}.`;
-  let html = `<figure class="cal"><figcaption class="sr-only">${esc(resumen)}</figcaption>
+  let html = `<figure class="cal" tabindex="0"><figcaption class="sr-only">${esc(resumen)}</figcaption>
     <ul class="sr-only">${ordenadas.map((r) => `<li>${esc(DIAS[r.dia])} de ${esc(r.inicio)} a ${esc(r.fin)}: ${esc(r.b.titulo)}${r.b.detalle ? ` (${esc(r.b.detalle)})` : ""}</li>`).join("")}</ul>`;
   html += `<div class="week ${compacto ? "compact" : ""}" style="--days:${dias}" aria-hidden="true">`;
   html += `<div class="hdr"></div>` + DIAS.slice(0, dias).map((d) => `<div class="hdr">${esc(compacto ? d.slice(0, 3) : d)}</div>`).join("");

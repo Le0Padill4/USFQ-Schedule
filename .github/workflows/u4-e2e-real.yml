@@ -51,6 +51,8 @@ jobs:
           python tests/e2e/test_web_cuentas.py "$RUNNER_TEMP/usfq-u4-web"
           python tests/e2e/test_asistente.py "$RUNNER_TEMP/usfq-u4-assistant"
           python tests/e2e/test_navigation_race.py
+          python tests/e2e/test_plataforma_v3.py "$RUNNER_TEMP/usfq-u4-web"
+          python tests/e2e/test_estudios_v3.py "$RUNNER_TEMP/usfq-u4-web"
       - name: Verificar persistencia en navegador tras reiniciar
         run: python tests/e2e/test_restart_real.py
       - name: Subir capturas sintéticas

@@ -39,7 +39,7 @@ btnTema?.addEventListener("click", () => {
 const btnIdioma = document.getElementById("btn-idioma");
 const pintarIdioma = () => {
   btnIdioma.textContent = t("idioma.corto");
-  btnIdioma.setAttribute("aria-label", t("idioma.cambiar"));
+  btnIdioma.setAttribute("aria-label", t("idioma.corto") + " · " + t("idioma.cambiar"));
   btnIdioma.lang = idioma() === "en" ? "es" : "en";
 };
 btnIdioma?.addEventListener("click", () => {
@@ -564,8 +564,8 @@ async function vistaPanel() {
   app.innerHTML = `
     <section class="card hero panel-v3">
       <h1>Hola, ${esc(E.perfil.nickname)}</h1>
-      <p class="muted">${esc(carrera?.titulo || E.perfil.carrera)} · ${esc(versionMalla(E.perfil.version_malla))} · ${esc(E.periodoNombre)}</p>
-      <div class="progress" aria-label="Avance en créditos"><div style="width:${pct}%"></div></div>
+      <p class="muted">${esc([carrera?.titulo || E.perfil.carrera, versionMalla(E.perfil.version_malla), E.periodoNombre].filter(Boolean).join(" · "))}</p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Avance en créditos"><div style="width:${pct}%"></div></div>
       <p class="small">${cr.aprobados} de ${cr.total} créditos aprobados (${pct} %).</p>
       <div class="stats">
         <a class="stat" href="#/malla?f=aprobada"><b>${c.aprobada}</b>Aprobadas</a>
@@ -1471,7 +1471,7 @@ async function vistaPerfil() {
     const cambios = { nickname: d.get("nickname").trim(), ingles_exonerado: Number(d.get("ingles")), nivel: d.get("nivel") || null,
       exoneracion_posgrado: d.get("posgrado") === "on" };
     if (d.get("carrera") !== p.carrera) {
-      if (!(await confirmar("Cambiar de carrera quita las materias aprobadas que no existen en la nueva malla. ¿Continuar?"))) return;
+      if (!(await confirmar("¿Cambiar la carrera activa y volver a calcular la elegibilidad?"))) return;
       cambios.carrera = d.get("carrera");
     }
     try {
@@ -1479,6 +1479,7 @@ async function vistaPerfil() {
       E.sesion.nickname = r.nickname;
       E.seleccion = [];
       E.generados = null;
+      E.eleg = null;
       await cargarPerfil();
       toast(r.ignoradas?.length
         ? `Guardado. ${r.ignoradas.length} materias aprobadas no son de esta malla: se conservan en tu historial.`
