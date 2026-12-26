@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -19,9 +20,13 @@ def auditar(page, destino, fase):
     for ancho, alto, modo in ((1280, 900, "light"), (768, 1024, "dark"), (375, 812, "light"), (320, 740, "dark")):
         page.set_viewport_size({"width": ancho, "height": alto})
         page.emulate_media(color_scheme=modo)
+        if fase == "proxima":
+            page.locator("#proxima-clase").evaluate("n => n.scrollIntoView({block: 'center'})")
+        elif fase != "actividad":
+            page.evaluate("window.scrollTo(0, 0)")
         r = page.evaluate(MEDIR)
         print(fase, ancho, r["tema"], r["desborde"], [x["id"] for x in r["hallazgos"]])
-        page.screenshot(path=str(destino / f"semestre-{fase}-{ancho}.png"), full_page=True)
+        page.screenshot(path=str(destino / f"semestre-{fase}-{ancho}.png"), full_page=ancho >= 1024)
         assert not r["hallazgos"] and r["desborde"] == 0, r
     page.set_viewport_size({"width": 1280, "height": 900})
     page.emulate_media(color_scheme="light")
@@ -95,7 +100,9 @@ def recorrer(page, destino):
     auditar(page, destino, "calendario")
     page.click('[data-vista="notas"]')
     page.click("[data-meta]")
-    guardar(page, objetivo="85", asistencia="75")
+    page.fill('#sm-form [name="objetivo"]', "85")
+    expect(page.locator("#sm-calculo")).to_contain_text("88,34/100")
+    guardar(page, asistencia="75")
     expect(page.locator(".sm-medidas")).to_contain_text("88,34/100")
     page.click("[data-asistencia]")
     guardar(page, fecha="2027-03-22", estado="presente")
@@ -114,6 +121,34 @@ def recorrer(page, destino):
     page.click("[data-borrar]")
     page.click("[data-confirmar]")
     expect(page.locator("[data-clase]")).to_have_count(1)
+
+
+def proxima_clase(page, base, destino):
+    # En el catálogo sintético solo MAT 1201 tiene clase a las 08:00 del lunes.
+    page.goto(base + "/#/generar")
+    for codigo in ("ESP 1001", "CMP 1001", "ECN 1001", "MAT 1401"):
+        page.select_option(f"select[name='m:{codigo}']", "req")
+    page.select_option("select[name='m:MAT 1201']", "opt")
+    page.click("#btn-generar")
+    for posicion in (1, 2):
+        boton = page.locator(f"[data-guardar='{posicion}']")
+        boton.click()
+        expect(boton).to_have_text("Guardado")
+    page.clock.set_fixed_time(datetime(2027, 1, 11, 12, 30, tzinfo=UTC))
+    page.goto(base + "/#/panel")
+    selector = page.locator("#pc-horario")
+    expect(selector.locator("option")).to_have_count(2)
+    ids = selector.locator("option").evaluate_all("opciones => opciones.map(o => o.value)")
+    materias = set()
+    for horario in ids:
+        selector.select_option(horario)
+        expect(page.locator("#pc-enlace")).to_have_attribute("href", "#/horarios?id=" + horario)
+        ficha = page.locator(".pc-ficha")
+        expect(ficha).to_be_visible()
+        materias.add(ficha.locator("b").inner_text().split(" · ")[0])
+    assert materias == {"MAT 1201", "ESP 1001"}, materias
+    expect(page.locator(".toast")).to_have_count(0, timeout=8000)
+    auditar(page, destino, "proxima")
 
 
 def main():
@@ -163,9 +198,10 @@ def main():
         expect(otra.locator(".sm-fila")).to_have_count(5)
         page.goto(base + "/#/panel")
         expect(page.locator(".sm-resumen")).to_contain_text("4 pendientes")
+        proxima_clase(page, base, destino)
         assert not errores, errores
         navegador.close()
-    print("OK semestre, visita de las vistas, ponderaciones, asistencia, ICS y concurrencia")
+    print("OK semestre, visita, ponderaciones, asistencia, ICS, concurrencia y próxima clase")
 
 
 if __name__ == "__main__":
