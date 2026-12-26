@@ -51,13 +51,15 @@ def auditar(page, base: str, registros: list, alta_admin=None):
         page.goto(f"{base}/#/{ruta}")
         expect(page.locator(selector).first).to_be_visible(timeout=15000)
 
-    def medir(nombre, vista=page):
+    def medir(nombre, vista=page, *, puntero=None):
         expect(vista.locator(".toast")).to_have_count(0, timeout=10000)
         for ancho, alto in PANTALLAS:
             vista.set_viewport_size({"width": ancho, "height": alto})
             for modo, tema in (("light", "claro"), ("dark", "oscuro")):
                 vista.emulate_media(color_scheme=modo)
                 expect(vista.locator("html")).to_have_attribute("data-tema", tema)
+                if puntero:
+                    vista.locator(puntero).hover()
                 r = vista.evaluate(MEDIR)
                 registros.append({"vista": nombre, **r})
                 print(nombre, ancho, tema, r["desborde"], {v["id"]: v["n"] for v in r["hallazgos"]}, flush=True)
@@ -77,6 +79,7 @@ def auditar(page, base: str, registros: list, alta_admin=None):
             expect(page.locator(".panel-v3")).to_be_visible()
             expect(page.locator("#aviso-visita")).to_be_visible()
             medir("visitante")
+            medir("visitante-generar", puntero='.panel-v3 a.btn-red[href="#/generar"]')
             page.reload()
             expect(page.locator("#visitar")).to_be_visible()
 

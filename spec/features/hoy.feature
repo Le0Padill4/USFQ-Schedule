@@ -25,3 +25,8 @@ Característica: Preparar el día desde el Panel
     Cuando empieza el lunes en Quito
     Entonces la fecha y el progreso semanal reflejan el nuevo día
     Y la selección de horario se mantiene
+
+  Escenario: Usar el acceso al generador con el puntero
+    Dado que entro al panel como visitante
+    Cuando paso el puntero sobre el enlace de generar horarios
+    Entonces el texto del botón conserva el contraste en tema claro y oscuro

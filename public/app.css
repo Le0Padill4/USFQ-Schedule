@@ -269,7 +269,8 @@ fieldset.sem legend { float: left; padding: 0; margin: 6px 0 8px; }
 .sem-barra { display: flex; justify-content: flex-end; margin-bottom: var(--s-2); }
 fieldset.sem .check-list { clear: both; }
 a { color: var(--red-dark); }
-a:hover { color: var(--red); }
+/* Los enlaces con aspecto de botón mantienen el color de su variante. */
+a:where(:not(.btn)):hover { color: var(--red); }
 .week .hours span:last-child { transform: translateY(-100%); } /* la última hora no se corta */
 
 .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-4); margin-bottom: var(--s-4); }
