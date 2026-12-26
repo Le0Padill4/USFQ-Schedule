@@ -20,9 +20,11 @@ En la pantalla de inicio puedes elegir cómo entrar.
 | **Crea una** o **Entrar** | Conservar el progreso, las preferencias que guardes, los horarios y los escenarios de proyección. Crear enlaces, enviar reportes y gestionar tu cuenta. | Puedes continuar en otro dispositivo al iniciar sesión. |
 
 La visita necesita conexión. Envía al servidor los códigos de materias, la carrera,
-las exoneraciones y los parámetros necesarios para calcular cada resultado. Si quieres
-conservar tu trabajo entre sesiones, crea la cuenta antes de empezar. El registro no
-transfiere los datos de la visita.
+las exoneraciones y los parámetros necesarios para calcular cada resultado. Desde
+v3.1, una vez configurada la carrera puedes elegir **Crear cuenta y conservar**.
+Revisa el resumen y marca la casilla para copiar los datos en una cuenta nueva.
+Si se corta la conexión, mantén la pestaña abierta. Consulta [cómo reintentar
+y revisar los horarios pendientes](conservar_visita_v31.md).
 
 Usa un usuario propio del planificador, un apodo y una contraseña distinta de la
 institucional. En **Perfil → Cuenta y seguridad → Recuperación de contraseña**, pulsa

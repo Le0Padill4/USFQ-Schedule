@@ -7,7 +7,7 @@ Aplicaciones (CMP 3002, PAA) sobre el motor de Estructuras de Datos del mismo eq
 
 **[Abrir la aplicación](https://usfq-schedule.vercel.app/) · [Manual para estudiantes](docs/manual_v3.md) · [Instalación local](#instalación-y-ejecución-local)**
 
-Esta guía describe el código de **v3.0**. La disponibilidad en el sitio público depende de
+Esta guía describe el código de **v3.1**. La disponibilidad en el sitio público depende de
 la versión desplegada y del catálogo publicado. La [entrega académica v1.0](docs/entrega/release_v1.0.md)
 se conserva como referencia histórica.
 

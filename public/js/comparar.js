@@ -116,6 +116,8 @@ export function explicar(horarios, ms) {
 }
 
 export function comparacionHtml(horarios, pref) {
+  horarios = horarios.map((h) => h.simulacion || h.detalle?.secciones?.some((s) => s.llena)
+    ? { ...h, nombre: h.nombre + " (simulación)" } : h);
   const ms = horarios.map((h) => metricas(h.detalle, pref));
   const nombres = horarios.map((h) => h.nombre);
   const fila = (titulo, fn) => `<tr><th scope="row">${titulo}</th>${ms.map((m, i) => `<td>${fn(m, i)}</td>`).join("")}</tr>`;

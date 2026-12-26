@@ -2,8 +2,9 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
+import { pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
-import { api, configurada, modo, enVisita, iniciarVisita } from "./api.js";
+import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
@@ -183,6 +184,7 @@ let revisionRuta = 0;
 let vistaPintada = null; // ruta cuya vista está completa en pantalla (null: cargando o error)
 async function enrutar() {
   const revision = ++revisionRuta;
+  if (estadoCopia() && location.hash !== "#/registro") return ir("/registro");
   const ruta = location.hash.replace(/^#/, "") || "/panel";
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
   const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
@@ -206,7 +208,7 @@ async function enrutar() {
     }
     const rutaBase = ruta.split("?")[0];
     if (!E.sesion && !PUBLICAS.has(rutaBase) && !LIBRES.has(rutaBase)) return ir("/entrar");
-    if (E.sesion && PUBLICAS.has(rutaBase)) return ir("/panel");
+    if (E.sesion && PUBLICAS.has(rutaBase) && !(enVisita() && ruta === "/registro")) return ir("/panel");
     if (E.sesion && !LIBRES.has(rutaBase)) {
       if (!E.perfil) await cargarPerfil();
       if (!vigente()) return;
@@ -231,13 +233,19 @@ async function enrutar() {
 window.addEventListener("hashchange", enrutar);
 
 function pintarCabecera(ruta) {
-  document.querySelector("#aviso-visita").hidden = !enVisita();
+  const aviso = document.querySelector("#aviso-visita");
+  aviso.hidden = !enVisita();
+  aviso.querySelector("#conservar-visita")?.remove();
+  if (enVisita() && E.perfil?.onboarding_completo && ruta !== "/registro") {
+    aviso.insertAdjacentHTML("beforeend",
+      ' <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost">Crear cuenta y conservar</a>');
+  }
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
     ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
-  nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
-    `<a href="#${r}" ${ruta.split("?")[0] === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
+  if (dentro) pintarNavegacion(nav, enlaces, ruta);
+  else nav.replaceChildren();
   chip.innerHTML = E.sesion
     ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
     : "";
@@ -249,6 +257,7 @@ function pintarCabecera(ruta) {
 }
 
 async function salir() {
+  if (estadoCopia()) { toast("Termina la copia o vuelve a la visita antes de salir.", "error"); return; }
   await api.salir();
   window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
@@ -310,7 +319,61 @@ function vistaEntrar() {
   });
 }
 
+window.addEventListener("beforeunload", (ev) => {
+  if (estadoCopia()) { ev.preventDefault(); ev.returnValue = true; }
+});
+
+function descargarVisita() {
+  descargar("visita-privada.json", JSON.stringify(datosVisita(), null, 2), "application/json");
+}
+
+async function transferir(registro, omitir = false) {
+  const promesa = conservarVisita(registro, omitir);
+  vistaRegistro();
+  try {
+    const { sesion, copiados } = await promesa;
+    window.dispatchEvent(new Event("usfq:salir"));
+    Object.assign(E, { malla: null, progreso: null, eleg: null, seleccion: [], generados: null, ultimaValidacion: null });
+    toast(`Cuenta creada. Progreso verificado y horarios guardados: ${copiados}.`);
+    entrarConSesion(sesion);
+  } catch (e) {
+    vistaRegistro();
+    const error = app.querySelector("#f-reg .form-error");
+    if (error) error.textContent = e.message + " La visita sigue disponible. Si se interrumpió el registro, comprueba tu cuenta antes de repetirlo.";
+  }
+}
+
+function vistaCopia({ usuario, activa, error, incompatibles }) {
+  app.innerHTML = `<section class="auth card hero"><h1>Conservar mi visita</h1>
+    ${activa ? cargando("Comprobando tu cuenta y guardando los datos…") : `
+    <p>Se creó la cuenta <b>${esc(usuario)}</b>. La copia quedó incompleta. No recargues la pestaña.</p>
+    <p role="alert" class="form-error">${esc(error)}</p>
+    ${incompatibles.length ? `<h2>Horarios sin guardar</h2><ul>${incompatibles.map((h) =>
+      `<li>${esc(h.nombre)} · NRC ${esc(h.nrcs.join(", "))}</li>`).join("")}</ul>` : ""}
+    <p>Los datos ya copiados siguen en la cuenta. Puedes guardar una copia privada de la visita para consultar los pendientes.</p>
+    <div class="row"><button id="reintentar-copia" class="btn btn-red">Reintentar copia</button>
+      <button id="descargar-visita" class="btn btn-ghost">Descargar visita privada</button>
+      ${incompatibles.length ? '<button class="btn btn-ghost" id="omitir-copia">Omitir horarios incompatibles</button>' : ""}
+      <button id="volver-visita" class="btn btn-ghost">Volver a la visita</button></div>`}</section>`;
+  app.querySelector("#reintentar-copia")?.addEventListener("click", () => transferir());
+  app.querySelector("#descargar-visita")?.addEventListener("click", descargarVisita);
+  app.querySelector("#omitir-copia")?.addEventListener("click", async () => {
+    if (await confirmar("Los horarios de la lista no se conservarán. ¿Terminar la copia?", "Omitir y terminar")) {
+      transferir(undefined, true);
+    }
+  });
+  app.querySelector("#volver-visita")?.addEventListener("click", async () => {
+    if (await confirmar("Se cancela el reintento. La cuenta nueva y sus datos ya copiados se conservan. La visita continuará solo en esta pestaña.")) {
+      volverAVisita();
+      ir("/panel");
+    }
+  });
+}
+
 function vistaRegistro() {
+  const estado = estadoCopia();
+  if (estado) return vistaCopia(estado);
+  const visita = enVisita() && datosVisita();
   app.innerHTML = `<section class="auth card hero">
     <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
     <h1>${t("reg.titulo")}</h1>
@@ -324,17 +387,30 @@ function vistaRegistro() {
       <label class="field">${t("campo.clave2")}<input name="password2" type="password" autocomplete="new-password" required></label>
       <div class="form-error" role="alert"></div>
       <p class="small muted">${t("reg.acepta")}</p>
-      <button class="btn btn-red" type="submit">${t("reg.boton")}</button>
+      ${visita ? `<p id="resumen-visita">${esc(visita.perfil.carrera)} · ${visita.aprobadas.length} aprobadas ·
+        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.</p>
+        <label class="check"><input id="aceptar-copia" type="checkbox"> Quiero guardar estos datos en mi cuenta nueva</label>` : ""}
+      <button class="btn btn-red" type="submit" ${visita ? "disabled" : ""}>${t("reg.boton")}</button>
     </form>
-    <p class="small">${t("reg.ya")} <a href="#/entrar">${t("reg.entrar")}</a></p>
+    ${visita ? `<div class="row"><a href="#/panel" id="volver-visita">Volver a la visita</a>
+      <button class="btn btn-ghost btn-sm" id="descargar-visita">Descargar visita privada</button></div>`
+      : `<p class="small">${t("reg.ya")} <a href="#/entrar">${t("reg.entrar")}</a></p>`}
   </section>`;
   const f = app.querySelector("#f-reg");
+  const aceptar = f.querySelector("#aceptar-copia");
+  aceptar?.addEventListener("change", () => { f.querySelector("button").disabled = !aceptar.checked; });
+  app.querySelector("#descargar-visita")?.addEventListener("click", descargarVisita);
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const d = new FormData(f);
     const err = f.querySelector(".form-error");
     err.textContent = "";
     if (d.get("password") !== d.get("password2")) { err.textContent = t("reg.no_coinciden"); return; }
+    if (visita) {
+      if (!aceptar.checked || !f.reportValidity()) return;
+      return transferir({ usuario: d.get("usuario").trim().toLowerCase(), nickname: d.get("nickname").trim(),
+        password: d.get("password") });
+    }
     f.querySelector("button").disabled = true;
     try {
       E.sesion = await api.registrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")),
@@ -602,7 +678,7 @@ async function vistaPanel() {
     </div>
     <section class="card"><div class="row between"><h2>Horarios guardados</h2><a href="#/horarios" class="small">Ver todos</a></div>
       ${horarios.length ? `<ul class="lista">${horarios.slice(0, 3).map((h) => `<li><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>
+        <span class="muted small">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>
         <div id="ultimo-horario"></div>`
         : `<div class="estado-vacio"><strong>Todavía no guardaste horarios.</strong>
           <p class="muted">Genera los mejores para tu progreso o ármalo a mano; luego guárdalo para verlo aquí.</p></div>`}
@@ -1214,7 +1290,13 @@ async function vistaGenerar() {
     } catch (e) {
       res.innerHTML = e.codigo === "CANCELLED"
         ? `<div class="card notice">Búsqueda cancelada. El servidor puede terminar la búsqueda en curso, pero no se mostrará ni se guardará nada.</div>`
-        : errorHtml(e);
+        : e.codigo === "SERVER_BUSY" ? `<div class="card notice" role="status">El motor está ocupado. Conservamos tus opciones.
+          <button class="btn btn-sm" type="button" id="reintentar-motor" disabled>Reintentar en 2 s</button></div>` : errorHtml(e);
+      const reintentar = res.querySelector("#reintentar-motor");
+      if (reintentar) {
+        reintentar.onclick = () => f.requestSubmit();
+        setTimeout(() => { reintentar.disabled = false; reintentar.textContent = "Volver a buscar"; }, 2000);
+      }
     } finally { clearInterval(reloj); btn.disabled = false; }
   });
   if (E.generados) pintarResultados(app.querySelector("#resultados"));
@@ -1224,6 +1306,10 @@ function resumenTexto(r) {
   if (!r) return "";
   const libres = r.dias_libres.length ? `libre: ${r.dias_libres.map((d) => DIAS[d]).join(", ")}` : "sin días libres entre semana";
   return `${r.dias.length} días de clase (${libres}) · de ${r.primera_hora} a ${r.ultima_hora} · ${r.huecos_minutos} min de huecos`;
+}
+
+function sinCupo(h) {
+  return h.materias.some((m) => m.secciones.some((s) => s.llena));
 }
 
 function pintarResultados(res) {
@@ -1253,8 +1339,9 @@ function pintarResultados(res) {
   ${g.horarios.map((h) => `<article class="card resultado">
     <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
     <div class="row between"><h3>#${h.posicion} · ${h.puntaje} puntos · ${h.creditos} créditos</h3>
-      <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">Guardar</button>
+      <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">${sinCupo(h) ? "Guardar simulación" : "Guardar"}</button>
       <button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button></div></div>
+    ${sinCupo(h) ? '<p class="notice">Simulación · Hay secciones sin cupo en el corte histórico. Confirma la disponibilidad con la universidad.</p>' : ""}
     <p class="small muted">${resumenTexto(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
     <ul class="explica small">${h.explicacion.filter((t) => t.peso !== 0).map((t) =>
       `<li>${esc(TERMINOS[t.termino] || t.termino)}: ${t.valor} × ${t.peso} = <b>${t.puntos}</b></li>`).join("") || "<li>Sin preferencias activas: todos empatan.</li>"}
@@ -1299,9 +1386,9 @@ function pintarResultados(res) {
   res.querySelectorAll("[data-guardar]").forEach((b) => b.addEventListener("click", async () => {
     const h = g.horarios.find((x) => x.posicion === Number(b.dataset.guardar));
     try {
-      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
+      await api.guardarHorario({ simulacion: sinCupo(h), nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
       b.disabled = true; b.textContent = "Guardado";
-      toast("Horario guardado");
+      toast(sinCupo(h) ? "Simulación guardada" : "Horario guardado");
     } catch (e) { toast(e.message, "error"); }
   }));
   res.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => {
@@ -1357,8 +1444,8 @@ async function vistaHorarios() {
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
       ${h.historico ? `<p class="notice">Histórico. Sus NRC se guardaron con una versión anterior. Por confirmar en la oferta vigente.</p>
         <p class="small">NRC registrados: ${esc(h.nrcs.join(", "))}</p>` : `
-      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
-      ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul>
+      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${h.simulacion ? "Simulación de cupo" : d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
+      ${d.valido ? "" : `<div class="notice small"><strong>${h.simulacion ? "Condiciones por resolver" : "Cambios desde que lo guardaste"}</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul>
         ${Object.entries(d.alternativas || {}).filter(([, a]) => a.length).map(([c, alts]) => `<p><b>${esc(c)}</b>: secciones que hoy encajan con el resto —
           ${alts.map((a) => `NRC ${esc(a.nrcs.join(" + "))} (${esc(a.secciones.map((x) => horarioTexto(x.reuniones)).join(" / "))})`).join("; ")}.</p>`).join("")}
         ${Object.values(d.alternativas || {}).some((a) => a.length) ? `<p>Para cambiarlo, arma la nueva versión en <a href="#/clases">Clases y NRC</a>; el horario guardado no se modifica.</p>` : ""}</div>`}
@@ -1387,7 +1474,7 @@ async function vistaHorarios() {
         ${d.valido && h.periodo === E.periodo ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>
         <button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
-    if (!enVisita() && !h.historico && modo() !== "desarrollo") {
+    if (!enVisita() && !h.historico && !h.simulacion && modo() !== "desarrollo") {
       const compartir = document.createElement("div");
       compartir.className = "no-print";
       app.querySelector("#det .card").append(compartir);

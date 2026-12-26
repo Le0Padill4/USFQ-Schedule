@@ -36,6 +36,8 @@ def instalar(router, engine, identity, rate_limit, service, fallo, source, verce
         token = secrets.token_urlsafe(32)
         with engine.begin() as c:
             propio(c, sid, uid)
+            if c.execute(text("SELECT 1 FROM schedule_simulation WHERE schedule_id=:s"), {"s": sid}).first():
+                raise fallo("SIMULATION_ONLY", 409)
             expira = c.execute(
                 text("""INSERT INTO schedule_share(schedule_id,token_hash,expires_at)
                     VALUES (:s,:t,now()+interval '7 days') ON CONFLICT (schedule_id)

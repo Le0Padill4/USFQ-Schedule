@@ -348,3 +348,11 @@ de GPA usa solo el DOM de la página. Nunca envía notas ni el GPA a la API.
 - `GET /api/v1/careers/coverage?term=…` devuelve `periodo` y una lista `carreras` con
   `id`, `titulo`, `materias` (sin casillas), `con_oferta` y `nrc` históricos. La respuesta es
   agregada y no requiere cuenta. No consulta fuentes externas.
+
+## v3.1 · Escenarios de cupo
+
+POST /api/v1/me/schedules admite el booleano opcional `simulacion`. Por defecto se exige
+una selección válida. Solo se admite una hipótesis explícita cuando la lista completa de
+problemas contiene exclusivamente `sin_cupo`. La respuesta, el detalle y la exportación
+conservan la marca. No se convierte en una selección válida ni admite enlaces públicos.
+Un 429 SERVER_BUSY devuelve Retry-After. El límite por identidad continúa vigente.

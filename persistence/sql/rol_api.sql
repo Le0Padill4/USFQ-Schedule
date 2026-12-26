@@ -54,3 +54,10 @@ BEGIN
         GRANT SELECT, INSERT, UPDATE, DELETE ON schedule_share, daily_activity TO usfq_api;
     END IF;
 END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('schedule_simulation') IS NOT NULL THEN
+        GRANT SELECT, INSERT ON schedule_simulation TO usfq_api;
+    END IF;
+END $$;

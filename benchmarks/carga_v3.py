@@ -15,12 +15,15 @@ import time
 
 import psycopg
 
+GENERAR = sys.argv[1:] == ['--generar']
+
 
 @contextmanager
 def sesiones_sinteticas(db, cantidad):
     """Una cuenta efímera por cliente. Nunca usa credenciales externas."""
     plantilla = [(uuid.uuid4(), secrets.token_urlsafe(32), 'prueba.'+secrets.token_hex(5))
                  for _ in range(cantidad)]
+    validaciones = [secrets.token_urlsafe(32) for _ in plantilla]
     with db.transaction(), db.cursor() as c:
         c.executemany("INSERT INTO app_user(id,username,password_hash) VALUES (%s,%s,'invalido')",
                       [(uid, nombre) for uid, _, nombre in plantilla])
@@ -30,17 +33,19 @@ def sesiones_sinteticas(db, cantidad):
                       [(uid, nombre) for uid, _, nombre in plantilla])
         c.executemany("""INSERT INTO user_session(user_id,token_hash,csrf,expires_at)
                       VALUES (%s,%s,%s,now()+interval '5 minutes')""",
-                      [(uid, hashlib.sha256(cookie.encode('ascii')).hexdigest(), secrets.token_urlsafe(32))
-                       for uid, cookie, _ in plantilla])
+                      [(uid, hashlib.sha256(cookie.encode('ascii')).hexdigest(), csrf)
+                       for (uid, cookie, _), csrf in zip(plantilla, validaciones)])
     try:
-        yield [(cookie, nombre) for _, cookie, nombre in plantilla]
+        yield [(cookie, nombre, csrf) for (_, cookie, nombre), csrf in zip(plantilla, validaciones)]
     finally:
         db.execute("DELETE FROM app_user WHERE id=ANY(%s)", ([uid for uid, _, _ in plantilla],))
 
 
 async def medir(n, puerto, proceso, db, sesiones=None):
     inicio = asyncio.Event()
+    ocupados = 0
     async def solicitud(i):
+        nonlocal ocupados
         await inicio.wait()
         t = time.perf_counter()
         try:
@@ -49,13 +54,25 @@ async def medir(n, puerto, proceso, db, sesiones=None):
                 try:
                     ruta, extra, marca = 'careers', '', b'1CMP'
                     if sesiones:
-                        cookie, nombre = sesiones[i]
+                        cookie, nombre, csrf = sesiones[i]
                         ruta = 'me/profile'
                         extra = f'Cookie: usfq_session={cookie}\r\n'
                         marca = nombre.encode('ascii')
-                    escritor.write(f'GET /api/v1/{ruta} HTTP/1.1\r\nHost: localhost\r\n{extra}Connection: close\r\n\r\n'.encode('ascii'))
+                    metodo, cuerpo = 'GET', ''
+                    if GENERAR:
+                        ruta, metodo = 'schedules/generate', 'POST'
+                        cuerpo = json.dumps(dict(periodo='202620', k=2, requeridas=[
+                            'ESP 1001','MAT 1201','CMP 1001','ECN 1001','MAT 1401']))
+                        extra += (f'Origin: https://localhost\r\nX-CSRF-Token: {csrf}\r\n'
+                                  f'Content-Type: application/json\r\nContent-Length: {len(cuerpo)}\r\n')
+                        marca = b'comprobante_puntaje'
+                    escritor.write((f'{metodo} /api/v1/{ruta} HTTP/1.1\r\nHost: localhost\r\n'
+                                    f'{extra}Connection: close\r\n\r\n{cuerpo}').encode('ascii'))
                     await escritor.drain()
                     datos = await lector.read()
+                    if GENERAR and datos.startswith(b'HTTP/1.1 429 ') and b'SERVER_BUSY' in datos:
+                        ocupados += 1
+                        return None
                     assert datos.startswith(b'HTTP/1.1 200 ') and marca in datos
                 finally:
                     escritor.close()
@@ -80,7 +97,7 @@ async def medir(n, puerto, proceso, db, sesiones=None):
     valores = sorted(v for v in await lote if v is not None)
     def pct(p):
         return round(valores[math.ceil(len(valores)*p)-1],1) if valores else None
-    return dict(clientes=n,errores=n-len(valores),p50_ms=pct(.5),p95_ms=pct(.95),p99_ms=pct(.99),
+    return dict(clientes=n,correctas=len(valores),ocupados_429=ocupados,errores=n-len(valores)-ocupados,p50_ms=pct(.5),p95_ms=pct(.95),p99_ms=pct(.99),
                 segundos=round(time.perf_counter()-t,2),rss_api_kib=rss,conexiones=conexiones)
 
 
@@ -117,10 +134,10 @@ if __name__=='__main__':
     with psycopg.connect(host=host,user='postgres',dbname='carga',autocommit=True) as db:
         if db.execute("select bool_and(source='synthetic') from catalog_snapshot").fetchone()!=(True,):
             raise SystemExit('Solo catálogo sintético')
-        if sys.argv[1:] == ['--perfiles']:
+        if sys.argv[1:] == ['--perfiles'] or GENERAR:
             with sesiones_sinteticas(db, 1000) as perfiles:
                 sys.exit(bool(sum(ejecutar(n,db,host,perfiles) for n in (100,500,1000))))
         elif sys.argv[1:]:
-            raise SystemExit('Solo se admite --perfiles')
+            raise SystemExit('Solo se admite --perfiles o --generar')
         else:
             sys.exit(bool(sum(ejecutar(n,db,host) for n in (100,500,1000))))
