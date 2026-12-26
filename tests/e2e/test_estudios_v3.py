@@ -1,6 +1,7 @@
 """Playwright. Grafo, auditoría, importación consentida, GPA local y segunda carrera."""
 from __future__ import annotations
 
+import os
 import secrets
 import sys
 from pathlib import Path
@@ -17,6 +18,12 @@ def main():
     destino.mkdir(parents=True, exist_ok=True)
     base, proc = arrancar()
     errores, cambios = [], []
+    # El catálogo de CI de scripts/synthetic_e2e_catalog.py contiene dos mallas
+    # ficticias. Sus modalidades no permiten confirmar una doble carrera.
+    sintetico = os.environ.get("USFQ_E2E_SYNTHETIC_CATALOG") == "1"
+    curso, previo = ("MAT 1202", "MAT 1201") if sintetico else ("CMP 2102", "CMP 1101")
+    comun = "ECN 1001" if sintetico else "CMP 1101"
+    sin_modalidad = "Se requieren dos carreras presenciales"
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(**opciones_navegador())
@@ -44,11 +51,11 @@ def main():
                 page.screenshot(path=str(destino / f"plan-v3-{nombre}.png"))
 
             abrir("grafo", "#grafo-materia")
-            page.locator("#grafo-materia").select_option("CMP 2102")
-            expect(page.locator("#grafo")).to_contain_text("CMP 1101")
+            page.locator("#grafo-materia").select_option(curso)
+            expect(page.locator("#grafo")).to_contain_text(previo)
             captura("grafo")
-            page.locator('#grafo [data-nodo="CMP 1101"]').first.click()
-            expect(page.locator("#grafo-materia")).to_have_value("CMP 1101")
+            page.locator(f'#grafo [data-nodo="{previo}"]').first.click()
+            expect(page.locator("#grafo-materia")).to_have_value(previo)
             abrir("historial", "#archivo-historial")
             archivo = page.locator("#archivo-historial")
             for invalido in (b"codigo\n=1+1", b"codigo,nota\nCMP 1101,A", b"a" * 65537):
@@ -57,7 +64,7 @@ def main():
                 expect(page.locator("[data-fila]")).to_have_count(0)
                 assert not cambios
             archivo.set_input_files({"name": "sintetico.csv", "mimeType": "text/csv",
-                                     "buffer": b"codigo\nCMP 1101\nCMP 1101\nZZZ 5000"})
+                                     "buffer": f"codigo\n{comun}\n{comun}\nZZZ 5000".encode()})
             filas = page.locator("[data-fila]")
             expect(filas).to_have_count(3)
             filas.last.select_option("MAT 1201")
@@ -68,7 +75,7 @@ def main():
             page.locator("#agregar-historial").click()
             page.get_by_role("dialog").get_by_role("button", name="Agregar", exact=True).click()
             expect(page.locator("#resultado-historial")).to_contain_text("2")
-            assert cambios == [{"carrera": "1CMP", "aprobadas": ["CMP 1101", "MAT 1201"]}]
+            assert cambios == [{"carrera": "1CMP", "aprobadas": [comun, "MAT 1201"]}]
             abrir("auditoria", "#auditoria")
             expect(page.locator("#auditoria")).to_contain_text("Colegio General")
             expect(page.locator("#auditoria")).to_contain_text("ESP 1001")
@@ -91,14 +98,15 @@ def main():
             assert not requests
             abrir("carreras", "#otra-carrera")
             page.locator("#otra-carrera").select_option("1MAC")
-            expect(page.locator("#simulacion")).to_contain_text("CMP 1101")
+            expect(page.locator("#simulacion")).to_contain_text(comun)
             captura("cambio")
             page.locator("#tipo-estudio").select_option("doble")
-            expect(page.locator("#simulacion")).to_contain_text("PASEM")
+            expect(page.locator("#simulacion")).to_contain_text(sin_modalidad if sintetico else "PASEM")
             page.locator("#tipo-estudio").select_option("emprendimiento")
             expect(page.locator("#simulacion")).to_contain_text("FIN 3084")
             page.locator("#tipo-estudio").select_option("computacion")
-            expect(page.locator("#simulacion")).to_contain_text("18 créditos")
+            referencia = "No hay una malla de referencia disponible" if sintetico else "18 créditos"
+            expect(page.locator("#simulacion")).to_contain_text(referencia)
             captura("minor")
             abrir("carreras&tipo=emprendimiento", "#cade")
             page.locator("#cade").select_option("cade")
@@ -110,10 +118,11 @@ def main():
                                  ("auditoria", "#auditoria"), ("gpa", "#gpa-form"), ("carreras", "#otra-carrera")):
                     abrir(tab, sel)
                     if tab == "carreras":
-                        page.locator(sel).select_option("1MED")
-                        expect(page.locator("#simulacion")).to_contain_text("Medicina")
+                        page.locator(sel).select_option("1MAC" if sintetico else "1MED")
+                        expect(page.locator("#simulacion")).to_contain_text("1MAC" if sintetico else "Medicina")
                         page.locator("#tipo-estudio").select_option("doble")
-                        expect(page.locator("#simulacion")).to_contain_text("excluye Medicina")
+                        aviso = sin_modalidad if sintetico else "excluye Medicina"
+                        expect(page.locator("#simulacion")).to_contain_text(aviso)
                     captura(f"{tab}-{ancho}")
             assert not errores, errores
             browser.close()
