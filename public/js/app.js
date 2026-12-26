@@ -2,7 +2,7 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
-import { pintarNavegacion } from "./navegacion.js";
+import { icono, pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
 import { compararConAmigo } from "./amigos.js";
 import { montarProximaClase } from "./proxima-clase.js";
@@ -31,7 +31,8 @@ iniciarReporteErrores({ conSesion: () => Boolean(E.sesion) && !enVisita(), ir })
 const btnTema = document.getElementById("btn-tema");
 const pintarTema = () => {
   const pref = document.documentElement.dataset.temaPreferido || "sistema";
-  btnTema.textContent = t("tema." + pref);
+  btnTema.innerHTML = icono(pref) + '<span class="texto-amplio">' + esc(t("tema." + pref)) + '</span>';
+  btnTema.title = t("tema." + pref);
   btnTema.setAttribute("aria-label", t("tema." + pref));
 };
 btnTema?.addEventListener("click", () => {
@@ -67,6 +68,8 @@ if (logo) {
 // Accesibilidad global (bloque 5): saltar al contenido sin romper el enrutado por hash, y aviso sin conexión.
 document.getElementById("saltar")?.addEventListener("click", (ev) => {
   ev.preventDefault();
+  app.classList.add("salto-activo");
+  app.addEventListener("blur", () => app.classList.remove("salto-activo"), { once: true });
   app.focus();
   app.scrollIntoView({ block: "start" });
 });
@@ -245,7 +248,8 @@ function pintarCabecera(ruta) {
   aviso.querySelector("#conservar-visita")?.remove();
   if (enVisita() && E.perfil?.onboarding_completo && ruta !== "/registro") {
     aviso.insertAdjacentHTML("beforeend",
-      ' <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost">Crear cuenta y conservar</a>');
+      ` <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost"><span class="texto-amplio">Crear cuenta y conservar</span>
+        <span class="solo-movil">${t("visita.crear")} ${icono("flecha")}</span></a>`);
   }
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
@@ -254,7 +258,7 @@ function pintarCabecera(ruta) {
   if (dentro) pintarNavegacion(nav, enlaces, ruta);
   else nav.replaceChildren();
   chip.innerHTML = E.sesion
-    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
+    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir" aria-label="${t("cab.salir")}" title="${t("cab.salir")}">${icono("salir")}<span class="texto-amplio">${t("cab.salir")}</span></button>`
     : "";
   chip.querySelector("#btn-salir")?.addEventListener("click", salir);
   const banda = document.getElementById("banda-modo");
@@ -298,8 +302,8 @@ function vistaEntrar() {
     <h2>${t("entrar.titulo")}</h2>
     <p class="muted">${t("entrar.aviso")}</p>
     <form id="f-entrar" class="form" novalidate>
-      <label class="field">${t("campo.usuario")}<input name="usuario" autocomplete="username" required></label>
-      <label class="field">${t("campo.clave")}<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="field">${t("campo.usuario")}${icono("/perfil")}<input name="usuario" autocomplete="username" required></label>
+      <label class="field">${t("campo.clave")}${icono("clave")}<input name="password" type="password" autocomplete="current-password" required></label>
       <div class="form-error" role="alert"></div>
       <button class="btn btn-red" type="submit">${t("entrar.boton")}</button>
     </form>
@@ -634,8 +638,12 @@ function pasoAprobadas() {
 
 // ------------------------------------------------------------------ panel
 async function vistaPanel() {
+  // Un cambio rápido de idioma y de sección puede dejar una petición del panel en curso.
+  const revision = revisionRuta;
   await recargarElegibilidad();
+  if (revision !== revisionRuta) return;
   const [horarios, semestre] = await Promise.all([api.horarios(), api.semestre(E.periodo).catch(() => null)]);
+  if (revision !== revisionRuta) return;
   const c = E.eleg.conteo;
   const cr = E.eleg.creditos;
   const pct = cr.total ? Math.round((cr.aprobados / cr.total) * 100) : 0;
@@ -647,21 +655,29 @@ async function vistaPanel() {
     ms.reduce((t, m) => t + (m.creditos || 0), 0)]);
   app.innerHTML = `
     <section class="card hero panel-v3">
+      <p class="solo-movil ciclo">${esc(E.periodoNombre || E.periodo)}</p>
       <h1>Hola, ${esc(E.perfil.nickname)}</h1>
-      <p class="muted">${esc([carrera?.titulo || E.perfil.carrera, versionMalla(E.perfil.version_malla), E.periodoNombre].filter(Boolean).join(" · "))}</p>
-      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Avance en créditos"><div style="width:${pct}%"></div></div>
-      <p class="small">${cr.aprobados} de ${cr.total} créditos aprobados (${pct} %).</p>
+      <p class="muted">${esc([carrera?.titulo || E.perfil.carrera, versionMalla(E.perfil.version_malla)].filter(Boolean).join(" · "))}<span class="texto-amplio">${E.periodoNombre ? " · " + esc(E.periodoNombre) : ""}</span></p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Avance en créditos">
+        <div style="width:${pct}%"></div>
+        <svg class="solo-movil" aria-hidden="true" viewBox="0 0 72 72">
+          <circle cx="36" cy="36" r="31" pathLength="100"/>
+          <circle cx="36" cy="36" r="31" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 36 36)"/>
+        </svg>
+        <span class="solo-movil" aria-hidden="true">${pct}%</span>
+      </div>
+      <p class="small">${cr.aprobados} de ${cr.total} créditos aprobados<span class="texto-amplio"> (${pct} %).</span></p>
       <div class="stats">
         <a class="stat" href="#/malla?f=aprobada"><b>${c.aprobada}</b>Aprobadas</a>
         <a class="stat stat-red" href="#/clases"><b>${c.habilitada}</b>Disponibles</a>
         <a class="stat" href="#/malla?f=bloqueada"><b>${c.bloqueada}</b>Bloqueadas</a>
       </div>
       <div class="row">
-        <a class="btn btn-red" href="#/generar">Generar mis mejores horarios</a>
-        <a class="btn btn-ghost" href="#/clases">Armar horario a mano</a>
-        <a class="btn btn-ghost" href="#/plan">Ver mi plan de carrera</a>
+        <a class="btn btn-red" href="#/generar"><span class="texto-amplio">Generar mis mejores horarios</span><span class="solo-movil">Generar horario</span>${icono("flecha")}</a>
+        <a class="btn btn-ghost" href="#/clases">${icono("editar")}<span class="texto-amplio">Armar horario a mano</span><span class="solo-movil">Armar a mano</span></a>
+        <a class="btn btn-ghost" href="#/plan">${icono("/plan")}<span class="texto-amplio">Ver mi plan de carrera</span><span class="solo-movil">Mi plan</span></a>
       </div>
-      <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
+      <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria"><span class="texto-amplio">Requisitos de graduación</span><span class="solo-movil">Graduación</span></a>
         <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
     <div id="proxima-clase"></div>
@@ -820,6 +836,44 @@ function detalleMateria(codigo, filtro, repintar) {
 }
 
 // ------------------------------------------------------------------ clases y constructor manual
+// No reconstruir las vistas al girar el teléfono: conserva la selección y los ajustes.
+const movilHorarios = window.matchMedia("(max-width: 720px)");
+function prepararAtajos() {
+  // La lista accesible ya contiene las mismas clases ordenadas por día y hora.
+  if (movilHorarios.matches) {
+    for (const cal of app.querySelectorAll(":is(#panel-sel,#resultados,#det) .cal:not(:has(.h-agenda))")) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "btn btn-ghost no-print h-agenda";
+      boton.dataset.movilHorarios = "";
+      boton.textContent = "Ver por día";
+      boton.addEventListener("click", () => {
+        const agenda = cal.classList.toggle("h-por-dia");
+        boton.textContent = agenda ? "Ver semana" : "Ver por día";
+        cal.scrollLeft = 0;
+      });
+      cal.addEventListener("keydown", e => {
+        if (!movilHorarios.matches || e.target !== cal || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        const dia = cal.querySelector(".week .col")?.offsetWidth;
+        if (!dia || cal.scrollWidth <= cal.clientWidth) return;
+        e.preventDefault();
+        cal.scrollLeft += e.key === "ArrowRight" ? dia : -dia;
+      });
+      cal.querySelector("figcaption").append(boton);
+    }
+  }
+  for (const elemento of app.querySelectorAll("[data-movil-horarios]")) elemento.hidden = !movilHorarios.matches;
+}
+movilHorarios.addEventListener("change", prepararAtajos);
+app.addEventListener("click", e => {
+  const boton = e.target.closest("[data-salto-horario]");
+  if (!boton) return;
+  const destino = document.getElementById(boton.dataset.saltoHorario);
+  destino?.focus({ preventScroll: true });
+  destino?.scrollIntoView({ block: "center" });
+});
+
 async function vistaClases() {
   await recargarElegibilidad();
   await cargarOferta();
@@ -847,9 +901,15 @@ async function vistaClases() {
             <input class="search" id="buscar-prof" placeholder="Filtrar por profesor" value="${esc(profesor)}" aria-label="Filtrar por profesor">
             <label class="check"><input type="checkbox" id="ver-bloq" ${verBloqueadas ? "checked" : ""}> Mostrar bloqueadas</label>
           </div></div>
+        <div class="atajos-horario" data-movil-horarios hidden>
+          <button type="button" class="btn btn-ghost" data-salto-horario="buscar">Buscar</button>
+          <button type="button" class="btn btn-red" id="ir-seleccion" data-salto-horario="titulo-seleccion">
+            Ver selección · ${E.seleccion.length}</button>
+        </div>
         ${materias.map((m) => cursoHtml(m, porCodigo.get(m.codigo) || [])).join("") || vacio("No hay materias con estos filtros.")}
       </section>
       <aside class="sticky" id="panel-sel">${seleccionHtml()}</aside></div>`;
+    prepararAtajos();
     const b = app.querySelector("#buscar");
     b.addEventListener("input", () => { texto = b.value.toLowerCase(); pintarConFoco("#buscar"); });
     const bp = app.querySelector("#buscar-prof");
@@ -1014,7 +1074,9 @@ async function vistaClases() {
     const v = E.ultimaValidacion;
     const creditos = E.seleccion.reduce((t, s) => t + creditosDe(s.codigo), 0);
     const secciones = E.seleccion.flatMap((s) => s.secciones || []);
-    return `<div class="card"><h2>Tu selección</h2>
+    return `<div class="card"><h2 id="titulo-seleccion" tabindex="-1">Tu selección</h2>
+      <button type="button" id="volver-clases" class="btn btn-ghost" data-movil-horarios hidden
+        data-salto-horario="buscar">Volver a clases</button>
       <p class="arrastre-ayuda small muted">Arrastra una fila aquí o pulsa Elegir. Se respetan los horarios de la oferta.</p>
       ${soloSinCupo(v) ? '<p class="notice">Simulación privada. Hay secciones sin cupo en el corte histórico.</p>' : ""}
       ${E.seleccion.length ? E.seleccion.map((s) => `<div class="sel-item"><div class="grow"><b>${esc(s.codigo)}</b>
@@ -1190,11 +1252,16 @@ async function vistaGenerar() {
   const profes = await api.profesores(E.periodo);
   const franjaMarcada = (lista, [ini, fin]) => (lista || []).some((r) => r.inicio === ini && r.fin === fin);
   app.innerHTML = `<section class="card"><h1>Generar mis mejores horarios</h1>
-    <p class="muted small">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.
+    <p class="muted small"><span class="detalle-motor">El motor usa el grafo curricular, el índice AVL, backtracking/CSP, branch and bound y Top-K con heap.</span>
       Compara opciones compatibles con tu avance. Los cupos son históricos, sin información en tiempo real.</p>
     <p class="small">Una materia prioritaria suma tres veces los puntos de una opcional. Una obligatoria debe estar en cada resultado.</p>
     <form id="f-gen">
-      <h3>Materias</h3>
+      <div class="atajos-horario" data-movil-horarios hidden>
+        <button type="button" class="btn btn-ghost" data-salto-horario="titulo-materias">Materias</button>
+        <button type="button" class="btn btn-ghost" id="ir-ajustes" data-salto-horario="agregar-franja">Ajustes</button>
+        <button type="button" class="btn btn-red" id="ir-generar" data-salto-horario="btn-generar">Ir al final</button>
+      </div>
+      <h3 id="titulo-materias" tabindex="-1">Materias</h3>
       ${disponibles.length ? `<div class="tabla-materias">${disponibles.map((m) => `<label class="check">
         <select name="m:${esc(m.codigo)}" aria-label="Uso de ${esc(m.codigo)}"><option value="">—</option><option value="req">Obligatoria</option>
           <option value="opt">Opcional</option><option value="alta">Prioritaria</option></select>
@@ -1208,6 +1275,7 @@ async function vistaGenerar() {
         <div><button type="button" class="btn btn-sm btn-ghost" id="agregar-franja">Añadir bloque</button></div>
       </fieldset>
       <div class="grid-form">
+        <h3 data-movil-horarios hidden>Secciones y docentes</h3>
         <label class="field">Simular sin estos NRC<input name="excluidos" class="search" placeholder="Separados por comas" maxlength="300">
           <span class="small muted">Excluye hasta 30 secciones del período sin cambiar tus horarios guardados.</span></label>
         <label class="field">NRC fijados<input name="fijados" placeholder="p. ej. 4348, 4090" class="search"></label>
@@ -1217,6 +1285,7 @@ async function vistaGenerar() {
         <label class="field">Profesores a evitar<input name="evit" list="dl-prof" class="search" value="${esc((pref.profesores_evitar || []).join("; "))}" placeholder="Separados por ;"></label>
         <label class="field">Profesores a evitar: cómo usarlos<select name="modo_evit">${MODOS}</select>
           <span class="small muted">Obligatorio: nunca sus paralelos. Preferencia: restan puntos.</span></label>
+        <h3 data-movil-horarios hidden>Disponibilidad</h3>
         <label class="field">Hora de entrada (desde)<input type="time" name="hora_entrada" step="300"></label>
         <label class="field">Hora de salida (hasta)<input type="time" name="hora_salida" step="300"></label>
         <label class="field">Entrada y salida: cómo usarlas<select name="modo_horario">${MODOS}</select></label>
@@ -1232,6 +1301,7 @@ async function vistaGenerar() {
         <fieldset class="field"><legend>Optimizar</legend>
           <label class="small"><input type="checkbox" name="gaps" ${pref.minimize_gaps ? "checked" : ""}> Menos huecos</label>
           <label class="small"><input type="checkbox" name="days" ${pref.minimize_days ? "checked" : ""}> Menos días de clase</label></fieldset>
+        <h3 data-movil-horarios hidden>Carga y resultados</h3>
         <label class="field">Créditos mínimos<input type="number" name="cmin" min="12" max="16" value="${pref.creditos_min ?? 12}"></label>
         <label class="field">Créditos máximos<input type="number" name="cmax" min="12" max="16" value="${pref.creditos_max ?? 16}"></label>
         <label class="field">Cantidad de horarios<input type="number" name="k" min="1" max="20" value="${pref.k ?? 5}"></label>
@@ -1246,6 +1316,7 @@ async function vistaGenerar() {
     </form></section>
     <section id="resultados"></section>`;
   const f = app.querySelector("#f-gen");
+  prepararAtajos();
   const franjas = f.querySelector("#franjas-personales");
   const agregar = f.querySelector("#agregar-franja");
   agregar.addEventListener("click", () => {
@@ -1406,6 +1477,7 @@ function pintarResultados(res) {
     </tbody></table>
     ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
   </article>`).join("")}`;
+  prepararAtajos();
   res.querySelector("#comparar-generados")?.addEventListener("click", (e) => {
     const caja = res.querySelector("#comparacion-generados");
     caja.hidden = !caja.hidden;
@@ -1415,6 +1487,7 @@ function pintarResultados(res) {
         nombre: i === 0 ? "Principal" : "Respaldo " + i,
         detalle: { creditos: h.creditos, secciones: h.materias.flatMap((m) => m.secciones) },
       })), {});
+      prepararAtajos();
       caja.scrollIntoView({ block: "nearest" });
     }
   });
@@ -1465,7 +1538,11 @@ async function vistaHorarios() {
       <span class="small muted">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
       ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
         <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
-      : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
+      : `<p class="muted">Aún no guardaste horarios. <span class="texto-amplio">Genera uno o ármalo a mano.</span></p>
+        <div class="solo-movil primer-horario">
+          <a class="btn btn-red" href="#/generar">Generar horario</a>
+          <a class="btn btn-ghost" href="#/clases">Armar a mano</a>
+        </div>`}
     </section><section id="det">${id || comparar.length >= 2 ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
   const marcados = () => [...app.querySelectorAll(".sel-comparar:checked")].map((x) => x.value);
   const actualizarBarra = () => {
@@ -1483,6 +1560,7 @@ async function vistaHorarios() {
       const [horarios, pref] = await Promise.all([Promise.all(comparar.slice(0, 3).map((x) => api.horario(x))),
         api.preferencias().catch(() => ({}))]);
       app.querySelector("#det").innerHTML = comparacionHtml(horarios, pref);
+      prepararAtajos();
     } catch (e) {
       app.querySelector("#det").innerHTML = errorHtml(e);
     }
@@ -1533,6 +1611,7 @@ async function vistaHorarios() {
       enlacesHorario(compartir, id);
     }
     if (!h.historico && !h.simulacion && modo() !== "desarrollo") compararConAmigo(app.querySelector("#det .card"), h);
+    prepararAtajos();
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
     app.querySelector("#editar")?.addEventListener("click", () => {
@@ -1585,13 +1664,14 @@ async function vistaPerfil() {
       <label class="field">Nickname<input name="nickname" value="${esc(p.nickname)}" minlength="3" maxlength="20" required></label>
       <label class="field">Carrera<select name="carrera">${agrupar(E.carreras.carreras, colegioDe).map(([col, cs]) =>
         `<optgroup label="${esc(col)}">${cs.map((c) => `<option value="${esc(c.id)}" ${p.carrera === c.id ? "selected" : ""}>${esc(c.id)} · ${esc(c.titulo)} (${esc(modalidadCorta(c.modalidad))})</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <span id="perfil-carrera" class="solo-movil muted small" aria-hidden="true"></span>
       <label class="field">Inglés exonerado hasta el nivel<select name="ingles">${[0, 1, 2, 3, 4, 5, 6].map((n) =>
         `<option value="${n}" ${p.ingles_exonerado === n ? "selected" : ""}>${n === 0 ? "Ninguno" : "Nivel " + n}</option>`).join("")}</select></label>
       <label class="field">Nivel en Banner<select name="nivel"><option value="">No lo sé</option>${NIVELES.map((n) =>
         `<option ${p.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <span class="small muted">Se usa para las restricciones «CLASES INCLUIDOS/EXCLUIDOS» de cada NRC.</span></label>
       <label class="check"><input type="checkbox" name="posgrado" ${p.exoneracion_posgrado ? "checked" : ""}> Exoneración de prerrequisito por posgrado</label>
-      <p class="small muted">Malla: ${esc(versionMalla(p.version_malla))}${E.malla?.verificacion ? " · " + esc((VERIFICACION[E.malla.verificacion] || [""])[0].toLowerCase()) : ""} · Usuario: ${esc(E.sesion.usuario)}</p>
+      <p class="small muted">Malla: ${esc([versionMalla(p.version_malla), VERIFICACION[E.malla?.verificacion]?.[0]?.toLowerCase()].filter(Boolean).join(" · ") || p.carrera)} · Usuario: ${esc(E.sesion.usuario)}</p>
       <div class="form-error" role="alert"></div>
       <div class="row"><button class="btn btn-red">Guardar cambios</button><a class="btn btn-ghost" href="#/onboarding" id="rehacer">Revisar materias aprobadas</a></div>
     </form></section>
@@ -1605,6 +1685,12 @@ async function vistaPerfil() {
     ir("/onboarding");
   });
   const f = app.querySelector("#f-perfil");
+  // El selector nativo corta las carreras largas. Repetir la opción completa solo en móvil.
+  const mostrarCarrera = () => {
+    app.querySelector("#perfil-carrera").textContent = f.elements.carrera.selectedOptions[0]?.textContent || "";
+  };
+  mostrarCarrera();
+  f.elements.carrera.addEventListener("change", mostrarCarrera);
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const d = new FormData(f);

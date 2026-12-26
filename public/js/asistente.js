@@ -175,6 +175,23 @@ export function montarAsistente() {
     raiz.classList.remove("oculto"); guardado.escribir("oculto", null); boton.focus();
   });
 
+  // En el teléfono el diálogo ocupa la pantalla. El escritorio permite usar la página en paralelo.
+  const movil = window.matchMedia("(max-width: 720px), (max-height: 520px) and (pointer: coarse)");
+  function ajustarDialogo() {
+    const modal = abierto && movil.matches;
+    panel.setAttribute("aria-modal", String(modal));
+    if (modal && !panel.contains(document.activeElement)) input.focus({ preventScroll: true });
+  }
+  movil.addEventListener("change", ajustarDialogo);
+  panel.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || !movil.matches) return;
+    const primero = $("#asis-limpiar");
+    const ultimo = $("#asis-enviar").disabled ? input : $("#asis-enviar");
+    if (e.target === (e.shiftKey ? primero : ultimo)) {
+      e.preventDefault();
+      (e.shiftKey ? ultimo : primero).focus();
+    }
+  });
   function abrir() {
     abierto = true;
     clearTimeout(temporizadorEspontaneo);
@@ -192,10 +209,12 @@ export function montarAsistente() {
       sugerir(conSesion ? SUGERENCIAS.sesion : SUGERENCIAS.anonimo);
       cargarFaq();
     }
-    setTimeout(() => input.focus(), 0);
+    ajustarDialogo();
+    if (!movil.matches) setTimeout(() => { if (abierto) input.focus(); }, 0);
   }
   function cerrar(minimizar = false) {
     abierto = false;
+    ajustarDialogo();
     panel.hidden = true;
     raiz.classList.toggle("minimizado", minimizar);
     raiz.dataset.panel = minimizar ? "minimizado" : "cerrado";
@@ -424,7 +443,7 @@ export function montarAsistente() {
         const b = crear("button", { type: "button", class: "btn btn-sm btn-ghost" }, a.texto);
         b.addEventListener("click", () => {
           location.hash = a.ruta;
-          if (window.matchMedia?.("(max-width: 720px)").matches) cerrar(true); // en móvil, deja ver la pantalla
+          if (movil.matches) cerrar(true); // en móvil, deja ver la pantalla
         });
         fila.appendChild(b);
       } else if (a.tipo === "preguntar" && typeof a.consulta === "string" && a.consulta.length <= MAX) {

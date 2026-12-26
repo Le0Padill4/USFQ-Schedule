@@ -1,0 +1,208 @@
+/* Agenda y tarjetas del panel. La semana completa cabe incluso en 320 px. */
+@media screen and (max-width: 720px) {
+  .semestre, .pc-bloque, .sm-resumen {
+    --sm-margen: clamp(var(--s-3), 4vw, var(--s-4));
+    --sm-acento: var(--link, var(--red-dark));
+  }
+  .semestre .card, .pc-bloque.card, .sm-resumen.card {
+    padding: var(--sm-margen);
+    border-radius: var(--s-4);
+  }
+  .semestre :is(.btn, .check), .pc-bloque .btn {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  .semestre .btn-ghost, .pc-bloque .btn-ghost { border-color: var(--line-strong); }
+  .semestre .field :is(input, select), .pc-bloque .field select {
+    min-height: 44px;
+    font-size: var(--fs-base);
+    border-radius: 10px;
+    padding-inline: 10px;
+  }
+  .semestre .field select, .pc-bloque .field select {
+    -webkit-appearance: menulist-button;
+    height: 44px;
+  }
+  .semestre h2, .pc-bloque h2, .sm-resumen h2 {
+    font-size: clamp(18px, 5vw, var(--fs-lg));
+    line-height: 1.2;
+    letter-spacing: -.03em;
+    text-wrap: balance;
+  }
+
+  /* Una acción principal, seguida de la navegación y del filtro de la vista. */
+  .sm-ceja { padding-bottom: var(--s-1); letter-spacing: .08em; }
+  .sm-cab h1 { font-size: clamp(var(--fs-xl), 8vw, 34px); }
+  .sm-cab .row { width: 100%; gap: var(--s-2); align-items: stretch; }
+  .sm-cab .row button { flex: 1; padding: var(--s-2); font-size: var(--fs-md); line-height: 1.25; }
+  .sm-cab .row [data-nuevo] { order: -1; }
+  .sm-cab #sm-exportar { padding-inline: var(--s-1); text-wrap: balance; font-size: var(--fs-sm); }
+  .sm-privacidad { font-size: var(--fs-sm); line-height: 1.4; padding-block: 10px var(--s-4); }
+  .sm-herramientas { border: 0; padding: 0; gap: var(--s-3); margin-bottom: var(--s-4); }
+  .sm-vistas {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr 1.75fr;
+    width: 100%;
+    gap: 2px;
+    padding: var(--s-1);
+    background: var(--line);
+    border-radius: 14px;
+  }
+  .sm-vistas button {
+    min-height: 44px;
+    padding: var(--s-1);
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+    border-radius: 10px;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .sm-vistas button[aria-pressed=true] {
+    background: var(--paper);
+    color: var(--sm-acento);
+    font-weight: 750;
+    box-shadow: var(--shadow-1);
+  }
+  .sm-herramientas .field, .sm-lista .row .field {
+    grid-template-columns: 56px minmax(0,1fr);
+    width: 100%;
+    max-width: none;
+    gap: var(--s-2);
+  }
+
+  /* El contador de progreso permanece separado de los pendientes de cada día. */
+  .sm-semana {
+    padding: var(--sm-margen);
+    margin-bottom: var(--s-4);
+    border-radius: var(--s-4);
+    gap: var(--s-3);
+  }
+  .sm-semana > div:first-child { column-gap: var(--s-2); }
+  .sm-semana > div:first-child > div {
+    grid-area: 1 / 2 / 3 / 3;
+    text-align: right;
+    padding: 0;
+    font-size: var(--fs-xs);
+    color: var(--on-dark-muted);
+  }
+  .sm-semana p { grid-column: 1; font-size: var(--fs-sm); }
+  .sm-semana strong { display: block; color: var(--on-dark); line-height: 1.25; margin: 0; }
+  .sm-semana progress { height: 5px; margin-top: var(--s-3); background: var(--muted); }
+  .sm-semana progress::-webkit-progress-bar { background: var(--muted); }
+  .sm-dias, .sm-cuadricula { gap: 2px; margin-inline: -5px; }
+  .sm-dias button { line-height: 1.15; gap: var(--s-1); border-radius: 12px; padding-block: var(--s-2); }
+  .sm-dias button:not([aria-current]) :is(span,small) { color: var(--on-dark-muted); }
+  .sm-dias small { font-size: var(--fs-xs); }
+
+  /* En el mes las fechas comparten línea base, tengan o no actividades. */
+  .sm-mes { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .sm-mes .btn { border-radius: 50%; background: var(--bg); border-color: transparent; }
+  .sm-cuadricula { margin-block: var(--s-2); }
+  .sm-cuadricula > span { padding-block: var(--s-2); }
+  .sm-cuadricula button {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    padding: 5px 0;
+    min-height: 50px;
+    font-size: var(--fs-base);
+    font-weight: 550;
+    line-height: 1.2;
+    border-color: transparent;
+    border-radius: 12px;
+    background: transparent;
+  }
+  .sm-cuadricula button[aria-current=date] { border-color: var(--sm-acento); }
+  .sm-cuadricula button[aria-pressed=true] { background: var(--red); color: var(--on-dark); }
+  .sm-cuadricula small {
+    font-size: var(--fs-xs);
+    color: var(--sm-acento);
+    background: var(--red-soft);
+    border-radius: var(--s-2);
+    padding-inline: var(--s-1);
+  }
+  .sm-cuadricula button[aria-pressed=true] small { color: var(--red-dark); background: var(--on-dark); }
+  .sm-cal .row, .sm-acciones { gap: var(--s-2); }
+  .sm-cal .row span { flex: 1; }
+  .sm-cal .row .btn { padding-inline: var(--s-4); }
+
+  /* Título a todo el ancho disponible. El botón de edición acompaña al detalle. */
+  .sm-lista > .row { gap: var(--s-3); }
+  .sm-lista h3 { margin-top: var(--s-4); font-size: var(--fs-sm); }
+  .sm-fila {
+    display: grid;
+    grid-template-columns: var(--s-6) minmax(0,1fr) auto;
+    gap: var(--s-1) var(--s-2);
+    padding-block: var(--s-3);
+  }
+  .semestre .sm-check { width: 44px; max-width: none; margin-left: -10px; grid-row: 1 / 3; align-self: start; }
+  .sm-actividad { display: contents; }
+  .sm-actividad > :is(.sm-linea:first-child, strong) { grid-column: 2 / -1; }
+  .sm-actividad strong { font-size: var(--fs-base); line-height: 1.3; }
+  .sm-linea { gap: 3px 10px; line-height: 1.35; }
+  .sm-linea:last-child { grid-column: 2; }
+  .sm-linea time { font-weight: 750; }
+  .semestre .sm-fila .btn[data-editar] { color: var(--sm-acento); padding-inline: var(--s-2); border: 0; }
+  .sm-vacio { padding-bottom: var(--s-2); font-size: var(--fs-md); }
+
+  /* Hoja inferior. El formulario puede desplazarse con el teclado abierto. */
+  .semestre .sm-editor {
+    width: min(100%, 560px);
+    max-height: 94dvh;
+    margin: auto auto 0;
+    border: none;
+    border-radius: 18px 18px 0 0;
+    padding: 0 var(--s-4) env(safe-area-inset-bottom, 0px);
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--s-4) 80px;
+  }
+  .sm-editor form > .row { padding-block: var(--s-3); border-bottom: 1px solid var(--line); }
+  .sm-editor .sm-par { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+  .sm-editor .sm-par:has([name=tipo]) { grid-template-columns: minmax(102px, 2fr) minmax(0, 3fr); }
+  .sm-editor .field { line-height: 1.35; text-wrap: balance; }
+  .sm-editor .field input:is([type=date],[type=time]) { padding-inline: 6px; }
+  .sm-editor .check { margin: 0; }
+  .sm-editor .sm-acciones {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: 0;
+    padding-block: var(--s-3);
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+  .sm-acciones .btn { flex: 1; padding-inline: var(--s-2); }
+  .sm-acciones [data-borrar] { color: var(--sm-acento); border-color: transparent; }
+
+  /* Panel. La hora y la ubicación son la referencia de la próxima clase. */
+  .pc-cabecera .field select { font-weight: 500; }
+  .pc-cabecera .field { width: 100%; max-width: none; grid-template-columns: minmax(0,1fr); }
+  .pc-contenido { margin-top: var(--s-3); }
+  .pc-ficha {
+    padding: var(--s-3) var(--sm-margen);
+    gap: var(--s-3);
+    border-radius: 12px;
+    border-left: 0;
+  }
+  .pc-ficha > div:first-child { border-left: 3px solid var(--red); padding-left: var(--s-3); }
+  .pc-ficha > div:first-child > span:first-child { color: var(--sm-acento); font-size: var(--fs-sm); font-weight: 700; }
+  .pc-ficha strong { font-size: clamp(23px, 6.5vw, 28px); letter-spacing: -.04em; }
+  .pc-ficha b { font-size: var(--fs-base); line-height: 1.35; }
+  .pc-bloque .small { line-height: 1.45; }
+  .pc-pie { margin-top: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-2); }
+  .pc-pie span { flex: 1; }
+  .pc-bloque a, .sm-resumen .row a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 650;
+    font-size: var(--fs-md);
+  }
+  .pc-bloque a:not(.btn), .sm-resumen .row a { color: var(--sm-acento); text-decoration: none; }
+  .sm-resumen .row { gap: var(--s-1); }
+  .sm-ritmo { gap: var(--s-2); margin: var(--s-2) 0 var(--s-3); font-size: var(--fs-md); }
+  .sm-resumen ul { margin-top: 0; }
+  .sm-resumen li { display: grid; gap: var(--s-1); padding-block: var(--s-3); border-top: 1px solid var(--line); }
+  .sm-resumen li:last-child { padding-bottom: 0; }
+  .sm-resumen li time { color: var(--sm-acento); font-size: var(--fs-sm); }
+}

@@ -20,3 +20,6 @@ htmlcov/
 
 # Caché de extracción de mallas públicas (HTML crudo, se regenera)
 data/cache/
+
+# Capturas locales de Playwright
+/output/playwright/

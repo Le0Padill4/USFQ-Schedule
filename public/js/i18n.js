@@ -4,6 +4,7 @@
 // USFQ, en español.
 const TEXTOS = {
   es: {
+    "visita.temporal": "Visita temporal", "visita.aviso": "Se borra al salir o recargar.", "visita.crear": "Crear cuenta",
     "nav.panel": "Panel", "nav.malla": "Malla", "nav.clases": "Clases y NRC", "nav.oferta": "Oferta y docentes",
     "nav.generar": "Generar", "nav.horarios": "Mis horarios", "nav.semestre": "Mi semestre", "nav.plan": "Mi plan", "nav.perfil": "Perfil",
     "nav.admin": "Admin", "nav.secciones": "Secciones",
@@ -32,6 +33,7 @@ const TEXTOS = {
     "toast.hola": "Hola, {n}", "toast.creada": "Cuenta creada", "toast.cerrada": "Sesión cerrada",
   },
   en: {
+    "visita.temporal": "Guest mode", "visita.aviso": "Cleared on exit or reload.", "visita.crear": "Create account",
     "nav.panel": "Dashboard", "nav.malla": "Curriculum", "nav.clases": "Classes & CRN", "nav.oferta": "Offering & faculty",
     "nav.generar": "Generate", "nav.horarios": "My schedules", "nav.semestre": "My semester", "nav.plan": "My plan", "nav.perfil": "Profile",
     "nav.admin": "Admin", "nav.secciones": "Sections",

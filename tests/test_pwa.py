@@ -63,6 +63,14 @@ class ServiceWorkerTest(unittest.TestCase):
                 if ruta != "./":
                     self.assertTrue((PUBLICO / ruta).is_file(), ruta)
 
+    def test_estilos_del_documento_tambien_disponibles_sin_red(self):
+        html = (PUBLICO / "index.html").read_text(encoding="utf-8")
+        estilos = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
+        self.assertIn("movil.css", estilos)
+        lista = re.search(r"const ESTATICOS = \[(.*?)\];", self.sw, re.S).group(1)
+        for hoja in estilos:
+            self.assertIn(f'"{hoja}"', lista, hoja)
+
     def test_todos_los_modulos_de_la_web_estan_precargados(self):
         lista = re.search(r"const ESTATICOS = \[(.*?)\];", self.sw, re.S).group(1)
         for js in (PUBLICO / "js").glob("*.js"):

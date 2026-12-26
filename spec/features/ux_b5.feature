@@ -44,3 +44,23 @@ Característica: Interfaz multicarrera, consistente y accesible
 
   Escenario: Contraste de los tokens
     Entonces los 15 pares de texto y fondo del sistema de diseño cumplen 4,5:1
+
+  Escenario: Entrar y consultar el semestre desde el celular
+    Dado un celular de 320 a 430 píxeles de ancho
+    Cuando abro la portada y toco a Gastón
+    Entonces puedo cerrar el chat y acceder a los botones de visita e inicio sin que Gastón los cubra
+    Cuando elijo una carrera en modo visita
+    Entonces veo el aviso temporal, la opción de conservar, los créditos y las acciones del panel
+    Y la barra inferior ofrece cinco destinos visibles con un área táctil mínima de 44 por 44 píxeles
+    Y al rotar la pantalla puedo usar la navegación completa sin perder el progreso ni desplazar la página lateralmente
+
+  Escenario: Conversar y volver a la portada con el teclado en el teléfono
+    Dado que Gastón cubre la página al abrirlo en un teléfono
+    Cuando avanzo con Tab tras el último control o retrocedo desde el primero
+    Entonces el foco permanece dentro del diálogo
+    Y al cerrar con Escape el foco vuelve al botón de Gastón
+
+  Escenario: Empezar desde Mis horarios vacío
+    Dado que mi visita no tiene horarios guardados
+    Cuando toco Horarios en la barra del celular
+    Entonces puedo ir directamente al generador o al constructor manual sin elegir un horario inexistente
