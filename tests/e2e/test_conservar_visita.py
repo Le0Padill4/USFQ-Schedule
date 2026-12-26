@@ -1,4 +1,5 @@
 """Visita a cuenta nueva, contra adaptador local o FastAPI U4 sintético en loopback."""
+import json
 import secrets
 from urllib.parse import urlparse
 
@@ -74,7 +75,62 @@ def prueba(b, base):
     otra.click("#volver-visita")
     expect(otra.locator(".panel-v3")).to_be_visible()
     assert not otra.context.cookies()
+    # Otra identidad en la lectura de sesión tras el alta. Ninguna escritura académica.
+    otra.click("#conservar-visita")
+    escrituras = []
+    otra.on("request", lambda r: escrituras.append(1) if "/me/" in r.url and r.method != "GET" else None)
+
+    def cambio_sesion(route):
+        respuesta = route.fetch()
+        if respuesta.ok:
+            return route.fulfill(response=respuesta, json={**respuesta.json(), "usuario": "otra.cuenta"})
+        route.fulfill(response=respuesta)
+
+    otra.route("**/api/v1/auth/session", cambio_sesion)
+    registro(otra, "v31." + secrets.token_hex(5))
+    expect(otra.locator("#app")).to_contain_text("La sesión ha cambiado")
+    assert not escrituras
     otra.context.close()
+
+
+def incompatibles(b, base):
+    page = b.new_page(**opciones_contexto(viewport={"width": 320, "height": 800}))
+    page.goto(base)
+    page.click("#visitar")
+    elegir(page)
+    guardar(page)
+    page.click("#duplicar")
+    expect(page.locator(".lista a")).to_have_count(2)
+    page.click("#conservar-visita")
+    rechazos = []
+
+    def rechazar_uno(route):
+        if route.request.method != "POST" or rechazos:
+            return route.continue_()
+        rechazos.append(route.request.post_data_json["nombre"])
+        route.fulfill(status=422, json={"error": {"codigo": "INVALID_SCHEDULE", "mensaje": "Prueba"}})
+
+    page.route("**/api/v1/me/schedules", rechazar_uno)
+    registro(page, "v31." + secrets.token_hex(5))
+    expect(page.locator("#omitir-copia")).to_be_visible()
+    expect(page.locator("#app")).to_contain_text(rechazos[0])
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    with page.expect_download() as archivo:
+        page.click("#descargar-visita")
+    datos = json.loads(archivo.value.path().read_text())
+    assert set(datos) == {"perfil", "aprobadas", "preferencias", "horarios"}
+    assert len(datos["horarios"]) == 2
+    assert all(set(h) <= {"nombre", "nrcs", "periodo", "origen", "simulacion"} for h in datos["horarios"])
+    assert not page.evaluate("JSON.stringify(localStorage).includes('ESL 0001')")
+    page.click("#omitir-copia")
+    page.click("[data-no]")
+    expect(page.locator("#omitir-copia")).to_be_visible()
+    page.click("#omitir-copia")
+    page.click("[data-si]")
+    expect(page.get_by_role("heading", name="Hola, Demo")).to_be_visible()
+    guardados = page.request.get(base + "/api/v1/me/schedules").json()
+    assert len(guardados) == 1 and guardados[0]["nombre"] != rechazos[0]
+    page.context.close()
 
 
 def main():
@@ -88,6 +144,7 @@ def main():
                 cliente.dispose()
             browser = pw.chromium.launch(**opciones_navegador())
             prueba(browser, base)
+            incompatibles(browser, base)
             browser.close()
         print("Visita, consentimiento, cuenta nueva, progreso y reintento sin duplicados OK")
     finally:
