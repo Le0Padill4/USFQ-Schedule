@@ -47,7 +47,11 @@ def leer(n: str) -> dict:
     dias |= {DIAS[d] for d in re.findall(r"\b(lunes|martes|miercoles|jueves|viernes|sabado)s? libres?\b", n)}
     if dias:
         p["dias_bloqueados"] = sorted(dias)
-    sin_llenas = re.sub(r"\bsin cupos?\b", " ", n)  # «sin cupo» no es un día bloqueado ni una hora
+    trabajo = re.search(r"\b(?:trabajo|trabajar|trabajando)(?: (?:en|por|durante|todas) las tardes)?"
+                        r" (?:desde|a partir de) (?:las? )?" + _HORA + r"\b", n)
+    # «Trabajo desde las 14» es una salida máxima, no una entrada mínima.
+    clases = n if not trabajo else n[:trabajo.start()] + " " + n[trabajo.end():]
+    sin_llenas = re.sub(r"\bsin cupos?\b", " ", clases)  # «sin cupo» no es un día bloqueado ni una hora
     salida_neg = SALIDA_NEG.search(sin_llenas)  # antes que ENTRADA: «después de las» también es una entrada
     texto = SALIDA_NEG.sub(" ", sin_llenas)
     m = ENTRADA_NEG.search(texto) or (ENTRADA.search(texto) if VERBO_ENTRADA.search(texto) else None)
@@ -63,12 +67,21 @@ def leer(n: str) -> dict:
         p["diversidad"] = True
     if re.search(r"\b(inclu\w*)\b.*\bsin cupos?\b|\bsecciones llenas\b", n):
         p["incluir_llenas"] = True
+    carga = re.search(r"\b(\d+) (?:creditos?|cr)\b", n)
+    if carga:
+        p["creditos_min"] = p["creditos_max"] = int(carga[1])
+    if trabajo:
+        p["hora_salida"] = _hora(*trabajo.groups()) or "inválida"
+    elif re.search(r"\b(?:trabajo|trabajar|trabajando) (?:en|por|durante|todas) las tardes\b", n):
+        p.setdefault("hora_salida", "12:00")
     return p
 
 
 def escribir(p: dict) -> str:
     """Pregunta que, leída por ``leer``, produce exactamente ``p``."""
     partes = ["Hazme un horario"]
+    if "creditos_min" in p:
+        partes.append(f"con {p['creditos_min']} créditos")
     dias = p.get("dias_bloqueados") or []
     if dias:
         partes.append(" y ".join(f"sin {NOMBRES[d]}" for d in dias))

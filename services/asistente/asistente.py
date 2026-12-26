@@ -35,7 +35,8 @@ from pathlib import Path
 
 from domain.carreras import VERIFICADAS_V1
 from services import ErrorServicio, ServicioAcademico
-from services.asistente import planificador
+from services.academico import CREDITOS_MAX, CREDITOS_MIN
+from services.asistente import escenarios, planificador
 from services.asistente.avanzado import GastonAvanzado, intencion_avanzada
 from services.asistente.carreras import MAX_OPCIONES, GuiaCarreras
 from services.asistente.conversacion import (
@@ -293,7 +294,8 @@ class Asistente(GastonAvanzado):
         salida = r.como_dict()
         sobre_oferta = {"componentes", "generar", "oferta_secciones", "cupos", "profesores", "profesor_horarios",
                         "profesor_preferencia", "comparar_horarios"}
-        if r.intencion in sobre_oferta or (r.intencion == "compuesta" and sobre_oferta.intersection(r.datos["partes"])):
+        partes = (r.datos or {}).get("partes", []) if r.intencion == "compuesta" else []
+        if r.intencion in sobre_oferta or sobre_oferta.intersection(partes):
             salida["texto"] += "\nLa oferta es histórica. Confirma los cupos actuales al matricularte."
         salida["conversacion"] = conv.como_dict()
         return salida
@@ -353,6 +355,9 @@ class Asistente(GastonAvanzado):
     # ---------------------------------------------------------------- capa académica
     def _academica(self, texto: str, n: str, ctx: Contexto | None, conv: Conversacion) -> Respuesta | None:
         try:
+            simulacion = escenarios.responder(self, texto, n, ctx, conv)
+            if simulacion:
+                return simulacion
             compuesta = self._compuesta(texto, n, ctx, conv)
             avanzada = None if compuesta else intencion_avanzada(n)
             if compuesta is not None:
@@ -966,11 +971,25 @@ class Asistente(GastonAvanzado):
         if ctx is None:
             return self._pedir_sesion("generar")
         params = planificador.leer(n)
+        if params.get("hora_salida") == "inválida":
+            return Respuesta("Indica a qué hora empiezas a trabajar, por ejemplo, «Trabajo desde las 14:00».",
+                             "conversacion", "generar")
+        if "creditos_min" in params and not CREDITOS_MIN <= params["creditos_min"] <= CREDITOS_MAX:
+            return Respuesta(f"El generador admite entre {CREDITOS_MIN} y {CREDITOS_MAX} créditos. "
+                             "Para comparar otras cargas puedes simular tu plan de carrera.", "conversacion", "generar",
+                             acciones=[preguntar("Comparar cargas", "Compara 12 y 15 créditos"), GENERAR])
         bloqueados = params.get("dias_bloqueados", [])
         pref = {k: v for k, v in ctx.preferencias.items()
                 if k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges", "avoided_ranges")
                 and v is not None and (k == "free_day" or v)}
         notas = []
+        if "creditos_min" in params:
+            notas.append(f"con {params['creditos_min']} créditos")
+        if re.search(r"\b(menos|pocos) dias\b", n):
+            pref["minimize_days"] = True
+            notas.append("priorizando menos días")
+        if "trabaj" in n and params.get("hora_salida") == "12:00":
+            notas.append("suponiendo que trabajas desde el mediodía")
         if re.search(r"\b(menos|sin|pocos) huecos\b", n):
             pref["minimize_gaps"] = True
             notas.append("con menos huecos")
@@ -985,6 +1004,8 @@ class Asistente(GastonAvanzado):
             pref["avoided_ranges"] = evitar
         r = self.s.generar_horarios(ctx.periodo, ctx.carrera, ctx.aprobadas, dias_bloqueados=bloqueados,
                                     preferencias=pref or {"minimize_days": True}, k=3,
+                                    creditos_min=params.get("creditos_min", CREDITOS_MIN),
+                                    creditos_max=params.get("creditos_max", CREDITOS_MAX),
                                     ingles_exonerado=ctx.ingles_exonerado,
                                     exoneracion_posgrado=ctx.exoneracion_posgrado, equivalencias=ctx.equivalencias,
                                     nivel=ctx.nivel, hora_entrada=params.get("hora_entrada"),
@@ -1016,6 +1037,15 @@ class Asistente(GastonAvanzado):
             else:
                 texto_r = (f"No encontré horarios{cond_txt} con tus materias disponibles, y ningún cambio de una "
                            "sola condición que yo pueda hacer alcanza. Prueba en «Generar» eligiendo otras materias.")
+            if not opciones and params.get("hora_salida") and "trabaj" in n:
+                texto_r = (f"No encontré horarios{cond_txt}. Puedes probar otro límite en «Generar» "
+                           "si tienes flexibilidad.")
+                if params["hora_salida"] == "12:00":
+                    opciones.append(preguntar("Probar hasta las 13:00",
+                                              planificador.escribir({**params, "hora_salida": "13:00"})))
+                if params.get("creditos_min", CREDITOS_MIN) > CREDITOS_MIN:
+                    menos = {**params, "creditos_min": CREDITOS_MIN, "creditos_max": CREDITOS_MIN}
+                    opciones.append(preguntar(f"Probar {CREDITOS_MIN} créditos", planificador.escribir(menos)))
             return Respuesta(texto_r, "motor", "generar", [], {"generacion": r}, opciones + [GENERAR],
                              animo="neutral")
         conv.ultimo_horario = list(r["horarios"][0]["nrcs"])

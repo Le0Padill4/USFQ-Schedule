@@ -17,6 +17,7 @@ la materia se ubica cuando el grafo la deja disponible y queda marcada «requisi
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import Literal, NamedTuple
 
 from .academico import ErrorServicio, ServicioAcademico
 from .requisitos import es_condicion
@@ -42,10 +43,18 @@ def carga_sugerida(malla) -> int:
     return max(12, min(21, -(-total // len(regulares))))
 
 
+class Incidencia(NamedTuple):
+    """Hipótesis temporal construida a partir de una proyección de referencia."""
+    codigo: str
+    numero: int
+    evento: Literal["reprobar", "retirar", "posponer"]
+
+
 def planificar(servicio: ServicioAcademico, carrera: str, aprobadas: Iterable[str] = (), *,
                en_curso: Iterable[str] = (), ingles_exonerado: int = 0, exoneracion_posgrado: bool = False,
                equivalencias: Mapping | None = None, creditos_max: int | None = None,
-               cargas: Mapping | None = None, fijadas: Mapping | None = None) -> dict:
+               cargas: Mapping | None = None, fijadas: Mapping | None = None,
+               incidencia: Incidencia | None = None) -> dict:
     """Proyecta los semestres restantes.
 
     ``cargas``: {número de semestre (1 = el próximo): créditos máximos} para ajustar un semestre concreto.
@@ -120,8 +129,11 @@ def planificar(servicio: ServicioAcademico, carrera: str, aprobadas: Iterable[st
                                                    fijadas.get(m.codigo, 0) > numero,
                                                    -info[m.codigo]["cadena"], m.orden,
                                                    -info[m.codigo]["desbloquea"], m.codigo))
+        cambio = incidencia if incidencia and incidencia.numero == numero else None
         elegidas, creditos = [], 0
         for m in orden:
+            if cambio and cambio.evento == "posponer" and m.codigo == cambio.codigo:
+                continue  # aún puede usarse el espacio para otra materia
             fijada_aqui = fijadas.get(m.codigo) == numero
             if fijadas.get(m.codigo, 0) > numero:
                 continue  # el estudiante la quiere más adelante
@@ -136,10 +148,16 @@ def planificar(servicio: ServicioAcademico, carrera: str, aprobadas: Iterable[st
                     and codigo not in ubicadas:
                 avisos.append(f"{codigo} no pudo ir en el semestre {numero}: sus prerrequisitos aún no estarán "
                               "aprobados según el plan.")
-        if not elegidas:
+        if cambio and cambio.evento != "posponer":
+            # Un retiro o reprobación no permiten sustituir retroactivamente el curso.
+            elegidas = [m for m in elegidas if m.codigo != cambio.codigo]
+            if cambio.evento == "retirar":
+                creditos = sum(m.creditos for m in elegidas)
+        if not elegidas and not cambio:
             break
         semestres.append({
             "numero": numero, "creditos": creditos, "tope": tope,
+            **({"sin_aprobar": cambio.codigo} if cambio and cambio.evento == "reprobar" else {}),
             "materias": [{"codigo": m.codigo, "nombre": m.nombre, "creditos": m.creditos, "semestre_malla": m.semestre,
                           "marcador": m.marcador, "fijada": fijadas.get(m.codigo) == numero,
                           "critica": info[m.codigo]["cadena"] > 0, "desbloquea": info[m.codigo]["desbloquea"],
@@ -177,7 +195,7 @@ def planificar(servicio: ServicioAcademico, carrera: str, aprobadas: Iterable[st
         "verificacion": malla.info.get("verificacion", "verificada_manualmente"),
         "creditos": {"total_malla": total, "aprobados": aprobados, "en_curso": en_curso_cr,
                      "exonerados": exonerados_cr, "pendientes": sum(m.creditos for m in pendientes),
-                     "planificados": sum(s["creditos"] for s in semestres)},
+                     "planificados": sum(m["creditos"] for s in semestres for m in s["materias"])},
         "materias": {"total": len(malla.materias), "aprobadas": len(aprobadas_set & set(propios)),
                      "en_curso": len(curso), "pendientes": len(pendientes),
                      "requisito_por_verificar": sum(1 for m in pendientes if not m.requisito_conocido)},

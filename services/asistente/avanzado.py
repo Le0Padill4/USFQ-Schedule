@@ -24,7 +24,7 @@ INTENCIONES_AVANZADAS = [
     ("historial", r"\b(historial academico|importar (mi )?(historial|notas|materias))\b"),
     ("grafo", r"\b(grafo|mapa de (dependencias|prerrequisitos))\b"),
     ("otra_carrera", r"\b(minors?|subespecializacion|doble (carrera|titulacion)|segunda carrera|"
-                      r"cambio de carrera|cambiar(me)? de carrera|me cambio a)\b"),
+                      r"cambio de carrera|cambiar(me)? de carrera|me cambio a|cambio de .+ a .+)\b"),
     ("auditoria", r"\b(audit\w*|revisar?|requisitos? de|pendientes? de)\b.*\b(graduacion|graduarme|egreso)\b|"
                   r"\b(me puedo graduar|puedo graduarme|que me falta para graduarme|"
                   r"(?<!actualizo )mi (avance|progreso))\b"),
@@ -153,14 +153,24 @@ class GastonAvanzado:
                              [fuente], acciones=[abrir("carreras&tipo=" + clave, "Simular " + nombre)])
         if ctx is None:
             return self._pedir_sesion("otra_carrera")
-        mencion = self.guia.resolver(n)
+        cambio = re.search(r"\bcambio de (.+?) a (.+)", n)
+        if cambio and cambio[1] != "carrera":
+            origen = self.guia.resolver(cambio[1])
+            if not origen or [c["id"] for c in origen.carreras] != [ctx.carrera]:
+                return Respuesta(f"Tu malla activa es {ctx.carrera}. Confirma la carrera de origen para "
+                                 "comparar tu avance.", "motor", "otra_carrera", acciones=[enlace])
+        mencion = self.guia.resolver(cambio[2] if cambio else n)
         opciones = [c for c in mencion.carreras if c["id"] != ctx.carrera] if mencion else []
         if len(opciones) != 1:
-            acciones = [preguntar(c["id"], f"Doble carrera con {c['id']}") for c in opciones[:4]]
-            return Respuesta("Dime el código de la carrera que quieres comparar con tu malla. "
-                             "Solo puedo contrastar las carreras publicadas.", "motor", "otra_carrera",
-                             acciones=[enlace, *acciones])
+            modo = "Doble carrera con" if "doble" in n or "segunda" in n else "Me cambio a"
+            acciones = [preguntar(c["id"], f"{modo} {c['id']}") for c in opciones[:4]]
+            aviso = ("Encontré varias mallas posibles." if opciones else
+                     "No identifiqué una malla de destino distinta de la tuya entre las publicadas.")
+            return Respuesta(aviso + " Dime el código de la carrera que quieres comparar con tu malla.",
+                             "motor", "otra_carrera", acciones=[enlace, *acciones])
         destino = opciones[0]["id"]
+        tipo = "doble" if "doble" in n or "segunda" in n else "cambio"
+        enlace = abrir(f"carreras&tipo={tipo}&destino={destino}", f"Comparar con {destino}")
         conv.ultima_carrera = destino
         propios = {m["codigo"] for m in self.s.malla(ctx.carrera)["materias"] if not m["marcador"]}
         objetivo = {m["codigo"]: m["creditos"] for m in self.s.malla(destino)["materias"] if not m["marcador"]}
