@@ -72,6 +72,15 @@ class HistorialTest(unittest.TestCase):
         self.assertEqual(self.client.get(RUTA).json(), {"aprobadas": ["SYN 1001"], "equivalencias": eq})
         self.assertEqual(otro.get(RUTA).json()["aprobadas"], [])
 
+    def test_limite_por_cuenta_y_origen(self):
+        headers = {**self.h, "origin": "https://otro.test"}
+        self.assertEqual(self.client.patch(RUTA, headers=headers, json=self.lote).status_code, 403)
+        for _ in range(12):
+            self.assertEqual(self.client.patch(RUTA, headers=self.h, json=self.lote).status_code, 200)
+        self.assertEqual(self.client.patch(RUTA, headers=self.h, json=self.lote).status_code, 429)
+        otro, h = self.registro()
+        self.assertEqual(otro.patch(RUTA, headers=h, json=self.lote).status_code, 200)
+
     def test_dos_importaciones_no_se_pisan(self):
         def agregar(codigo):
             return self.client.patch(RUTA, headers=self.h, json={"carrera": "1CMP", "aprobadas": [codigo]}).json()

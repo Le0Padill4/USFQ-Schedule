@@ -8,6 +8,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_ux_b5 import revisar_a11y  # noqa: E402
 from test_web_cuentas import arrancar, opciones_contexto, opciones_navegador, registrar  # noqa: E402
 
 
@@ -30,14 +31,16 @@ def main():
             page.locator("form#f-apr button[type=submit]").click()
             expect(page.get_by_role("heading", name="Hola, Estudios")).to_be_visible()
             cambios.clear()
+            expect(page.locator(".toast")).to_have_count(0, timeout=10000)
 
             def abrir(tab, selector):
                 page.goto(f"{base}/#/plan?ver={tab}")
                 expect(page.locator(selector)).to_be_visible()
 
             def captura(nombre):
+                revisar_a11y(page, nombre)
+                # No insertar hojas de estilo en la página. El backend real usa style-src 'self'.
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), nombre
-                assert page.locator("main h1").count() == 1
                 page.screenshot(path=str(destino / f"plan-v3-{nombre}.png"))
 
             abrir("grafo", "#grafo-materia")
@@ -48,6 +51,11 @@ def main():
             expect(page.locator("#grafo-materia")).to_have_value("CMP 1101")
             abrir("historial", "#archivo-historial")
             archivo = page.locator("#archivo-historial")
+            for invalido in (b"codigo\n=1+1", b"codigo,nota\nCMP 1101,A", b"a" * 65537):
+                archivo.set_input_files({"name": "mal.csv", "mimeType": "text/csv", "buffer": invalido})
+                expect(page.locator("#resultado-historial")).not_to_be_empty()
+                expect(page.locator("[data-fila]")).to_have_count(0)
+                assert not cambios
             archivo.set_input_files({"name": "sintetico.csv", "mimeType": "text/csv",
                                      "buffer": b"codigo\nCMP 1101\nCMP 1101\nZZZ 5000"})
             filas = page.locator("[data-fila]")
@@ -75,7 +83,11 @@ def main():
             futuro.locator("input").fill("3")
             futuro.locator("select").select_option("C")
             expect(page.locator("#resumen-gpa")).to_contain_text("3,00")
+            page.locator("#meta-gpa").fill("3.5")
+            expect(page.locator("#meta-resultado")).to_contain_text("3,00")
             captura("gpa")
+            page.locator("#limpiar-notas").click()
+            expect(actual.locator("input")).to_have_value("")
             assert not requests
             abrir("carreras", "#otra-carrera")
             page.locator("#otra-carrera").select_option("1MAC")
@@ -88,7 +100,10 @@ def main():
             page.locator("#tipo-estudio").select_option("computacion")
             expect(page.locator("#simulacion")).to_contain_text("18 créditos")
             captura("minor")
-            for ancho, modo in ((768, "light"), (375, "dark")):
+            abrir("carreras&tipo=emprendimiento", "#cade")
+            page.locator("#cade").select_option("cade")
+            expect(page.locator("#simulacion")).to_contain_text("FIN 2001")
+            for ancho, modo in ((768, "light"), (375, "dark"), (320, "light")):
                 page.set_viewport_size({"width": ancho, "height": 850})
                 page.emulate_media(color_scheme=modo)
                 for tab, sel in (("grafo", "#grafo-materia"), ("historial", "#archivo-historial"),
@@ -97,13 +112,15 @@ def main():
                     if tab == "carreras":
                         page.locator(sel).select_option("1MED")
                         expect(page.locator("#simulacion")).to_contain_text("Medicina")
+                        page.locator("#tipo-estudio").select_option("doble")
+                        expect(page.locator("#simulacion")).to_contain_text("excluye Medicina")
                     captura(f"{tab}-{ancho}")
             assert not errores, errores
             browser.close()
     finally:
         if proc is not None:
             proc.terminate()
-    print("OK estudios v3 · grafo, historial, auditoría, GPA y escenarios en tres anchos")
+    print("OK estudios v3 · grafo, historial, auditoría, GPA y escenarios en cuatro anchos")
 
 
 if __name__ == "__main__":

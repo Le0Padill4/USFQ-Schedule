@@ -80,3 +80,48 @@ test("Minors según la malla oficial, sin asumir que se comparten cursos exigido
   assert.equal(r.conflictos.length,1);
   assert.equal(computacion(materias,materias).seleccion.length,0);
 });
+
+test("Incompatibilidades y separación de PASEM y trabajo final en doble carrera", async () => {
+  const {incompatibilidadDoble, segundaCarrera} = await import("../public/js/academico.js");
+  const grado = {titulo:"Carrera sintética", modalidad:"Modalidad presencial"};
+  assert.equal(incompatibilidadDoble(grado, {...grado, titulo:"Otro"}), null);
+  for (const titulo of ["Medicina", "Medicina Veterinaria", "Odontología", grado.titulo])
+    assert.ok(incompatibilidadDoble(grado, {...grado, titulo}));
+  assert.ok(incompatibilidadDoble(grado, {titulo:"Otra", modalidad:"En línea"}));
+  const origen = [a,m("PAS 4000")], destino = [a,b,m("PAS 4000")];
+  assert.deepEqual(segundaCarrera(origen, comparar(origen,destino), 12).semestres, [origen, destino.slice(1)]);
+});
+
+test("Cada malla publicada conserva créditos, orden Y/O y espacios en los escenarios", async () => {
+  const {execFileSync} = await import("node:child_process");
+  const {suma} = await import("../public/js/academico.js");
+  // Se leen únicamente las mallas del repositorio. Sin API ni oferta.
+  const catalogo = JSON.parse(execFileSync("python3", ["-c", `
+import json
+from pathlib import Path
+from services.academico import ServicioAcademico
+from services.catalogo import catalogo_de_mallas
+datos=json.loads(Path("public/data/mallas.json").read_text(encoding="utf-8"))
+s=ServicioAcademico(catalogo_de_mallas(datos, {}))
+print(json.dumps([s.malla(c)["materias"] for c in datos["careers"]]))
+`], {encoding:"utf-8", maxBuffer: 8 * 1024 * 1024}));
+  assert.ok(catalogo.length >= 66);
+  for (const ms of catalogo) {
+    const auditoria = auditar(ms);
+    assert.equal(suma(Object.values(auditoria.grupos).flat()), suma(ms));
+    const ruta = rutaCritica(ms);
+    assert.equal(new Set(ruta).size, ruta.length);
+    const {semestres, sinUbicar} = proyectar(ms, 15);
+    assert.equal(suma([...semestres.flat(),...sinUbicar]), suma(ms));
+    const previas = new Set();
+    for (const semestre of semestres) {
+      assert.ok(suma(semestre) <= 15);
+      for (const x of semestre) assert.ok(x.grupos.every(g=>g.some(c=>previas.has(c))));
+      semestre.forEach(x=>previas.add(x.codigo));
+    }
+    for (const destino of catalogo) {
+      const r = comparar(ms,destino);
+      assert.equal(suma(r.adicionales)+suma(r.compartidas),suma(destino));
+    }
+  }
+});
