@@ -68,7 +68,7 @@ Estados de requisito: `casilla` 699, `no_interpretable` 18, `publicado` 1484, `s
 | Colegio de Ciencias e Ingenierías | 1MAC | Matemáticas Aplicadas y Computación | 53 | 139 | 139 | verificada_manualmente | 2026-12-01 |
 | Colegio de Comunicación y Artes Contemporáneas | 1AND | Animación Digital | 49 | 127 | 127 | extraida_automaticamente | 2026-12-13 |
 | Colegio de Comunicación y Artes Contemporáneas | 1ARF | Artes Visuales | 58 | 146 ⚠ | 149 | extraida_automaticamente | 2026-12-13 |
-| Colegio de Comunicación y Artes Contemporáneas | 1ARM | Artes Visuales | 49 | 127 | 127 | extraida_automaticamente | 2026-12-13 |
+| Colegio de Comunicación y Artes Contemporáneas | 1ARM | Artes Visuales | 49 | 127 | 127 | extraida_automaticamente | 2026-12-26 |
 | Colegio de Comunicación y Artes Contemporáneas | 1ARV | Artes Visuales | 49 | 127 | 127 | extraida_automaticamente | 2026-12-13 |
 | Colegio de Comunicación y Artes Contemporáneas | 1CIN | Cine | 49 | 127 | 127 | extraida_automaticamente | 2026-12-13 |
 | Colegio de Comunicación y Artes Contemporáneas | 1COM | Comunicación | 49 | 127 | 127 | extraida_automaticamente | 2026-12-13 |
