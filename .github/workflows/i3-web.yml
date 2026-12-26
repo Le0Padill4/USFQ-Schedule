@@ -38,7 +38,7 @@ jobs:
         run: python tests/e2e/test_cobertura_v3.py /tmp/capturas
       - name: Motor, historial, proyecciones y simulación multicarrera
         run: |
-          node --test tests/estudios_v3.mjs tests/semestre_v4.mjs
+          node --test tests/estudios_v3.mjs tests/semestre_v4.mjs tests/amigos.mjs tests/proxima_clase_v4.mjs
           python tests/e2e/test_gaston_v33.py /tmp/capturas
           python tests/e2e/test_motor_v3.py /tmp/capturas
           python tests/e2e/test_estudios_v3.py /tmp/capturas

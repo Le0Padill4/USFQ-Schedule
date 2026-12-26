@@ -4,6 +4,8 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
 import { pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
+import { compararConAmigo } from "./amigos.js";
+import { montarProximaClase } from "./proxima-clase.js";
 import { vistaSemestre, resumenSemestre } from "./semestre.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
@@ -662,6 +664,7 @@ async function vistaPanel() {
       <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
         <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
+    <div id="proxima-clase"></div>
     ${semestre ? resumenSemestre(semestre) : '<p role="status">No se pudo cargar la agenda. <a href="#/semestre">Reintentar</a></p>'}
     ${agenda(E.periodo)}
     <div class="panel-grid">
@@ -701,14 +704,20 @@ async function vistaPanel() {
   const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico && !h.simulacion)
     .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
   const caja = app.querySelector("#ultimo-horario");
+  const proxima = app.querySelector("#proxima-clase");
+  let guardado;
   if (ultimo && caja) {
     try {
       const h = await api.horario(ultimo.id);
+      guardado = h;
       if (!app.contains(caja)) return;
       caja.innerHTML = `<h3 class="small muted">Último horario de este período: ${esc(h.nombre)}</h3>
         ${calendario(bloquesDeSecciones(h.detalle.secciones), { compacto: true })}`;
-    } catch (e) { console.warn(e); }
+    } catch {
+      caja.textContent = "No se pudo abrir el último horario.";
+    }
   }
+  if (app.contains(proxima)) await montarProximaClase(proxima, {horarios, periodo:E.periodo, api, ultimo:guardado});
 }
 
 // ------------------------------------------------------------------ malla
@@ -1487,6 +1496,7 @@ async function vistaHorarios() {
       app.querySelector("#det .card").append(compartir);
       enlacesHorario(compartir, id);
     }
+    if (!h.historico && !h.simulacion && modo() !== "desarrollo") compararConAmigo(app.querySelector("#det .card"), h);
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
     app.querySelector("#editar")?.addEventListener("click", () => {

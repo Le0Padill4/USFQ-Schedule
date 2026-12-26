@@ -5,6 +5,7 @@
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
 const VERSION = "usfq-schedule-v4.0";
 const ESTATICOS = [
+  "amigos.css", "js/amigos.js", "proxima-clase.css", "js/proxima-clase.js",
   "semestre.css", "js/semestre-calculos.js", "js/semestre.js",
   "movil.css", "js/navegacion.js", "plan-academico.css", "js/academico.js", "js/estudios.js", "js/visitante.js", "js/cobertura.js", "js/enlaces.js", "js/fechas.js", "estudiantes.css", "accesibilidad.css",
   "./", "index.html", "styles.css", "app.css", "tema-oscuro.css", "config.js", "manifest.webmanifest",
