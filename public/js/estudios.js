@@ -446,7 +446,9 @@ function carreras(box, {malla, materias, carreras}) {
   const carga = box.querySelector("#carga-otra");
   const vista = box.querySelector("#simulacion"), colegio = box.querySelector("#cade");
   colegio.value = /administración|economía/i.test(malla.colegio) ? "cade" : "otro";
-  const elegido = new URLSearchParams(location.hash.split("?")[1]).get("tipo");
+  const parametros = new URLSearchParams(location.hash.split("?")[1]);
+  const elegido = parametros.get("tipo"), propuesto = parametros.get("destino");
+  if (otras.some(c => c.id === propuesto)) destino.value = propuesto;
   if (["doble", "emprendimiento", "computacion"].includes(elegido)) tipo.value = elegido;
   let revision = 0, ultima;
   async function calcular() {

@@ -27,7 +27,8 @@ const BIENVENIDA = {
 const SUGERENCIAS = {
   anonimo: ["¿Qué es un NRC?", "¿Qué carreras hay?", "¿Cuáles son los prerrequisitos de MAT 1202?", "¿Quién eres?"],
   sesion: ["¿Qué materias puedo tomar?", "¿Cuántos semestres me faltan?", "Hazme un horario sin viernes que termine antes de las 17:00",
-    "¿Cuántos créditos me faltan y qué materias debo priorizar?", "Compara mis horarios"],
+    "¿Cuántos créditos me faltan y qué materias debo priorizar?", "Compara mis horarios",
+    "Organízame los próximos cinco semestres", "Compara 12 y 15 créditos"],
 };
 const FAQ_RESPALDO = ["¿Qué materias puedo tomar?", "¿Por qué está bloqueada esta materia?", "¿Qué prerrequisitos me faltan?",
   "¿Qué nivel de inglés me corresponde?", "¿Cuántos créditos puedo tomar?", "¿Cómo funciona un NRC?",
@@ -346,6 +347,7 @@ export function montarAsistente() {
     msgs.appendChild(fila);
     const terminar = () => {
       cuerpo.textContent = r.texto; // siempre texto plano: sin inyección de HTML
+      for (const ruta of r.datos?.rutas || []) burbuja.appendChild(rutaHtml(ruta));
       if (r.fuentes?.length) burbuja.appendChild(fuentesHtml(r.fuentes));
       if (r.acciones?.length) burbuja.appendChild(accionesHtml(r));
       desplazar();
@@ -366,6 +368,33 @@ export function montarAsistente() {
       desplazar();
       if (i >= pasos) { clearInterval(t); terminar(); }
     }, 100);
+  }
+
+  function rutaHtml(ruta) {
+    const detalle = crear("details", { class: "asis-fuentes asis-ruta" });
+    const n = ruta.semestres.length;
+    const tramo = n < ruta.duracion ? "Ver " + n + " de " + ruta.duracion + " semestres" :
+      n === 1 ? "1 semestre" : n + " semestres";
+    detalle.appendChild(crear("summary", {}, ruta.titulo + " · " + tramo));
+    const lista = crear("ul");
+    for (const s of ruta.semestres) {
+      const fila = crear("li");
+      fila.appendChild(crear("strong", {}, "Semestre " + s.numero + " · " + s.creditos + " créditos"));
+      const codigos = s.codigos.map(c => c.replaceAll(" ", "\u00a0") + (s.verificar.includes(c) ? "*" : ""));
+      fila.appendChild(crear("div", {}, codigos.join(" · ") || "Sin materias aprobadas"));
+      if (s.sin_aprobar) fila.appendChild(crear("div", {}, "Sin aprobar · " + s.sin_aprobar));
+      lista.appendChild(fila);
+    }
+    detalle.appendChild(lista);
+    if (ruta.pico) {
+      const pico = ruta.pico;
+      detalle.appendChild(crear("div", {}, "Mayor carga · " + pico.creditos + " créditos en " + pico.materias + " materias"));
+    }
+    if (ruta.semestres.some(s => s.verificar.length)) {
+      detalle.appendChild(crear("div", {}, "* Requisito por verificar con tu coordinación."));
+    }
+    if (ruta.sin_ubicar.length) detalle.appendChild(crear("div", {}, "Sin ubicar · " + ruta.sin_ubicar.join(", ")));
+    return detalle;
   }
 
   function fuentesHtml(fuentes) {
@@ -390,6 +419,7 @@ export function montarAsistente() {
     const fila = crear("div", { class: "asis-acciones" });
     for (const a of r.acciones) {
       if (a.tipo === "abrir" && (/^#\/[a-z]+$/.test(a.ruta) ||
+        /^#\/plan\?ver=carreras&tipo=(?:doble|cambio)&destino=[0-9][A-Z0-9]{2,5}$/.test(a.ruta) ||
         /^#\/plan\?ver=(?:gpa|grafo|historial|auditoria|carreras(?:&tipo=(?:computacion|emprendimiento))?)$/.test(a.ruta))) {
         const b = crear("button", { type: "button", class: "btn btn-sm btn-ghost" }, a.texto);
         b.addEventListener("click", () => {

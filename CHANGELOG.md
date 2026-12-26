@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## v3.3 · [Gastón y las rutas académicas](docs/gaston_v33.md)
+
+- Simula una reprobación, un retiro o un aplazamiento y contrasta los semestres con la ruta inicial.
+- Compara topes de créditos, revisa la carga por semestre y consulta qué materia habilita más opciones.
+- Solicita un horario compatible con el trabajo por las tardes o indica una hora de salida.
+
 ## v3.1 · Visitas, simulaciones y navegación móvil
 
 - La [transferencia a una cuenta nueva](docs/conservar_visita_v31.md) requiere consentimiento y admite reintentos.
