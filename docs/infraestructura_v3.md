@@ -73,3 +73,22 @@ de las tablas persistentes anteriores al cambio dentro de la transacción y desp
 La 0008 incorpora ocho índices, enlaces y contadores. El procedimiento y la marcha atrás se
 detallan en [despliegue](despliegue.md). El CI prueba también restauración de una base sintética
 en PostgreSQL 16 y coteja versión, digest del catálogo, digest de la oferta, secciones y RLS.
+
+## v3.1 · Generación concurrente
+
+Ejecutamos el mismo controlador de carga de v3.1 contra los servidores locales de v3.0 y v3.1
+con PostgreSQL y el catálogo sintético U4. El modo `python benchmarks/carga_v3.py --generar`
+crea sesiones de prueba independientes y valida la generación con cinco materias y componentes vinculados.
+Ejecutar exclusivamente en una base de pruebas aislada según las condiciones del script.
+
+| Sesiones | p95 v3.0 (ms) | p95 v3.1 (ms) | Respuestas válidas por versión |
+| ---: | ---: | ---: | ---: |
+| 100 | 416,2 | 1001,1 | 100 |
+| 500 | 3171,2 | 2644,4 | 500 |
+| 1000 | 5925,8 | 4532,9 | 1000 |
+
+Una corrida por combinación. Pico observado de 15 conexiones, cero errores y cero 429 en ambas versiones.
+La espera acotada favorece la admisión durante ráfagas. Se observó mayor latencia en la ráfaga menor.
+Los resultados dependen del equipo y del tamaño de la búsqueda. No miden capacidad de Vercel ni Supabase.
+En el navegador se hicieron 264 comprobaciones de ruta, tema y ancho sin hallazgos automáticos ni desbordes.
+En 152 combinaciones hubo puntos de revisión manual. La prueba no acredita conformidad WCAG completa.

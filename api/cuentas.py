@@ -193,7 +193,8 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
             'progreso': {'aprobadas': aprobadas, 'equivalencias': equivalencias},
             'preferencias': preferencias or {},
             'horarios': [{'nombre': h['name'], 'periodo': h['term_id'], 'nrcs': list(h['nrcs']),
-                          'origen': h['origin'], 'simulacion': h['simulated'], 'puntaje': h['score'], 'creado': h['created_at'].isoformat()}
+                          'origen': h['origin'], 'simulacion': h['simulated'], 'puntaje': h['score'],
+                          'creado': h['created_at'].isoformat()}
                          for h in horarios],
             **extra,
         }

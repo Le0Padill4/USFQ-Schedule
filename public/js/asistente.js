@@ -406,9 +406,13 @@ export function montarAsistente() {
         if (!h) continue;
         const b = crear("button", { type: "button", class: "btn btn-sm btn-red" }, a.texto);
         b.addEventListener("click", async () => {
-          if (!(await confirmar(`¿Guardar el horario #${h.posicion} (${h.creditos} créditos) en «Mis horarios»?`, "Guardar"))) return;
+          const simulacion = h.materias?.some((m) => m.secciones.some((s) => s.llena)) ?? false;
+          const mensaje = simulacion
+            ? `Hay secciones sin cupo en el corte histórico. ¿Guardar el horario #${h.posicion} como simulación privada?`
+            : `¿Guardar el horario #${h.posicion} (${h.creditos} créditos) en «Mis horarios»?`;
+          if (!(await confirmar(mensaje, simulacion ? "Guardar simulación" : "Guardar"))) return;
           try {
-            await api.guardarHorario({ nombre: `Asistente #${h.posicion}`, periodo: r.datos.generacion.periodo,
+            await api.guardarHorario({ simulacion, nombre: `Asistente #${h.posicion}`, periodo: r.datos.generacion.periodo,
               nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
             b.disabled = true; b.textContent = "Guardado";
             toast("Horario guardado");

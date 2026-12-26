@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## v3.1 · Visitas, simulaciones y navegación móvil
+
+- La [transferencia a una cuenta nueva](docs/conservar_visita_v31.md) requiere consentimiento y admite reintentos.
+- Una sección históricamente llena se guarda como simulación privada con la migración 0009.
+- La barra inferior facilita el uso en teléfonos. El generador permite reintentar si está ocupado.
+- Se midió la generación con [hasta mil sesiones locales](docs/infraestructura_v3.md).
+
 ## v3.0 · Planificación académica
 
 - Se habilitaron recuperación por códigos, escenarios, reportes y administración. Se corrigió la detección de plataforma al arrancar una instancia.

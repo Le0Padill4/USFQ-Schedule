@@ -2,6 +2,7 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
+import { pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
@@ -243,8 +244,8 @@ function pintarCabecera(ruta) {
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
     ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
-  nav.innerHTML = dentro ? enlaces.map(([r, t]) =>
-    `<a href="#${r}" ${ruta.split("?")[0] === r ? 'aria-current="page"' : ""}>${t}</a>`).join("") : "";
+  if (dentro) pintarNavegacion(nav, enlaces, ruta);
+  else nav.replaceChildren();
   chip.innerHTML = E.sesion
     ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
     : "";
@@ -677,7 +678,7 @@ async function vistaPanel() {
     </div>
     <section class="card"><div class="row between"><h2>Horarios guardados</h2><a href="#/horarios" class="small">Ver todos</a></div>
       ${horarios.length ? `<ul class="lista">${horarios.slice(0, 3).map((h) => `<li><a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a>
-        <span class="muted small">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>
+        <span class="muted small">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}</span></li>`).join("")}</ul>
         <div id="ultimo-horario"></div>`
         : `<div class="estado-vacio"><strong>Todavía no guardaste horarios.</strong>
           <p class="muted">Genera los mejores para tu progreso o ármalo a mano; luego guárdalo para verlo aquí.</p></div>`}
@@ -1289,7 +1290,13 @@ async function vistaGenerar() {
     } catch (e) {
       res.innerHTML = e.codigo === "CANCELLED"
         ? `<div class="card notice">Búsqueda cancelada. El servidor puede terminar la búsqueda en curso, pero no se mostrará ni se guardará nada.</div>`
-        : errorHtml(e);
+        : e.codigo === "SERVER_BUSY" ? `<div class="card notice" role="status">El motor está ocupado. Conservamos tus opciones.
+          <button class="btn btn-sm" type="button" id="reintentar-motor" disabled>Reintentar en 2 s</button></div>` : errorHtml(e);
+      const reintentar = res.querySelector("#reintentar-motor");
+      if (reintentar) {
+        reintentar.onclick = () => f.requestSubmit();
+        setTimeout(() => { reintentar.disabled = false; reintentar.textContent = "Volver a buscar"; }, 2000);
+      }
     } finally { clearInterval(reloj); btn.disabled = false; }
   });
   if (E.generados) pintarResultados(app.querySelector("#resultados"));
@@ -1299,6 +1306,10 @@ function resumenTexto(r) {
   if (!r) return "";
   const libres = r.dias_libres.length ? `libre: ${r.dias_libres.map((d) => DIAS[d]).join(", ")}` : "sin días libres entre semana";
   return `${r.dias.length} días de clase (${libres}) · de ${r.primera_hora} a ${r.ultima_hora} · ${r.huecos_minutos} min de huecos`;
+}
+
+function sinCupo(h) {
+  return h.materias.some((m) => m.secciones.some((s) => s.llena));
 }
 
 function pintarResultados(res) {
@@ -1328,8 +1339,9 @@ function pintarResultados(res) {
   ${g.horarios.map((h) => `<article class="card resultado">
     <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
     <div class="row between"><h3>#${h.posicion} · ${h.puntaje} puntos · ${h.creditos} créditos</h3>
-      <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">Guardar</button>
+      <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">${sinCupo(h) ? "Guardar simulación" : "Guardar"}</button>
       <button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button></div></div>
+    ${sinCupo(h) ? '<p class="notice">Simulación · Hay secciones sin cupo en el corte histórico. Confirma la disponibilidad con la universidad.</p>' : ""}
     <p class="small muted">${resumenTexto(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
     <ul class="explica small">${h.explicacion.filter((t) => t.peso !== 0).map((t) =>
       `<li>${esc(TERMINOS[t.termino] || t.termino)}: ${t.valor} × ${t.peso} = <b>${t.puntos}</b></li>`).join("") || "<li>Sin preferencias activas: todos empatan.</li>"}
@@ -1374,9 +1386,9 @@ function pintarResultados(res) {
   res.querySelectorAll("[data-guardar]").forEach((b) => b.addEventListener("click", async () => {
     const h = g.horarios.find((x) => x.posicion === Number(b.dataset.guardar));
     try {
-      await api.guardarHorario({ nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
+      await api.guardarHorario({ simulacion: sinCupo(h), nombre: `Generado #${h.posicion}`, periodo: g.periodo, nrcs: h.nrcs, origen: "generado", puntaje: h.puntaje, comprobante_puntaje: h.comprobante_puntaje });
       b.disabled = true; b.textContent = "Guardado";
-      toast("Horario guardado");
+      toast(sinCupo(h) ? "Simulación guardada" : "Horario guardado");
     } catch (e) { toast(e.message, "error"); }
   }));
   res.querySelectorAll("[data-abrir]").forEach((b) => b.addEventListener("click", () => {
@@ -1432,8 +1444,8 @@ async function vistaHorarios() {
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
       ${h.historico ? `<p class="notice">Histórico. Sus NRC se guardaron con una versión anterior. Por confirmar en la oferta vigente.</p>
         <p class="small">NRC registrados: ${esc(h.nrcs.join(", "))}</p>` : `
-      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
-      ${d.valido ? "" : `<div class="notice small"><strong>Cambios desde que lo guardaste:</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul>
+      <p class="small muted">${esc(h.periodo)} · ${d.creditos} créditos · ${h.simulacion ? "Simulación de cupo" : d.valido ? (d.restricciones_sin_verificar?.length ? "sigue siendo válido según las reglas verificadas; hay restricciones pendientes" : "sigue siendo válido") : "ya no es válido"}</p>
+      ${d.valido ? "" : `<div class="notice small"><strong>${h.simulacion ? "Condiciones por resolver" : "Cambios desde que lo guardaste"}</strong><ul>${d.problemas.map((p) => `<li>${esc(p.mensaje)}</li>`).join("")}</ul>
         ${Object.entries(d.alternativas || {}).filter(([, a]) => a.length).map(([c, alts]) => `<p><b>${esc(c)}</b>: secciones que hoy encajan con el resto —
           ${alts.map((a) => `NRC ${esc(a.nrcs.join(" + "))} (${esc(a.secciones.map((x) => horarioTexto(x.reuniones)).join(" / "))})`).join("; ")}.</p>`).join("")}
         ${Object.values(d.alternativas || {}).some((a) => a.length) ? `<p>Para cambiarlo, arma la nueva versión en <a href="#/clases">Clases y NRC</a>; el horario guardado no se modifica.</p>` : ""}</div>`}
@@ -1462,7 +1474,7 @@ async function vistaHorarios() {
         ${d.valido && h.periodo === E.periodo ? `<button class="btn btn-sm btn-ghost" type="button" id="editar">Editar en el constructor</button>
         <button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
-    if (!enVisita() && !h.historico && modo() !== "desarrollo") {
+    if (!enVisita() && !h.historico && !h.simulacion && modo() !== "desarrollo") {
       const compartir = document.createElement("div");
       compartir.className = "no-print";
       app.querySelector("#det .card").append(compartir);
