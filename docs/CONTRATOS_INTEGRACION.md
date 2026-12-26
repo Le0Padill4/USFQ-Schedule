@@ -322,3 +322,13 @@ mantiene la oferta histórica y la separación de las bases de preview.
   `compare_schedules` y `plan_semesters`. Un perfil real solo se habilita si el estudiante entrega
   explícitamente un archivo local mínimo al iniciar un proceso stdio dedicado. Ninguna herramienta
   acepta identificadores, rutas, acceso a estados de otros usuarios ni operaciones de escritura.
+
+## v3 · Importación voluntaria de materias aprobadas
+
+El cliente lee un CSV en memoria y presenta las filas editables. Tras la confirmación, envía solo
+`{carrera, aprobadas}` a `PATCH /api/v1/me/passed-courses` (sesión, origen y CSRF). Esta operación
+es aditiva e idempotente. No sustituye el PUT de edición manual. La API verifica bajo bloqueo del
+perfil que la carrera siga activa y que todos los códigos sean materias concretas de su malla.
+Deja intactas las equivalencias y devuelve `{agregadas: número}`. Sin notas, identificadores de
+usuarios, archivos ni instrucciones. Un código no válido impide el lote completo. El simulador
+de GPA usa solo el DOM de la página. Nunca envía notas ni el GPA a la API.
