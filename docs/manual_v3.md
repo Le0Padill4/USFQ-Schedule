@@ -12,15 +12,18 @@ horarios y cupos antes de inscribirte.
 
 ## Desde el celular
 
-En la barra inferior, **Panel** muestra tu avance, la próxima clase y el resumen de la semana.
-En **Malla**, elige **Semestres** para recorrerlos en vertical o **Árbol** para
-consultar los requisitos de una materia. En **Generar**, usa **Ajustes**
+En la barra inferior, **Panel** reúne tu próxima clase, los pendientes de hoy y los
+próximos exámenes que registraste. Las horas corresponden a Quito. Si guardaste
+varios horarios, elige uno junto a **Próxima clase**. Pulsa **Abrir agenda** para
+añadir actividades o marcarlas como completadas.
+
+En **Malla**, elige **Semestres**, **Árbol** o **Mapa**. En **Generar**, usa **Ajustes**
 para llegar a las franjas de tiempo o **Ir al final** para revisar las opciones de generación.
 Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
 
 En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
 **Ver semana** recupera la cuadrícula. El menú **Más** incluye **Mi semestre**, **Mi plan** y **Perfil**.
-Toca a Gastón con su libreta en la cabecera para abrir el chat. Puedes cerrarlo con
+Toca a Gastón en la cabecera para abrir el chat. Puedes cerrarlo con
 la cruz del diálogo o con Escape.
 
 Si estás de visita, **Crear cuenta** inicia el proceso para conservar tu trabajo.
@@ -106,6 +109,13 @@ o hay una nota mínima por confirmar, consulta a tu coordinación.
 
 Puedes volver a **Semestres** sin perder la búsqueda ni el filtro de estado.
 
+### Ver conexiones entre semestres
+
+En **Malla → Mapa**, toca una materia o elígela en la lista. Las líneas resaltan
+sus conexiones y la leyenda distingue requisitos y alternativas. Desplaza el mapa
+o usa las flechas del teclado para recorrerlo. Con **+** y **−** ajustas la escala.
+Pulsa **Centrar** para volver a la selección y **Ver detalle** para abrir su ficha.
+
 ### Importar aprobadas desde un archivo
 
 En **Malla → Importar aprobadas** o **Mi plan → Importar aprobadas**, elige un CSV
@@ -136,6 +146,10 @@ sus ejercicios o laboratorios. Si hay varias opciones compatibles, usa **Cambiar
 componentes** en **Tu selección**. El motor interpreta los vínculos publicados en
 «Agrupado con». Corrige los cruces y revisa cualquier restricción pendiente antes
 de guardar.
+
+En **Generar**, busca por código o nombre. El filtro conserva las materias que
+ya marcaste. El contador suma los créditos fijos de las obligatorias y muestra
+hasta cuántos podrías alcanzar con las opcionales y prioritarias.
 
 Para pedir propuestas en **Generar** sigue estos pasos.
 
@@ -171,6 +185,22 @@ abrir un horario se muestran los cambios que afectan su validez. Si sigue siendo
 válido y corresponde al período actual, puedes **Duplicar** o **Editar en el
 constructor** para guardar otra versión. Un horario **Histórico** conserva los NRC
 de un catálogo anterior y queda fuera de la comparación.
+
+### Revisar el horario y copiar los NRC
+
+En **Pantalla completa**, alterna entre **Semana** y **Día**. Con **Colores**
+elige un tono por materia y pulsa **Listo**. La elección se aplica a los horarios
+de esa pestaña hasta que recargues la página o salgas.
+
+**Modo matrícula** permite copiar un NRC, los componentes de una materia con
+**Copiar grupo** o todos los NRC del horario. En **Separar con** elige saltos de
+línea, comas o espacios. Si el navegador bloquea el portapapeles, puedes copiar el texto
+manualmente.
+
+El botón requiere un horario válido del período actual con todos sus NRC
+identificados. Quedan fuera los históricos, las simulaciones y los horarios con
+secciones sin cupo en el corte. **Copiar los NRC no te inscribe.** Revisa las
+restricciones pendientes y confirma los vínculos y cupos en el sistema oficial.
 
 ### Compartir con otra persona
 
@@ -223,6 +253,11 @@ debo priorizar?» o «Compara mis horarios». Las preguntas personales requieren
 sesión. Gastón usa reglas, el catálogo y el progreso de la cuenta. Si hay varias
 carreras con el mismo nombre, indica el código. Revisa cada sugerencia antes de
 aplicarla. Puedes consultar la [guía del asistente](asistente.md).
+
+Para cambiar su aspecto, toca la imagen de Gastón dentro del chat o abre
+**Perfil → Personalizar a Gastón**. Elige **Clásico**, **Estudioso**, **Con música**
+o **Graduado** y pulsa **Aplicar**. La preferencia se guarda en este navegador.
+El ícono de la aplicación instalada permanece igual.
 
 Las notas de **Mi semestre** se guardan en tu cuenta. **Simular GPA** usa solo los valores locales de esa vista. Desde allí, «¿Cuál es mi GPA?» lee
 localmente los promedios visibles. Otras preguntas pueden viajar al servidor.

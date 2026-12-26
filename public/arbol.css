@@ -1,8 +1,8 @@
 /* Vista alternativa de la malla. Los conectores siguen la altura real de cada rama. */
 .vista-malla, #arbol-malla { --acento: var(--link, var(--red-dark)); }
 .vista-malla {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
-  width: min(100%, 360px); padding: 4px; border-radius: 14px; background: var(--info-soft);
+  display: grid; grid-template-columns: 1.36fr 1fr 1fr; gap: 4px;
+  width: min(100%, 400px); padding: 4px; border-radius: 14px; background: var(--info-soft);
 }
 .vista-malla button, #arbol-malla button {
   background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left;
@@ -88,4 +88,23 @@
   .vista-malla { width: 100%; margin-bottom: 12px; }
   #arbol-malla { --sangria: 16px; }
   #arbol-malla [data-detalle-arbol], .arb-info { padding: 10px 12px; }
+}
+
+@media (max-width: 720px) {
+  .card:has(#buscar-malla) :is(h1 + .muted, .leyenda) { display: none; }
+  #app .card:has(#buscar-malla) .chips { gap: 5px; }
+  #app .card:has(#buscar-malla) .chip { padding: 5px 8px; }
+  .vista-malla button { font-size: 13px; gap: 4px; }
+  .card:has(#buscar-malla) .filtros { margin-block: 10px 0; }
+  #app .card:has(#buscar-malla) .field { gap: 2px; }
+  #conteo-malla:empty { margin: 0; }
+}
+@media (min-width: 360px) and (max-width: 720px) {
+  #app .card:has(#buscar-malla) .chips { grid-template-columns: .74fr 1.1fr 1.1fr 1.1fr; }
+  #app .card:has(#buscar-malla) .chip {
+    flex-direction: column; justify-content: center; padding: 5px 1px; font-size: 12px; gap: 1px;
+  }
+}
+@media (max-width: 359px) {
+  .vista-malla svg { display: none; }
 }

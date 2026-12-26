@@ -6,8 +6,14 @@ Abre **Mi semestre** desde el panel. Los datos de la cuenta son privados y corre
 
 1. Pulsa **Nueva actividad** y elige tarea, entrega, examen o evento. Escribe un título, una fecha y una hora de Quito. La materia es opcional para un recordatorio personal.
 2. Para evaluaciones elige el código de la materia o escribe su nombre. Usa el mismo identificador en todos sus registros. Añade el peso porcentual y deja la nota vacía mientras no la conozcas.
-3. Filtra por materia o por estado. El panel muestra hasta tres pendientes por orden de vencimiento y el avance de lunes a domingo. El contador de atrasos incluye pendientes de semanas anteriores.
+3. Filtra por materia o por estado. Desde **Panel → Abrir agenda** puedes volver a la lista completa.
 4. En **Calendario** usa las flechas para cambiar de mes, selecciona el día y añade una actividad con esa fecha. El contador diario respeta los filtros. Pulsa el círculo junto al título para completar o reabrir una actividad. En **Editar** puedes corregirla o eliminarla tras confirmar.
+
+### Tu día en el panel
+
+**Panel** usa la hora de Quito. Muestra hasta tres pendientes de hoy y dos próximos exámenes. Un examen de hoy aparece una sola vez. **Otras fechas** muestra un pendiente, o hasta tres si los dos primeros grupos están vacíos. Despliega cada grupo para ver el resto.
+
+El avance semanal cuenta las actividades completadas de lunes a domingo. El total de atrasos incluye pendientes de semanas anteriores.
 
 ### Recordatorios personales
 
