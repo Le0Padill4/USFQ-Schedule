@@ -45,3 +45,14 @@ El E2E requiere las variables `USFQ_WEB_URL` del backend de pruebas HTTPS en loo
 - Pasaron las 10 pruebas de Node, también con `TZ=Pacific/Kiritimati` y `TZ=America/Los_Angeles`.
 - El E2E pasó en Chromium con FastAPI y PostgreSQL sintéticos. Verificó la visita temporal, la persistencia en la cuenta, la descarga con alarma, la edición concurrente desde dos pestañas y la elección entre dos horarios. Para comparar horarios se fijó el reloj del navegador al lunes 11 de enero de 2027 a las 07:30 de Quito.
 - En las cinco vistas probadas se revisaron 320 y 768 px en tema oscuro, 375 y 1280 px en tema claro. Las 20 combinaciones terminaron sin infracciones automáticas detectadas por axe-core ni desborde horizontal del documento. Quedan fuera de este resultado los lectores de pantalla, los dispositivos físicos y los clientes externos de calendario.
+
+### Uso en el teléfono
+
+Con la sesión abierta o durante una visita, **Más** abre las vistas secundarias. Toca
+**Mi semestre** para cambiar de vista, pulsa Escape para volver al botón o toca fuera
+del menú para cerrarlo. En el panel, **Fechas académicas** permite copiar la suscripción
+al calendario regular. Esta URL pública no incluye eventos que hayas registrado.
+
+El recorrido táctil de `tests/e2e/test_movil_v4.py` se comprobó con Chromium y WebKit sobre la
+API local en HTTPS. Se corrigió el cierre prematuro del menú al perder el foco en WebKit.
+La transferencia con reintentos y la comparación con revocación se probaron también en ambos motores.

@@ -9,7 +9,15 @@ const iconos = {
 function icono(r) {
   return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="' + iconos[r] + '"/></svg>';
 }
+// En WebKit un toque en otro enlace puede quitar el foco sin indicar un destino.
+// Cerrar en ese momento ocultaría el enlace antes del clic que debe activarlo.
+function cerrarDesdeFuera(evento) {
+  const boton = document.querySelector('#nav-mas[aria-expanded="true"]');
+  if (boton && !boton.closest("nav").contains(evento.target)) boton.setAttribute("aria-expanded", "false");
+}
 export function pintarNavegacion(nav, enlaces, ruta) {
+  document.addEventListener("pointerdown", cerrarDesdeFuera, true);
+  document.addEventListener("focusin", cerrarDesdeFuera, true);
   const actual = ruta.split("?")[0];
   const enlace = ([r, t]) => '<a href="#' + r + '"' + (actual === r ? ' aria-current="page"' : '') + '>' +
     (iconos[r] ? icono(r) : '') + '<span>' + t + '</span></a>';
@@ -30,9 +38,6 @@ export function pintarNavegacion(nav, enlaces, ruta) {
       boton.setAttribute("aria-expanded", "false");
       boton.focus();
     }
-  };
-  nav.onfocusout = (e) => {
-    if (!nav.contains(e.relatedTarget)) boton.setAttribute("aria-expanded", "false");
   };
   nav.onclick = (e) => {
     if (e.target.closest("a") && abierto()) {

@@ -26,8 +26,8 @@ export function agenda(periodo) {
       <p>Se incluyen solo las seis fechas públicas del semestre regular. Tus horarios y actividades se mantienen privados.</p>
       <label class="field">URL de suscripción para tu calendario
         <input id="grado-url" readonly value="https://usfq-schedule.vercel.app/grado-202620.ics"></label>
-      <div class="row"><button class="btn btn-ghost btn-sm" type="button" id="copiar-grado">Copiar URL</button>
-        <a href="webcal://usfq-schedule.vercel.app/grado-202620.ics">Abrir en mi calendario</a></div>
+      <div class="row"><button class="btn btn-ghost btn-sm" type="button" id="copiar-grado" aria-label="Copiar URL del calendario de grado">Copiar URL</button>
+        <a aria-label="Abrir en mi calendario las fechas públicas de grado" href="webcal://usfq-schedule.vercel.app/grado-202620.ics">Abrir en mi calendario</a></div>
       <p class="small muted">Pega la URL en la opción de suscripción de tu calendario. La aplicación que uses decide
         cuándo actualizarla. Si ya importaste el archivo, revisa posibles duplicados.</p>
       <span id="grado-estado" role="status"></span>

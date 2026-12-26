@@ -47,3 +47,9 @@ Característica: Organizar el semestre con datos propios
     Entonces se conservan los caracteres visibles y los emojis compuestos
     Y los separadores de palabras se normalizan antes de guardar
     Y la secuencia de las futuras exportaciones de calendario no retrocede
+
+  Escenario: Abrir el semestre al tocar un enlace secundario del teléfono
+    Dada una visita con la barra de navegación inferior
+    Cuando toco Más y después Mi semestre
+    Entonces se abre la agenda aunque el navegador quite el foco al primer enlace
+    Y al tocar fuera del menú se cierra sin cambiar la ruta
