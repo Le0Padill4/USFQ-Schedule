@@ -5,13 +5,13 @@ import { nuevaVisita, copiarVisita, horariosPendientes } from "../public/js/visi
 const horario = { nombre: "Opción", origen: "generado", periodo: "202620", nrcs: ["21", "22"] };
 
 test("la copia privada excluye campos de cuenta, identificadores y puntajes", async () => {
-  const visita = nuevaVisita(async () => ({ valido: true }));
+  const visita = nuevaVisita(async () => ({ valido: true, problemas: [] }));
   await visita.guardarPerfil({ carrera: "1CMP", nickname: "Temporal", ingles_exonerado: 2 });
-  await visita.guardarHorario({ ...horario, puntaje: 1, comprobante_puntaje: "ejemplo", simulacion: true });
+  await visita.guardarHorario({ ...horario, puntaje: 1, comprobante_puntaje: "ejemplo" });
   const datos = visita.copia();
   assert.equal(datos.perfil.ingles_exonerado, 2);
   assert.ok(!("nickname" in datos.perfil));
-  assert.deepEqual(datos.horarios, [{ ...horario, simulacion: true }]);
+  assert.deepEqual(datos.horarios, [horario]);
   datos.horarios[0].nrcs.pop();
   assert.equal(visita.copia().horarios[0].nrcs.length, 2);
 });
@@ -30,4 +30,19 @@ test("la verificación detecta una respuesta incompleta del perfil antes de guar
     return { carrera: "1MAC" };
   }), /perfil/);
   assert.deepEqual(llamadas, [["PATCH", "profile"], ["GET", "profile"]]);
+});
+
+test("mantiene la marca de simulación al transferir el horario sin puntaje", async () => {
+  const perfil = { carrera: "1CMP" };
+  const horarios = [{ ...horario, simulacion: true }];
+  const estado = { datos: { perfil, aprobadas: [], preferencias: {}, horarios } };
+  const guardados = [];
+  const cantidad = await copiarVisita(estado, async (metodo, recurso, valor) => {
+    if (recurso === "profile") return perfil;
+    if (recurso === "passed-courses") return { aprobadas: [] };
+    if (recurso === "schedules" && metodo === "POST") guardados.push(valor);
+    return guardados;
+  });
+  assert.equal(cantidad, 1);
+  assert.deepEqual(guardados, horarios);
 });

@@ -63,7 +63,7 @@ node --test tests/conservar_visita.mjs
 python tests/e2e/test_conservar_visita.py
 ```
 
-Se ejecutaron tres pruebas de Node.js y la prueba de navegador en Chromium con el adaptador
+Se ejecutaron cuatro pruebas de Node.js y la prueba de navegador en Chromium con el adaptador
 local y con FastAPI mediante HTTPS local, PostgreSQL 17 y el catálogo sintético de U4 de
 dos carreras y siete secciones. Para repetir esta última ejecución usa `USFQ_WEB_URL`
 en localhost y `USFQ_TEST_HTTPS=1` para el certificado de prueba. El flujo comprueba
