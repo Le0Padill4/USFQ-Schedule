@@ -3,7 +3,7 @@
 // - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
 // - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
-const VERSION = "usfq-schedule-v3.1";
+const VERSION = "usfq-schedule-v3.3";
 const ESTATICOS = [
   "movil.css", "js/navegacion.js", "plan-academico.css", "js/academico.js", "js/estudios.js", "js/visitante.js", "js/cobertura.js", "js/enlaces.js", "js/fechas.js", "estudiantes.css", "accesibilidad.css",
   "./", "index.html", "styles.css", "app.css", "tema-oscuro.css", "config.js", "manifest.webmanifest",

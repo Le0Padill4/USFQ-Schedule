@@ -213,3 +213,7 @@ Evita escribir credenciales, calificaciones o datos de otras personas en el chat
   la pantalla de inicio. La interfaz puede arrancar sin conexión. Vuelve a conectarte
   para consultar la oferta, calcular horarios o guardar cambios. La caché de la
   aplicación excluye las respuestas de la API.
+
+## Gastón 3.3
+
+Consulta la [guía de simulaciones](gaston_v33.md) para comparar cargas y explorar el efecto de aplazar o reprobar una materia.

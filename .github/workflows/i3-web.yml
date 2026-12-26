@@ -39,6 +39,7 @@ jobs:
       - name: Motor, historial, proyecciones y simulación multicarrera
         run: |
           node --test tests/estudios_v3.mjs
+          python tests/e2e/test_gaston_v33.py /tmp/capturas
           python tests/e2e/test_motor_v3.py /tmp/capturas
           python tests/e2e/test_estudios_v3.py /tmp/capturas
       - name: Generador B3 (hora de salida, sugerencia aceptada por clic, resumen, diversidad, cancelación)
