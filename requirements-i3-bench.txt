@@ -1,1 +1,2 @@
-matplotlib>=3.8
+# Solo PNG locales de benchmarks. MIT, sin dependencia de Pillow.
+resvg-py==0.6.0

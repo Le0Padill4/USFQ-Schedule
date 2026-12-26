@@ -14,7 +14,7 @@ generacion; N resultados en Top-K).
 
 ## Comandos
 
-Desde la raiz del repositorio (solo `matplotlib` es una dependencia, y solo para los graficos):
+Desde la raiz del repositorio (solo `resvg-py` es una dependencia, y solo para los graficos):
 
 ```text
 pip install -r requirements-i3-bench.txt
