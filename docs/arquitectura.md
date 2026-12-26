@@ -19,7 +19,7 @@ flowchart TB
     SA[ServicioAcademico: services/academico.py<br/>elegibilidad, vínculos, restricciones, generación]
     AS[Gastón: services/asistente/<br/>reglas, FAQ BM25, contexto ligero,<br/>guía de carreras y planificador]
     DOM[Dominio: domain/<br/>grafo curricular, AVL, índice NRC, CSP + B&B, heap Top-K]
-    MCP[Servidor MCP: servidor_mcp/<br/>stdio, 8 herramientas de solo lectura]
+    MCP[Servidor MCP: servidor_mcp/<br/>stdio, 12 herramientas de solo lectura]
   end
   subgraph Datos
     REPO[CatalogRepository: persistence/repository.py]
@@ -112,7 +112,9 @@ El enrutador (`RUTAS` y el evento `hashchange`) elige la vista. A diferencia de 
 | Flujo y documentación | #70 | Pruebas, docs | E2E del flujo completo e informe consolidado ([`entrega/evolucion_integral_2026-12.md`](entrega/evolucion_integral_2026-12.md)) |
 
 Lo que se mantuvo:
-- **Datos y contexto:** la API, Gastón y el MCP leen el mismo snapshot, y el contexto personal sale solo de la sesión.
+- **Datos y contexto:** la API, Gastón y el MCP leen el mismo snapshot, y el contexto personal de la web sale solo de la sesión.
+  El MCP usa perfiles sintéticos por defecto. Un proceso stdio dedicado admite un [resumen local
+  voluntario](mcp.md#resumen-personal-voluntario-en-un-proceso-dedicado) sin consultar las tablas de usuarios.
 - **Escritura del catálogo:** solo la hace el importador.
 - **Sin servicios de pago:** no hay un modelo de lenguaje ni otros servicios de pago.
 

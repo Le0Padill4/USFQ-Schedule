@@ -120,7 +120,9 @@ class ProtocoloStdio(unittest.TestCase):
                 self.assertFalse(t.annotations.destructive_hint)
                 self.assertEqual(t.output_schema["type"], "object")
 
-    def test_03_las_ocho_herramientas_y_equivalencia(self):
+    def test_03_herramientas_y_equivalencia(self):
+        self.assertEqual(set(INVOCACIONES), set(NOMBRES))
+
         async def fn(c):
             return {n: await c.call_tool(n, a) for n, a in INVOCACIONES.items()}
         resultados = self.sesion(fn)
@@ -236,13 +238,18 @@ def _puerto_libre() -> int:
 
 class ProgresoLocal(unittest.TestCase):
     def test_archivo_minimo_autorizado_no_admite_otro_perfil(self):
-        async def sesion(ruta):
+        async def sesion(ruta, *, version_vigente):
             p = StdioServerParameters(command=sys.executable, args=["-m", "servidor_mcp", "--progreso-local", ruta],
                                       cwd=str(RAIZ), env=entorno_servidor())
             async with Client(p) as c:
                 for t in (await c.list_tools()).tools:
                     self.assertNotIn("perfil", t.input_schema["properties"])
                 r = await c.call_tool("get_progress", {})
+                if not version_vigente:
+                    self.assertTrue(r.is_error)
+                    self.assertIn("CURRICULUM_MISMATCH", r.content[0].text)
+                    self.assertNotIn("version-no-publicada", r.content[0].text)
+                    return
                 self.assertFalse(r.is_error)
                 self.assertEqual(r.structured_content["materias"]["aprobadas"], 1)
                 for args in ({"perfil": PERFIL}, {"ruta": "otro"}, {"usuario": "otro"}):
@@ -255,7 +262,11 @@ class ProgresoLocal(unittest.TestCase):
             archivo.write_text(json.dumps({"carrera": "1CMP", "aprobadas": ["CMP 1001"], "autorizar_mcp": True,
                                            "version": ServicioAcademico().malla("1CMP")["version"]}))
             archivo.chmod(0o600)
-            correr(sesion(str(archivo)))
+            correr(sesion(str(archivo), version_vigente=True))
+            datos = json.loads(archivo.read_text())
+            datos["version"] = "version-no-publicada"
+            archivo.write_text(json.dumps(datos))
+            correr(sesion(str(archivo), version_vigente=False))
 
     def test_no_admite_archivos_compartidos_o_exportaciones_completas(self):
         from servidor_mcp.perfil import leer_progreso
@@ -268,6 +279,10 @@ class ProgresoLocal(unittest.TestCase):
                 leer_progreso(archivo)
             archivo.chmod(0o600)
             self.assertEqual(leer_progreso(archivo), datos)
+            enlace = Path(carpeta) / "enlace.json"
+            enlace.symlink_to(archivo)
+            with self.assertRaises(OSError):
+                leer_progreso(enlace)
             for extra in ({"usuario": "otro"}, {"autorizar_mcp": False}, {"aprobadas": ["X" * 20000]}):
                 archivo.write_text(json.dumps({**datos, **extra}))
                 with self.assertRaises(ValueError):

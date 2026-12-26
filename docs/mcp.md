@@ -255,6 +255,20 @@ Ninguna de estas configuraciones se probó en este entorno **con un agente propi
 - conformidad: 5/5 pruebas (17 casos);
 - concurrencia: 5/5 pruebas, estables en 5 ejecuciones.
 
+### Verificación local v3
+
+El 26 de diciembre de 2026 se ejecutaron las 17 pruebas de protocolo y 5 de concurrencia
+sobre PostgreSQL 16 efímero, con conexión local por socket, migraciones hasta `0008_enlaces_actividad` y 631 NRC sintéticos.
+Se aplicó dos veces el script del rol y se ejecutó como `usfq_mcp_lectura` con
+`USFQ_MCP_TEST_DATABASE_URL` configurada según [el flujo de CI](../.github/workflows/mcp.yml).
+Las 22 pruebas pasaron sin omisiones. La comprobación local cubre stdio, HTTP de pruebas, esquemas,
+autorización del resumen local, rechazo del cambio de perfil y aislamiento del rol.
+No acredita un cliente externo específico, la imagen Docker ni un despliegue remoto.
+
+```bash
+python -m unittest -v tests/mcp/test_protocolo_mcp.py tests/mcp/test_concurrencia_mcp.py
+```
+
 **Verificación final v1.0** (3 de diciembre de 2026, rama `release/v1.0`, que incluye #61 en `1bf66c8`):
 
 | Comprobación | Resultado |

@@ -4,7 +4,7 @@
 > - [`api.md`](api.md): rutas REST de FastAPI, con cuerpos, límites y errores;
 > - [`contratos_paa.md`](contratos_paa.md): contrato web/API acordado entre I1 e I2 en PAA;
 > - [`contratos_asistente.md`](contratos_asistente.md): Gastón, incluido el campo `conversacion`;
-> - [`mcp.md`](mcp.md): las 8 herramientas MCP y sus esquemas;
+> - [`mcp.md`](mcp.md): las 12 herramientas MCP y sus esquemas;
 > - [`u2_importacion.md`](u2_importacion.md): formato y validaciones del importador, y los modos `synthetic` y `authorized`.
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
