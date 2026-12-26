@@ -17,7 +17,7 @@ Importa el archivo en un calendario de confianza y revisa sus ajustes de notific
 
 ## Notas y asistencia
 
-En **Notas y asistencia**, elige una materia y abre **Fijar metas**. Introduce tus dos metas sobre 100 según el programa del curso. Son criterios personales y admiten dos decimales. Una actividad completada puede seguir sin nota. Un cero registrado sí se calcula.
+En **Notas y asistencia**, elige una materia y abre **Fijar metas**. Introduce tus dos metas sobre 100 según el programa del curso. Son criterios personales y admiten dos decimales. Al escribir tu meta de nota, la vista previa recalcula el promedio necesario antes de guardar. Una actividad completada puede seguir sin nota. Un cero registrado sí se calcula.
 
 Cada evaluación aporta su nota multiplicada por su peso y dividida para 100. La suma de contribuciones son los puntos acumulados. El promedio calificado usa solo el peso que ya tiene nota. El promedio necesario distribuye la diferencia hasta la meta entre el porcentaje restante y se redondea hacia arriba a la centésima. Por ejemplo, un 80 con peso del 40 % aporta 32 puntos. Para llegar a 85 hace falta un promedio de 88,34 en el 60 % restante. El cálculo distingue metas ya cubiertas, inalcanzables y evaluaciones cerradas. Si falta asignar peso, supone que el total final será del 100 % y avisa de ello. Revisa por separado requisitos mínimos de exámenes y reglas especiales del curso.
 
@@ -38,4 +38,10 @@ node --test tests/semestre_v4.mjs tests/proxima_clase_v4.mjs
 python tests/e2e/test_semestre_v4.py /tmp/semestre-capturas
 ```
 
-El E2E requiere las variables `USFQ_WEB_URL` del backend de pruebas HTTPS en loopback con catálogo sintético y `AXE_CORE_JS` de axe-core 4.14.1 instalado en pruebas. El análisis de Chromium cubre el editor, la agenda, el calendario y el seguimiento por materia. Una ejecución sin infracciones automáticas no acredita conformidad completa con WCAG.
+El E2E requiere las variables `USFQ_WEB_URL` del backend de pruebas HTTPS en loopback con catálogo sintético y `AXE_CORE_JS` de axe-core 4.14.1 instalado en pruebas. El análisis de Chromium cubre el editor, la agenda, el calendario, el seguimiento por materia y la próxima clase con dos horarios alternativos. Una ejecución sin infracciones automáticas no acredita conformidad completa con WCAG.
+
+### Comprobación local del 26 de diciembre de 2026
+
+- Pasaron las 10 pruebas de Node, también con `TZ=Pacific/Kiritimati` y `TZ=America/Los_Angeles`.
+- El E2E pasó en Chromium con FastAPI y PostgreSQL sintéticos. Verificó la visita temporal, la persistencia en la cuenta, la descarga con alarma, la edición concurrente desde dos pestañas y la elección entre dos horarios. Para comparar horarios se fijó el reloj del navegador al lunes 11 de enero de 2027 a las 07:30 de Quito.
+- En las cinco vistas probadas se revisaron 320 y 768 px en tema oscuro, 375 y 1280 px en tema claro. Las 20 combinaciones terminaron sin infracciones automáticas detectadas por axe-core ni desborde horizontal del documento. Quedan fuera de este resultado los lectores de pantalla, los dispositivos físicos y los clientes externos de calendario.
