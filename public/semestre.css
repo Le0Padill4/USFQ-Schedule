@@ -93,7 +93,7 @@
 .sm-editor::backdrop { background: rgb(0 0 0 / .5); }
 .sm-editor fieldset { margin: var(--s-4) 0 0; padding: 0; border: none; min-inline-size: 0; }
 .sm-editor fieldset:not([hidden]) { display: grid; gap: var(--s-3); }
-.sm-par { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s-3); }
+.sm-par { display: grid; align-items: end; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s-3); }
 .sm-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
 .sm-acciones [data-borrar] { margin-right: auto; }
 .semestre [role=alert]:not(:empty) { background: var(--warn-soft); color: var(--warn); padding: var(--s-3);
@@ -121,8 +121,12 @@
   .sm-actividad { font-size: var(--fs-md); }
   .sm-editor input, .sm-editor select { font-size: var(--fs-base) !important; }
 }
-@media (max-width: 420px) {
+#sm-calculo:empty { display: none; }
+#sm-calculo { padding: var(--s-3); background: var(--bg); border-left: 3px solid var(--red); }
+@media (max-width: 370px) {
   .sm-par { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 420px) {
   .sm-semana { padding-inline: var(--s-3); }
   .sm-semana h2, .sm-mes h2 { font-size: 17px; }
   .sm-dias { gap: 2px; }

@@ -120,7 +120,7 @@ function detalleNota(r, meta) {
 }
 
 function rendimiento(datos, codigo) {
-  const eventos = datos.eventos.filter(e => e.materia === codigo).sort(porFecha);
+  const eventos = codigo ? datos.eventos.filter(e => e.materia === codigo).sort(porFecha) : [];
   const clases = datos.asistencias.filter(a => a.materia === codigo).sort((a,b) => b.fecha.localeCompare(a.fecha));
   const meta = datos.metas.find(m => m.materia === codigo);
   const nota = balance(eventos, meta?.objetivo);
@@ -170,7 +170,8 @@ function campos(tipo, previo, codigo, dia, materias) {
   if (tipo === "metas") return comun + `<div class="sm-par">
     <label class="field">Meta de nota / 100<input name="objetivo" ${numero} required value="${esc(previo?.objetivo ?? "")}"></label>
     <label class="field">Meta de asistencia (%)<input name="asistencia" ${numero} required value="${esc(previo?.asistencia ?? "")}"></label>
-    </div><p class="small muted">Define tus propias metas con ayuda del programa de la materia.</p>`;
+    </div><output id="sm-calculo"></output>
+    <p class="small muted">Define tus propias metas con ayuda del programa de la materia.</p>`;
   if (tipo === "asistencias") return comun + `<div class="sm-par">${fechaCampo}
     <label class="field">Registro<select name="estado">${elegir(estados, previo?.estado)}</select></label></div>`;
   return `<label class="field">Actividad<input name="titulo" required maxlength="100" value="${esc(previo?.titulo)}"
@@ -295,7 +296,8 @@ export async function vistaSemestre(app, {periodo, eleg, visitante, api}) {
     for (const m of eleg?.materias ?? []) if (!m.marcador) materias.set(m.codigo, m.nombre);
     const diaInicial = vista === "calendario" ? dia : fechaQuito();
     dialogo.innerHTML = `<form id="sm-form" autocomplete="off">
-      <h2 id="sm-editor-t">${previo ? "Editar" : "Registrar"} ${nombre}</h2>
+      <div class="row between"><h2 id="sm-editor-t">${previo ? "Editar" : "Registrar"} ${nombre}</h2>
+        <button type="button" class="btn btn-ghost btn-sm" data-cerrar-editor>Cerrar</button></div>
       <fieldset>${campos(tipo, previo, inicial, diaInicial, [...materias])}
         <div class="sm-acciones">${previo ? '<button type="button" data-borrar class="btn btn-ghost">Eliminar</button>' : ""}
           <button type="button" class="btn btn-ghost" data-cancelar>Cancelar</button>
@@ -305,7 +307,20 @@ export async function vistaSemestre(app, {periodo, eleg, visitante, api}) {
     const zona = $("#sm-form-error");
     dialogo.oncancel = ev => { if (guardando) ev.preventDefault(); };
     dialogo.showModal();
-    form.querySelector("[data-cancelar]").onclick = () => dialogo.close();
+    for (const b of form.querySelectorAll("[data-cancelar], [data-cerrar-editor]"))
+      b.onclick = () => { if (!guardando) dialogo.close(); };
+    if (tipo === "metas") {
+      const salida = $("#sm-calculo");
+      const meta = form.elements.objetivo;
+      const calcular = () => {
+        const codigoActual = materia(form.elements.materia.value);
+        if (!codigoActual || !meta.validity.valid) { salida.replaceChildren(); return; }
+        const r = balance(datos.eventos.filter(e => e.materia === codigoActual), meta.valueAsNumber);
+        salida.innerHTML = detalleNota(r, {objetivo:meta.valueAsNumber});
+      };
+      form.oninput = calcular;
+      calcular();
+    }
     if (previo) form.querySelector("[data-borrar]").onclick = () => {
       const anterior = form.querySelector("fieldset");
       anterior.hidden = true;
