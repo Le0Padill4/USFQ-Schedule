@@ -1,7 +1,7 @@
 // Cliente de la API (docs/contratos_paa.md). La sesión es una cookie HttpOnly de la API:
 // esta capa nunca ve ni guarda contraseñas o tokens. Solo conserva el token CSRF en memoria.
 
-import { nuevaVisita } from "./visitante.js";
+import { nuevaVisita, copiarVisita } from "./visitante.js";
 let visita = null;
 export const enVisita = () => visita !== null;
 export function iniciarVisita() {
@@ -25,14 +25,15 @@ export class ErrorApi extends Error {
 export const configurada = () => CONFIG.apiBase !== null && CONFIG.apiBase !== undefined;
 export const modo = () => CONFIG.modo || "produccion";
 
-async function pedir(metodo, ruta, cuerpo, { signal } = {}) {
+async function pedir(metodo, ruta, cuerpo, { signal, destino = null } = {}) {
   if (!configurada()) throw new ErrorApi(0, "NO_BACKEND", "El backend todavía no está configurado.");
-  const opciones = { method: metodo, credentials: enVisita() ? "omit" : "include", headers: { Accept: "application/json" }, signal };
+  const opciones = { method: metodo, credentials: enVisita() && !destino ? "omit" : "include", headers: { Accept: "application/json" }, signal };
   if (cuerpo !== undefined) {
     opciones.headers["Content-Type"] = "application/json";
     opciones.body = JSON.stringify(cuerpo);
   }
-  if (metodo !== "GET" && csrf) opciones.headers["X-CSRF-Token"] = csrf;
+  const token = destino ? destino.csrf : csrf;
+  if (metodo !== "GET" && token) opciones.headers["X-CSRF-Token"] = token;
   let r;
   try {
     r = await fetch(CONFIG.apiBase + ruta, opciones);
@@ -157,3 +158,58 @@ export const api = new Proxy(cuenta, {
     return async () => { throw new ErrorApi(403, "VISITA", "Inicia sesión para usar esta función."); };
   },
 });
+
+// La visita sigue aislada de las cookies durante toda la copia. Solo estas solicitudes
+// usan la sesión del alta y nunca se hace login en un usuario que ya existía.
+let transferencia = null;
+export const datosVisita = () => transferencia?.datos ?? visita.copia();
+export const estadoCopia = () => transferencia && ({
+  usuario: transferencia.usuario, activa: transferencia.activa, error: transferencia.error,
+  incompatibles: transferencia.incompatibles,
+});
+export function volverAVisita() {
+  if (!transferencia?.activa) transferencia = null;
+}
+
+export async function conservarVisita(registro, omitir = false) {
+  if (!visita || transferencia?.activa || Boolean(transferencia) === Boolean(registro)) {
+    throw new Error("Revisa el estado de la visita.");
+  }
+  const destino = transferencia ?? {
+    datos: visita.copia(), usuario: registro.usuario, incompatibles: [], registrada: false,
+  };
+  transferencia = destino;
+  destino.activa = true;
+  destino.error = "";
+  const solicitar = (metodo, ruta, cuerpo) => pedir(metodo, "/api/v1/" + ruta, cuerpo, { destino });
+  const comprobar = async () => {
+    const sesion = await solicitar("GET", "auth/session");
+    if (!sesion?.csrf || sesion.usuario !== destino.usuario || (destino.csrf && sesion.csrf !== destino.csrf)) {
+      throw new Error("La sesión ha cambiado. No podemos continuar con otra cuenta.");
+    }
+    return sesion;
+  };
+  try {
+    if (!destino.registrada) {
+      try {
+        await solicitar("GET", "auth/session");
+        throw new Error("Ya hay una sesión abierta en este navegador. Ciérrala antes de crear otra cuenta.");
+      } catch (e) { if (e.estado !== 401) throw e; }
+      const alta = await solicitar("POST", "auth/register", registro);
+      if (alta?.usuario !== destino.usuario) throw new Error("No se pudo verificar el registro.");
+      destino.registrada = true;
+    }
+    destino.csrf = (await comprobar()).csrf;
+    const copiados = await copiarVisita(destino,
+      (metodo, recurso, datos) => solicitar(metodo, "me/" + recurso, datos), omitir);
+    const sesion = await comprobar();
+    csrf = sesion.csrf;
+    visita = null;
+    transferencia = null;
+    return { sesion, copiados };
+  } catch (e) {
+    destino.error = e.message;
+    if (!destino.registrada) transferencia = null;
+    throw e;
+  } finally { destino.activa = false; }
+}

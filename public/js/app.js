@@ -3,7 +3,7 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
 import { agenda, conectarAgenda } from "./fechas.js";
-import { api, configurada, modo, enVisita, iniciarVisita } from "./api.js";
+import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
 import { seccionSeguridad, vistaPrivacidad, vistaRecuperar, vistaTerminos } from "./cuentas.js";
@@ -183,6 +183,7 @@ let revisionRuta = 0;
 let vistaPintada = null; // ruta cuya vista está completa en pantalla (null: cargando o error)
 async function enrutar() {
   const revision = ++revisionRuta;
+  if (estadoCopia() && location.hash !== "#/registro") return ir("/registro");
   const ruta = location.hash.replace(/^#/, "") || "/panel";
   const vista = RUTAS[ruta.split("?")[0]] || vistaPanel;
   const vigente = () => revision === revisionRuta && (location.hash.replace(/^#/, "") || "/panel") === ruta;
@@ -206,7 +207,7 @@ async function enrutar() {
     }
     const rutaBase = ruta.split("?")[0];
     if (!E.sesion && !PUBLICAS.has(rutaBase) && !LIBRES.has(rutaBase)) return ir("/entrar");
-    if (E.sesion && PUBLICAS.has(rutaBase)) return ir("/panel");
+    if (E.sesion && PUBLICAS.has(rutaBase) && !(enVisita() && ruta === "/registro")) return ir("/panel");
     if (E.sesion && !LIBRES.has(rutaBase)) {
       if (!E.perfil) await cargarPerfil();
       if (!vigente()) return;
@@ -231,7 +232,13 @@ async function enrutar() {
 window.addEventListener("hashchange", enrutar);
 
 function pintarCabecera(ruta) {
-  document.querySelector("#aviso-visita").hidden = !enVisita();
+  const aviso = document.querySelector("#aviso-visita");
+  aviso.hidden = !enVisita();
+  aviso.querySelector("#conservar-visita")?.remove();
+  if (enVisita() && E.perfil?.onboarding_completo && ruta !== "/registro") {
+    aviso.insertAdjacentHTML("beforeend",
+      ' <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost">Crear cuenta y conservar</a>');
+  }
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
@@ -249,6 +256,7 @@ function pintarCabecera(ruta) {
 }
 
 async function salir() {
+  if (estadoCopia()) { toast("Termina la copia o vuelve a la visita antes de salir.", "error"); return; }
   await api.salir();
   window.dispatchEvent(new Event("usfq:salir"));
   Object.assign(E, { sesion: null, perfil: null, admin: false, malla: null, eleg: null, progreso: null, oferta: null,
@@ -310,7 +318,61 @@ function vistaEntrar() {
   });
 }
 
+window.addEventListener("beforeunload", (ev) => {
+  if (estadoCopia()) { ev.preventDefault(); ev.returnValue = true; }
+});
+
+function descargarVisita() {
+  descargar("visita-privada.json", JSON.stringify(datosVisita(), null, 2), "application/json");
+}
+
+async function transferir(registro, omitir = false) {
+  const promesa = conservarVisita(registro, omitir);
+  vistaRegistro();
+  try {
+    const { sesion, copiados } = await promesa;
+    window.dispatchEvent(new Event("usfq:salir"));
+    Object.assign(E, { malla: null, progreso: null, eleg: null, seleccion: [], generados: null, ultimaValidacion: null });
+    toast(`Cuenta creada. Progreso verificado y horarios guardados: ${copiados}.`);
+    entrarConSesion(sesion);
+  } catch (e) {
+    vistaRegistro();
+    const error = app.querySelector("#f-reg .form-error");
+    if (error) error.textContent = e.message + " La visita sigue disponible. Si se interrumpió el registro, comprueba tu cuenta antes de repetirlo.";
+  }
+}
+
+function vistaCopia({ usuario, activa, error, incompatibles }) {
+  app.innerHTML = `<section class="auth card hero"><h1>Conservar mi visita</h1>
+    ${activa ? cargando("Comprobando tu cuenta y guardando los datos…") : `
+    <p>Se creó la cuenta <b>${esc(usuario)}</b>. La copia quedó incompleta. No recargues la pestaña.</p>
+    <p role="alert" class="form-error">${esc(error)}</p>
+    ${incompatibles.length ? `<h2>Horarios sin guardar</h2><ul>${incompatibles.map((h) =>
+      `<li>${esc(h.nombre)} · NRC ${esc(h.nrcs.join(", "))}</li>`).join("")}</ul>` : ""}
+    <p>Los datos ya copiados siguen en la cuenta. Puedes guardar una copia privada de la visita para consultar los pendientes.</p>
+    <div class="row"><button id="reintentar-copia" class="btn btn-red">Reintentar copia</button>
+      <button id="descargar-visita" class="btn btn-ghost">Descargar visita privada</button>
+      ${incompatibles.length ? '<button class="btn btn-ghost" id="omitir-copia">Omitir horarios incompatibles</button>' : ""}
+      <button id="volver-visita" class="btn btn-ghost">Volver a la visita</button></div>`}</section>`;
+  app.querySelector("#reintentar-copia")?.addEventListener("click", () => transferir());
+  app.querySelector("#descargar-visita")?.addEventListener("click", descargarVisita);
+  app.querySelector("#omitir-copia")?.addEventListener("click", async () => {
+    if (await confirmar("Los horarios de la lista no se conservarán. ¿Terminar la copia?", "Omitir y terminar")) {
+      transferir(undefined, true);
+    }
+  });
+  app.querySelector("#volver-visita")?.addEventListener("click", async () => {
+    if (await confirmar("Se cancela el reintento. La cuenta nueva y sus datos ya copiados se conservan. La visita continuará solo en esta pestaña.")) {
+      volverAVisita();
+      ir("/panel");
+    }
+  });
+}
+
 function vistaRegistro() {
+  const estado = estadoCopia();
+  if (estado) return vistaCopia(estado);
+  const visita = enVisita() && datosVisita();
   app.innerHTML = `<section class="auth card hero">
     <img class="hero-logo" src="assets/logo-usfq.png" alt="USFQ">
     <h1>${t("reg.titulo")}</h1>
@@ -324,17 +386,30 @@ function vistaRegistro() {
       <label class="field">${t("campo.clave2")}<input name="password2" type="password" autocomplete="new-password" required></label>
       <div class="form-error" role="alert"></div>
       <p class="small muted">${t("reg.acepta")}</p>
-      <button class="btn btn-red" type="submit">${t("reg.boton")}</button>
+      ${visita ? `<p id="resumen-visita">${esc(visita.perfil.carrera)} · ${visita.aprobadas.length} aprobadas ·
+        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.</p>
+        <label class="check"><input id="aceptar-copia" type="checkbox"> Quiero guardar estos datos en mi cuenta nueva</label>` : ""}
+      <button class="btn btn-red" type="submit" ${visita ? "disabled" : ""}>${t("reg.boton")}</button>
     </form>
-    <p class="small">${t("reg.ya")} <a href="#/entrar">${t("reg.entrar")}</a></p>
+    ${visita ? `<div class="row"><a href="#/panel" id="volver-visita">Volver a la visita</a>
+      <button class="btn btn-ghost btn-sm" id="descargar-visita">Descargar visita privada</button></div>`
+      : `<p class="small">${t("reg.ya")} <a href="#/entrar">${t("reg.entrar")}</a></p>`}
   </section>`;
   const f = app.querySelector("#f-reg");
+  const aceptar = f.querySelector("#aceptar-copia");
+  aceptar?.addEventListener("change", () => { f.querySelector("button").disabled = !aceptar.checked; });
+  app.querySelector("#descargar-visita")?.addEventListener("click", descargarVisita);
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const d = new FormData(f);
     const err = f.querySelector(".form-error");
     err.textContent = "";
     if (d.get("password") !== d.get("password2")) { err.textContent = t("reg.no_coinciden"); return; }
+    if (visita) {
+      if (!aceptar.checked || !f.reportValidity()) return;
+      return transferir({ usuario: d.get("usuario").trim().toLowerCase(), nickname: d.get("nickname").trim(),
+        password: d.get("password") });
+    }
     f.querySelector("button").disabled = true;
     try {
       E.sesion = await api.registrar(String(d.get("usuario")).trim().toLowerCase(), String(d.get("password")),

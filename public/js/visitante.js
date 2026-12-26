@@ -15,6 +15,16 @@ export function nuevaVisita(pedir) {
     return { aprobadas: [...aprobadas], equivalencias: {} };
   };
   return {
+    // Una copia sin credenciales, identificadores, puntajes ni campos del formulario de registro.
+    copia() {
+      const { carrera, nivel, ingles_exonerado, exoneracion_posgrado } = datos;
+      return {
+        perfil: { carrera, nivel, ingles_exonerado, exoneracion_posgrado, onboarding_completo: true },
+        aprobadas: [...aprobadas], preferencias: structuredClone(preferencias),
+        horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion }) =>
+          ({ nombre: nombre.trim(), origen, periodo, nrcs: [...nrcs], ...(simulacion ? { simulacion: true } : {}) })),
+      };
+    },
     sesion: async () => ({ usuario: "visitante", nickname: datos.nickname, visitante: true }),
     perfil: async () => ({ ...datos }),
     guardarPerfil: async (cambios) => {
@@ -57,4 +67,70 @@ export function nuevaVisita(pedir) {
     },
     borrarHorario: async (id) => horarios.delete(id),
   };
+}
+
+// Los horarios guardados pueden tener el mismo nombre e incluso los mismos NRC.
+// Consumir una coincidencia por entrada mantiene la multiplicidad al reintentar.
+export function horariosPendientes(origen, guardados) {
+  const firma = (h) => JSON.stringify([h.periodo, h.nombre, h.origen, [...h.nrcs].map(String).sort(), Boolean(h.simulacion)]);
+  const disponibles = guardados.map(firma);
+  return origen.filter((h) => {
+    const indice = disponibles.indexOf(firma(h));
+    if (indice < 0) return true;
+    disponibles.splice(indice, 1);
+    return false;
+  });
+}
+
+function contiene(real, esperado) {
+  if (esperado === null || typeof esperado !== "object") return real === esperado;
+  if (!real || typeof real !== "object") return false;
+  if (Array.isArray(esperado) && (!Array.isArray(real) || real.length !== esperado.length)) return false;
+  return Object.entries(esperado).every(([k, v]) => contiene(real[k], v));
+}
+
+// Solo opera con el canal autenticado de la cuenta recién creada. La API vuelve a
+// validar las reglas antes de aceptar cada horario. Nunca se acredita el puntaje temporal.
+export async function copiarVisita(estado, enviar, omitir = false) {
+  const { perfil, aprobadas, preferencias, horarios } = estado.datos;
+  const leer = (recurso) => enviar("GET", recurso);
+  if (!estado.perfilListo) {
+    await enviar("PATCH", "profile", perfil);
+    estado.perfilListo = true;
+  }
+  if (!contiene(await leer("profile"), perfil)) throw new Error("Revisa el perfil de la cuenta nueva.");
+  if (aprobadas.length && !estado.progresoListo) {
+    await enviar("PATCH", "passed-courses", { carrera: perfil.carrera, aprobadas });
+    estado.progresoListo = true;
+  }
+  const progreso = await leer("passed-courses");
+  if (aprobadas.some((c) => !progreso.aprobadas.includes(c))) throw new Error("Faltan materias por confirmar.");
+  if (Object.keys(preferencias).length) {
+    if (!estado.preferenciasListas) {
+      await enviar("PUT", "preferences", preferencias);
+      estado.preferenciasListas = true;
+    }
+    if (!contiene(await leer("preferences"), preferencias)) throw new Error("Revisa las preferencias de la cuenta nueva.");
+  }
+  if (horarios.length) {
+    const faltantes = async () => horariosPendientes(horarios, await leer("schedules"));
+    const pendientes = await faltantes();
+    if (!omitir) {
+      estado.incompatibles = [];
+      for (const h of pendientes) {
+        try { await enviar("POST", "schedules", h); }
+        catch (e) {
+          if (e.estado !== 422 && e.codigo !== "INVALID_SCHEDULE") throw e;
+          estado.incompatibles.push(h);
+        }
+      }
+    }
+    const restantes = await faltantes();
+    if (horariosPendientes(restantes, estado.incompatibles).length) {
+      throw new Error("Faltan horarios por confirmar. Vuelve a intentarlo.");
+    }
+    if (restantes.length && !omitir) throw new Error("Revisa los horarios que el catálogo actual no permite guardar.");
+    return horarios.length - restantes.length;
+  }
+  return 0;
 }
