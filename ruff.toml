@@ -4,6 +4,8 @@
 line-length = 120
 target-version = "py311"
 include = [
+    "api/actividad.py", "api/compartir.py", "api/visitante.py", "integration_tests/test_plataforma_v3.py",
+    "persistence/migrations/versions/0008_enlaces_actividad.py",
     "services/**/*.py",
     "scripts/dev/*.py",
     "scripts/oferta/*.py",

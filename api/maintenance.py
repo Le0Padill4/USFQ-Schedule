@@ -4,6 +4,9 @@ from sqlalchemy import create_engine, text
 
 def purge_expired(engine):
     with engine.begin() as c:
+        if c.execute(text("SELECT to_regclass('schedule_share') IS NOT NULL")).scalar_one():
+            c.execute(text("DELETE FROM schedule_share WHERE expires_at <= now()"))
+            c.execute(text("DELETE FROM daily_activity WHERE day < (now() AT TIME ZONE 'UTC')::date-29"))
         sessions=c.execute(text('DELETE FROM user_session WHERE expires_at < now()')).rowcount
         attempts=c.execute(text("DELETE FROM login_attempt WHERE attempted_at < now()-interval '24 hours'")).rowcount
     return sessions,attempts

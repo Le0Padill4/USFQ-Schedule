@@ -47,3 +47,10 @@ BEGIN
         GRANT EXECUTE ON FUNCTION usfq_publicar_snapshot(bigint, uuid), usfq_admin_fallos_importacion(uuid) TO usfq_api;
     END IF;
 END $$;
+
+DO $$
+BEGIN
+    IF to_regclass('schedule_share') IS NOT NULL THEN
+        GRANT SELECT, INSERT, UPDATE, DELETE ON schedule_share, daily_activity TO usfq_api;
+    END IF;
+END $$;

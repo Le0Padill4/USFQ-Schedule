@@ -18,7 +18,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from api.client_ip import client_ip
 from api import observabilidad as obs
-from api import seguridad_http
+from api import seguridad_http, actividad
+from starlette.concurrency import run_in_threadpool
 
 COOKIE='usfq_session'
 USERNAME=re.compile(r'^[a-z0-9._-]{3,40}$')
@@ -159,6 +160,8 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
             except Exception as exc:  # último recurso: sin detalles al cliente ni texto de la excepción en logs
                 obs.registrar('error_no_controlado',obs.logging.ERROR,id_solicitud=rid,ruta=obs.plantilla_ruta(request),excepcion=type(exc).__name__)
                 response=error('INTERNAL_ERROR',500)
+        if not read_only and (request.url.path in actividad.CLASES or response.status_code>=500):
+            await run_in_threadpool(actividad.contar,engine,request.url.path,response.status_code,reloj.ms)
         code=response.headers.get('X-Error-Code')
         if code: del response.headers['X-Error-Code']
         response.headers['Cache-Control']='no-store'

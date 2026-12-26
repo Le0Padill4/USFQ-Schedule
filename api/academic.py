@@ -196,9 +196,12 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     @router.post('/schedules/generate')
     def generate(body:Generation,request:Request):
         uid=identity(request,True); snap=snapshot(body.periodo); p,passed,eq,prefs=state_for(uid,snap)
+        rate_limit('generate:'+str(uid),5)
+        return generar(body,request,uid,snap,p,passed,eq,prefs)
+
+    def generar(body, request, uid, snap, p, passed, eq, prefs):
         values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
         pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) is not None}
-        rate_limit('generate:'+str(uid),5)
         if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
         reloj=obs.Cronometro()
         try:
@@ -207,7 +210,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
                 hora_entrada=body.hora_entrada,hora_salida=body.hora_salida,modo_horario=body.modo_horario,
                 modo_profesores=body.modo_profesores.model_dump() if body.modo_profesores else None,
                 diversidad=body.diversidad,tiempo_maximo_ms=body.tiempo_maximo_ms)
-            for result_schedule in result['horarios']:
+            for result_schedule in (result['horarios'] if uid is not None else ()):
                 result_schedule['comprobante_puntaje']=score_proof(uid,snap,result_schedule['nrcs'],result_schedule['puntaje'])
             obs.registrar('generacion',id_solicitud=getattr(request.state,'request_id',None),duracion_ms=reloj.ms,
                           metodo_busqueda=result['metodo'],resultado=result['estado'],horarios=len(result['horarios']),
@@ -319,4 +322,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     from api.admin import install_admin
     install_admin(router,engine=engine,identity=identity,rate_limit=rate_limit,funciones=app.state.funciones,
                   ApiFailure=ApiFailure,catalog_source=catalog_source,academic_term=academic_term)
+    from api import compartir, visitante
+    compartir.instalar(router,engine,identity,rate_limit,service,ApiFailure,catalog_source,vercel_proxy)
+    visitante.instalar(router,snapshot,service,rate_limit,generar,vercel_proxy)
     app.include_router(router)
