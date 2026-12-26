@@ -8,6 +8,7 @@ editar en el constructor (no modifica el guardado) → vista móvil sin desborde
 """
 from __future__ import annotations
 
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -61,6 +62,10 @@ def main() -> int:
             comp = page.locator(".comparacion")
             expect(comp.get_by_role("heading", name="Comparación")).to_be_visible()
             expect(comp.locator(".explicacion li").first).to_be_visible()
+            expect(comp.locator(".cmp-ventajas dt")).to_have_count(3)
+            for criterio in ("Días libres", "Huecos por semana", "Salida más tarde"):
+                fila = comp.locator("tr", has_text=criterio)
+                expect(fila.locator(".cmp-mejor").first).to_contain_text(re.compile("Mejor|Empate"))
             for fila in ("Créditos", "Días con clases", "Huecos por semana", "Docentes", "Días bloqueados libres"):
                 expect(comp.locator("th[scope=row]", has_text=fila)).to_be_visible()
             celdas = comp.locator("tr", has_text="Días bloqueados libres").locator("td .tag")
@@ -69,6 +74,7 @@ def main() -> int:
                 celdas.all_inner_texts()
             expect(comp.locator(".comparar-calendarios .week")).to_have_count(2)
             assert "comparar=" in page.url  # enlace compartible dentro de la sesión
+            expect(page.locator(".toast")).to_have_count(0, timeout=10000)
             page.screenshot(path=str(CAPTURAS / "comparador-escritorio.png"), full_page=True)
 
             # Duplicar y editar: el original no cambia.
@@ -92,6 +98,37 @@ def main() -> int:
             expect(page.locator(".comparacion")).to_be_visible()
             ancho = page.evaluate("document.documentElement.scrollWidth")
             assert ancho <= 375, f"la vista móvil desborda: {ancho}px"
+            expect(comp.locator(".cmp-ventajas")).to_be_visible()
+            assert comp.locator(".cmp-ventajas").evaluate("e => e.scrollWidth <= e.clientWidth")
+            expect(page.locator(".toast")).to_have_count(0, timeout=10000)
+            comp.locator(".cmp-ventajas").evaluate("e => e.scrollIntoView({block:'center', behavior:'instant'})")
+            comp.locator(".cmp-ventajas").screenshot(path=str(CAPTURAS / "comparador-movil-ventajas.png"))
+            # Casos deterministas, independientes del orden de los resultados del catálogo.
+            datos = page.evaluate("""async () => {
+              const {comparacionHtml} = await import("./js/comparar.js");
+              const hora = (dia, inicio, fin) => ({dia, inicio, fin});
+              const horario = (nombre, reuniones) => ({nombre, detalle: {secciones: [
+                {nrc: "12345", codigo: "MAT 1000", reuniones, docentes: []}]}});
+              const a = horario("Uno", [hora(0, "08:00", "09:00"), hora(0, "10:00", "11:00")]);
+              const b = horario("Dos", [hora(1, "08:00", "10:00"), hora(2, "08:00", "10:00")]);
+              const c = horario("Tres", [hora(2, "08:00", "11:00")]);
+              function leer(lista) {
+                const cont = document.createElement("div");
+                cont.innerHTML = comparacionHtml(lista, {});
+                return [...cont.querySelectorAll(".cmp-ventajas dd")].map(e => e.textContent);
+              }
+              const prueba = document.createElement("div");
+              prueba.innerHTML = comparacionHtml([a, b, c], {});
+              const diferencias = [...prueba.querySelectorAll(".cmp-delta")].map(e => e.textContent);
+              return [leer([a, b, c]), leer([a, horario("Sin datos", [])]), diferencias];
+            }""")
+            libres, huecos, salida = datos[0]
+            assert "Uno" in libres and "Tres" in libres and "Empate" in libres, libres
+            assert "Dos" in huecos and "Tres" in huecos and "Empate" in huecos, huecos
+            assert "Dos" in salida and "10:00" in salida and "Empate" not in salida, salida
+            assert len(datos[1]) == 3 and all("Sin datos" in x for x in datos[1])
+            # Dos pierde un día libre. Uno y Tres terminan una hora más tarde y Uno suma una hora de huecos.
+            assert datos[2] == ["1 día menos", "+60 min", "+60 min", "+60 min"], datos[2]
             nav.close()
         if errores:
             print("Errores de página:", errores)

@@ -58,7 +58,23 @@ function grafo(box, {malla, materias}) {
   box.innerHTML = `<h1>Mapa de prerrequisitos</h1>
     <p class="muted">Sigue las flechas para ver qué necesitas y qué materias dependen de la que selecciones.</p>
     <label class="field">Explorar materia<select id="grafo-materia">${opciones(materias)}</select></label>
-    <div id="grafo"></div>
+    <div class="ac-herramientas">
+      <div role="group" aria-label="Tamaño del mapa">
+        <button type="button" data-zoom-mapa="-20" aria-label="Alejar mapa" title="Alejar mapa">−</button>
+        <output id="grafo-escala" aria-label="Escala del mapa">100 %</output>
+        <button type="button" data-zoom-mapa="20" aria-label="Acercar mapa" title="Acercar mapa">+</button>
+        <button type="button" data-zoom-mapa="0" aria-label="Restaurar tamaño">Restaurar</button>
+      </div>
+      <div role="group" aria-label="Explorar conexiones">
+        <button type="button" data-ir="requisitos" aria-label="Ir a requisitos">Requisitos</button>
+        <button type="button" data-ir="centro" aria-label="Ir al centro del mapa">Centro</button>
+        <button type="button" data-ir="dependientes" aria-label="Ir a dependientes">Dependientes</button>
+      </div>
+    </div>
+    <p class="small muted ac-ayuda" id="grafo-ayuda">Usa ← y → para cambiar de grupo, ↑ y ↓ para recorrer las materias
+      y Enter para abrir una.</p>
+    <div id="grafo" data-zoom="100" role="group" aria-label="Relaciones entre materias"
+      aria-describedby="grafo-ayuda"></div>
     <h2>Ruta crítica pendiente</h2>
     ${ruta.length ? `<p class="small muted">Una cadena larga de requisitos obligatorios conocidos, sin contar alternativas.
       Puede cambiar al actualizar tu progreso.</p><div class="ac-ruta">${ruta.map(c =>
@@ -75,6 +91,40 @@ function grafo(box, {malla, materias}) {
     }).join("")}</div>${fuente(malla)}`;
   const selector = box.querySelector("#grafo-materia");
   const escena = box.querySelector("#grafo");
+  const escala = box.querySelector("#grafo-escala");
+  const saltos = box.querySelectorAll("[data-ir]");
+  const zoom = box.querySelectorAll("[data-zoom-mapa]");
+  function ajustar(paso) {
+    const valor = paso ? Math.max(80, Math.min(160, Number(escena.dataset.zoom) + paso)) : 100;
+    escena.dataset.zoom = String(valor);
+    escala.textContent = valor + " %";
+    for (const b of zoom) {
+      const delta = Number(b.dataset.zoomMapa);
+      const limite = (delta < 0 && valor === 80) || (delta > 0 && valor === 160);
+      if (limite && b === document.activeElement) box.querySelector('[data-zoom-mapa="0"]').focus();
+      b.disabled = limite;
+    }
+  }
+  for (const b of zoom) b.addEventListener("click", () => ajustar(Number(b.dataset.zoomMapa)));
+  const grupo = lado => [...escena.querySelectorAll('[data-lado="' + lado + '"] :is(button, #nodo-actual)')];
+  for (const b of saltos) b.addEventListener("click", () => grupo(b.dataset.ir)[0]?.focus());
+  escena.addEventListener("keydown", ev => {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const lado = ev.target.closest("[data-lado]")?.dataset.lado;
+    if (!lado) return;
+    const grupos = ["requisitos", "centro", "dependientes"].map(grupo).filter(g => g.length);
+    const i = grupos.findIndex(g => g.includes(ev.target));
+    if (i < 0) return;
+    const lista = grupos[i], j = lista.indexOf(ev.target);
+    const siguiente = {
+      ArrowLeft: grupos[i - 1]?.[0], ArrowRight: grupos[i + 1]?.[0],
+      ArrowUp: lista[j - 1], ArrowDown: lista[j + 1], Home: lista[0], End: lista.at(-1),
+    }[ev.key];
+    if (siguiente) {
+      ev.preventDefault();
+      siguiente.focus();
+    }
+  });
   const nodo = c => {
     const m = mapa.get(c);
     if (!m) return `<div class="ac-nodo">${esc(c)}<small>${c.includes(">=") ? "Condición" : "Fuera de la malla"}</small></div>`;
@@ -89,17 +139,18 @@ function grafo(box, {malla, materias}) {
     const previas = m.grupos?.map(g => g.map(nodo).join("<strong>o</strong>")).join("<strong>y</strong>");
     const minimas = Object.entries(m.notas_minimas || {}).map(([c, nota]) => esc(c) + " · " + esc(nota));
     escena.innerHTML = `<div class="ac-grafo">
-      <section><h2>Requiere</h2>${previas || `<p class="muted">${incierta(m) || m.marcador ?
+      <section data-lado="requisitos"><h2>Requiere</h2>${previas || `<p class="muted">${incierta(m) || m.marcador ?
         "Confirma los requisitos con tu coordinación." : "Sin prerrequisitos publicados."}</p>`}</section>
-      <article class="ac-centro"><h2 tabindex="-1" id="nodo-actual">${esc(codigo)}</h2>${esc(m.nombre)}
+      <article class="ac-centro" data-lado="centro"><h2 tabindex="0" id="nodo-actual">${esc(codigo)}</h2>${esc(m.nombre)}
         <p>${semestre(m.semestre)} · ${m.creditos} cr</p><b>${estado(m)}</b></article>
-      <section><h2>Es requisito u opción para</h2>${dependientes.map(x => nodo(x.codigo)).join("") ||
+      <section data-lado="dependientes"><h2>Es requisito u opción para</h2>${dependientes.map(x => nodo(x.codigo)).join("") ||
         '<p class="muted">Sin dependientes conocidos.</p>'}</section>
     </div>
     ${m.ajuste_regla || m.motivo ? `<p class="notice">${esc(m.ajuste_regla || m.motivo)}</p>` : ""}
     ${minimas.length ? `<p class="small">Notas mínimas publicadas por verificar · ${minimas.join(", ")}</p>` : ""}
     <p class="small muted">Disponibilidad académica según lo declarado, sin comprobar cupos.
       <a href="#/malla">Editar el progreso</a></p>`;
+    for (const b of saltos) b.disabled = !grupo(b.dataset.ir).length;
   }
   selector.addEventListener("change", () => mostrar(selector.value));
   box.addEventListener("click", ev => {

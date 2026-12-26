@@ -73,33 +73,69 @@ export function metricas(detalle, pref = {}) {
     creditos: detalle.creditos ?? secciones.reduce((t, s) => t + (s.creditos || 0), 0),
     materias: [...new Set(secciones.map((s) => s.codigo))].sort(),
     dias, libres, huecos, huecoMax, entrada, salida, docentes, sinDocente, prefs,
+    sinReuniones: secciones.some(s => !s.reuniones?.length),
     cumplidas: prefs.filter((p) => p.ok).length,
   };
 }
 
-/** Frases que explican en qué se diferencian los horarios (la base es el primero). */
+// Evita declarar que una sección sin reuniones conocidas tiene más días libres.
+function rango(ms, valor, mayor = false) {
+  const valores = ms.map(valor);
+  if (valores.some(v => !Number.isFinite(v))) return null;
+  const mejor = mayor ? Math.max(...valores) : Math.min(...valores);
+  const indices = valores.flatMap((v, i) => v === mejor ? [i] : []);
+  return { mejor, indices, todos: indices.length === ms.length, valores };
+}
+
+function conHoras(m) {
+  return m.dias.length > 0 && !m.sinReuniones;
+}
+
+function ventajas(ms, nombres) {
+  function criterio(titulo, valor, formato, mayor = false) {
+    const r = rango(ms, m => conHoras(m) ? valor(m) : null, mayor);
+    if (!r) return { titulo, resumen: "Sin datos suficientes", celda: (i, contenido) => conHoras(ms[i]) ? contenido : "—" };
+    const quienes = r.indices.map(i => esc(nombres[i])).join(" · ");
+    const empate = r.indices.length > 1;
+    const detalle = r.todos ? "Empate entre todos" : (empate ? "Empate · " : "") + quienes;
+    const resumen = "<b>" + formato(r.mejor) + "</b><span>" + detalle + "</span>";
+    function celda(i, contenido) {
+      if (r.indices.includes(i)) {
+        const etiqueta = r.todos ? "Empate" : empate ? "Mejor · empate" : "Mejor";
+        return contenido + '<strong class="cmp-mejor">' + etiqueta + '</strong>';
+      }
+      const delta = Math.abs(r.valores[i] - r.mejor);
+      const indice = mayor ? (delta === 1 ? "1 día menos" : delta + " días menos") : "+" + delta + " min";
+      return contenido + '<span class="cmp-delta">' + indice + '</span>';
+    }
+    return { titulo, resumen, celda };
+  }
+  return {
+    libres: criterio("Más días libres · lun–vie", m => m.libres.length, d => d === 1 ? "1 día" : d + " días", true),
+    huecos: criterio("Menos huecos por semana", m => m.huecos, v => v + " min"),
+    salida: criterio("Salida más temprana", m => m.salida, hhmm),
+  };
+}
+
+/** Frases sobre otras diferencias. No se da prioridad al primer horario si varios empatan. */
 export function explicar(horarios, ms) {
   const nombres = horarios.map((h) => h.nombre);
   const frases = [];
-  const mejor = (clave, menor = true) => {
-    const vals = ms.map((m) => m[clave]);
-    const obj = menor ? Math.min(...vals) : Math.max(...vals);
-    return vals.every((v) => v === obj) ? null : nombres[vals.indexOf(obj)];
-  };
-  ms.forEach((m) => { m.diasN = m.dias.length; });
-  const nd = mejor("diasN");
-  if (nd) frases.push(`«${nd}» va menos días a la universidad (${Math.min(...ms.map((m) => m.diasN))}).`);
-  const nh = mejor("huecos");
-  if (nh) frases.push(`«${nh}» tiene menos tiempo muerto entre clases (${Math.min(...ms.map((m) => m.huecos))} min por semana).`);
-  const ne = mejor("entrada", false);
-  if (ne) frases.push(`«${ne}» empieza más tarde (${hhmm(Math.max(...ms.map((m) => m.entrada ?? 0)))}).`);
-  const ns = mejor("salida");
-  if (ns) frases.push(`«${ns}» termina más temprano (${hhmm(Math.min(...ms.map((m) => m.salida ?? 1440)))}).`);
-  const nc = mejor("creditos", false);
-  if (nc) frases.push(`«${nc}» suma más créditos (${Math.max(...ms.map((m) => m.creditos))}).`);
-  if (ms.some((m) => m.prefs.length)) {
-    const np = mejor("cumplidas", false);
-    if (np) frases.push(`«${np}» cumple más de tus preferencias guardadas.`);
+  function agregar(valor, mayor, texto) {
+    const r = rango(ms, valor, mayor);
+    if (!r || r.todos) return;
+    const quien = r.indices.map(i => "«" + nombres[i] + "»").join(" y ");
+    frases.push(quien + " · " + texto(r.mejor) + ".");
+  }
+  if (ms.every(conHoras)) {
+    agregar(m => m.dias.length, false, n => "menos días con clases (" + n + ")");
+    agregar(m => m.entrada, true, n => "entrada más tarde (" + hhmm(n) + ")");
+  } else {
+    frases.push("Faltan horas de clase publicadas. No se pueden comparar días libres, huecos ni salidas.");
+  }
+  agregar(m => m.creditos, true, n => "más créditos (" + n + ")");
+  if (ms.every(m => m.prefs.length && conHoras(m))) {
+    agregar(m => m.cumplidas, true, n => "más preferencias cumplidas (" + n + ")");
   }
   ms.forEach((m, i) => {
     const propias = m.materias.filter((c) => !ms.some((otro, j) => j !== i && otro.materias.includes(c)));
@@ -108,10 +144,11 @@ export function explicar(horarios, ms) {
   const nrcs = horarios.map((h) => new Set((h.detalle.secciones || []).map((x) => x.nrc)));
   const distintos = horarios.map((h, i) => (h.detalle.secciones || []).filter((x) => !nrcs.every((n, j) => j === i || n.has(x.nrc))));
   const materiasCambian = [...new Set(distintos.flat().map((x) => x.codigo))].sort();
-  if (!frases.length) frases.push("Empatan en días, huecos, horas de entrada y salida y créditos.");
+
   if (materiasCambian.length) {
     frases.push(`Cambian los NRC en ${materiasCambian.join(", ")}.`);
   }
+  if (!frases.length) frases.push("Consulta los tres criterios y el detalle de cada horario en la tabla.");
   return frases;
 }
 
@@ -120,6 +157,7 @@ export function comparacionHtml(horarios, pref) {
     ? { ...h, nombre: h.nombre + " (simulación)" } : h);
   const ms = horarios.map((h) => metricas(h.detalle, pref));
   const nombres = horarios.map((h) => h.nombre);
+  const mejores = ventajas(ms, nombres);
   const fila = (titulo, fn) => `<tr><th scope="row">${titulo}</th>${ms.map((m, i) => `<td>${fn(m, i)}</td>`).join("")}</tr>`;
   const prefsFilas = [...new Set(ms.flatMap((m) => m.prefs.map((p) => p.texto)))].map((t) => fila(esc(t), (m) => {
     const p = m.prefs.find((x) => x.texto === t);
@@ -128,17 +166,22 @@ export function comparacionHtml(horarios, pref) {
   return `<section class="card comparacion">
     <h2>Comparación</h2>
     <p class="small muted">Oferta histórica. Confirma secciones, docentes y cupos al matricularte.</p>
+    <dl class="cmp-ventajas" aria-label="Mejor opción por criterio">
+      ${Object.values(mejores).map(v => `<div><dt>${v.titulo}</dt><dd>${v.resumen}</dd></div>`).join("")}
+    </dl>
     <ul class="explicacion">${explicar(horarios, ms).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-    <div class="tabla-desplazable" tabindex="0"><table class="nrc comparar">
+    <div class="tabla-desplazable" tabindex="0" role="region" aria-label="Detalle comparativo de horarios">
+    <table class="nrc comparar" aria-label="Métricas por horario">
       <thead><tr><th></th>${nombres.map((n) => `<th scope="col">${esc(n)}</th>`).join("")}</tr></thead>
       <tbody>
         ${fila("Créditos", (m) => `<b>${m.creditos}</b>`)}
         ${fila("Materias", (m) => esc(m.materias.join(", ")))}
-        ${fila("Días con clases", (m) => `${m.dias.length} · ${esc(m.dias.map((d) => DIAS[d].slice(0, 3)).join(" "))}`)}
-        ${fila("Días libres (lun–vie)", (m) => esc(m.libres.map((d) => DIAS[d]).join(", ") || "Ninguno"))}
-        ${fila("Entrada más temprana", (m) => (m.entrada === null ? "—" : hhmm(m.entrada)))}
-        ${fila("Salida más tarde", (m) => (m.salida === null ? "—" : hhmm(m.salida)))}
-        ${fila("Huecos por semana", (m) => `${m.huecos} min${m.huecoMax ? ` · el mayor ${m.huecoMax} min` : ""}`)}
+        ${fila("Días con clases", (m) => !conHoras(m) ? "—" : `${m.dias.length} · ${esc(m.dias.map((d) => DIAS[d].slice(0, 3)).join(" "))}`)}
+        ${fila("Días libres (lun–vie)", (m, i) => mejores.libres.celda(i,
+          esc(m.libres.map((d) => DIAS[d]).join(", ") || "Ninguno")))}
+        ${fila("Entrada más temprana", (m) => (!conHoras(m) ? "—" : hhmm(m.entrada)))}
+        ${fila("Salida más tarde", (m, i) => mejores.salida.celda(i, m.salida === null ? "—" : hhmm(m.salida)))}
+        ${fila("Huecos por semana", (m, i) => mejores.huecos.celda(i, `${m.huecos} min${m.huecoMax ? ` · el mayor ${m.huecoMax} min` : ""}`))}
         ${fila("Docentes", (m) => esc(m.docentes.join("; ") || "Sin asignar") + (m.sinDocente ? ` <span class="small muted">(${m.sinDocente} sección(es) sin docente publicado)</span>` : ""))}
         ${prefsFilas}
       </tbody></table></div>
