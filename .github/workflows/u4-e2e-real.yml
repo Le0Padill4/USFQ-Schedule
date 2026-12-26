@@ -47,7 +47,7 @@ jobs:
       - name: Instalar navegador de pruebas
         run: |
           pip install playwright==1.63.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium webkit
       - name: Aceptación HTTP contra API y PostgreSQL reales
         run: python -m unittest tests.aceptacion.test_api_http -v
       - name: Ejecutar navegador contra API y PostgreSQL reales
@@ -55,12 +55,16 @@ jobs:
           python tests/e2e/test_web_cuentas.py "$RUNNER_TEMP/usfq-u4-web"
           python tests/e2e/test_asistente.py "$RUNNER_TEMP/usfq-u4-assistant"
           python tests/e2e/test_navigation_race.py
+          python tests/e2e/test_movil_v4.py "$RUNNER_TEMP/usfq-u4-web"
+          python tests/e2e/test_gaston_catalogo_v4.py
+          python tests/e2e/test_amigos.py
           python tests/e2e/test_conservar_visita.py
           python tests/e2e/test_plataforma_v3.py "$RUNNER_TEMP/usfq-u4-web"
           python tests/e2e/test_estudios_v3.py "$RUNNER_TEMP/usfq-u4-web"
       - name: Auditoría de accesibilidad sintética en Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-save axe-core@4.14.1
+          AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_semestre_v4.py "$RUNNER_TEMP/usfq-u4-web"
           AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_accesibilidad_v3.py "$RUNNER_TEMP/usfq-u4-web/accesibilidad.json"
       - name: Verificar persistencia en navegador tras reiniciar
         run: python tests/e2e/test_restart_real.py

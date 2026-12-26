@@ -92,3 +92,11 @@ La espera acotada favorece la admisión durante ráfagas. Se observó mayor late
 Los resultados dependen del equipo y del tamaño de la búsqueda. No miden capacidad de Vercel ni Supabase.
 En el navegador se hicieron 264 comprobaciones de ruta, tema y ancho sin hallazgos automáticos ni desbordes.
 En 152 combinaciones hubo puntos de revisión manual. La prueba no acredita conformidad WCAG completa.
+
+## Preparación de v4.0
+
+El 26 de diciembre se restauró el respaldo cifrado anterior a 0009 en PostgreSQL 17. Las 31
+huellas de tablas persistentes coincidieron antes y después de aplicar 0009 en producción.
+Se generó un nuevo respaldo cifrado desde 0009 y se verificó su restauración en otra base privada.
+El ensayo de 0010 conservó 32 huellas y verificó RLS y permisos. Los respaldos, datos y claves
+quedan fuera del repositorio. Los ensayos de carga y las pruebas de integración utilizan datos sintéticos.

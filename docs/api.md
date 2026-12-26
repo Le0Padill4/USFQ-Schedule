@@ -1,6 +1,6 @@
-# API REST de USFQ Schedule v3.0
+# API REST de USFQ Schedule v4.0
 
-La versión del producto es **v3.0**. La base HTTP se mantiene en **`/api/v1`**. Las rutas de las tablas
+La versión del producto es **v4.0**. La base HTTP se mantiene en **`/api/v1`**. Las rutas de las tablas
 son relativas a esa base salvo las de salud y `/openapi.json`. FastAPI publica en ese esquema los parámetros
 y los modelos de entrada. Las respuestas usan JSON excepto las de estado 204. Los errores tienen la forma
 `{"error":{"codigo":"INVALID_INPUT","mensaje":"…"}}` y pueden incluir `problemas`.
@@ -23,7 +23,7 @@ y los modelos de entrada. Las respuestas usan JSON excepto las de estado 204. Lo
 | GET | `/ready` | 200 con `entorno`, `solo_lectura`, `periodo`, `snapshot`, `fuente` y `plataforma`. Devuelve 503 ante fallo de conexión, catálogo ausente o esquema mínimo incompatible |
 
 `plataforma` comprueba la presencia de `career_plan` y `admin_audit` de 0007. **Una respuesta 200 no
-acredita la revisión 0008** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
+acredita la revisión 0010** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
 según [despliegue](despliegue.md#migraciones).
 
 ## Autenticación
@@ -211,3 +211,27 @@ del cron y no debe utilizarse como prueba de salud. Consulta [mantenimiento](des
 Los listados de planes, reportes, recuperación y estado administrativo pueden indicar
 `disponible: false` si falta 0007. El acceso a los enlaces requiere 0008. Pruebas del contrato en
 [`tests/aceptacion/`](../tests/aceptacion/) e [`integration_tests/`](../integration_tests/).
+
+## Semestre privado, simulaciones y compatibilidad
+
+Con la revisión 0010, `GET /me/semesters/{periodo}` devuelve un documento con `revision` (0 si está vacío)
+y listas `eventos`, `asistencias` y `metas`. El período debe corresponder al catálogo publicado.
+`PUT` reemplaza el documento con CSRF y la última revisión recibida, hasta 60 escrituras por minuto y cuenta.
+La revisión aumenta en uno. `409 SEMESTER_CHANGED` indica conflicto. Vuelve a leer antes de aplicar cambios.
+`422 INVALID_INPUT` rechaza campos ajenos, fechas inválidas, identificadores repetidos y ponderaciones
+por encima del 100 %. La cuenta se toma de la sesión. La exportación incluye `semestres` por período.
+
+| Lista | Límite | Campos de cada elemento |
+|---|---:|---|
+| eventos | 250 | id UUID, materia opcional de hasta 40 caracteres enviada como texto, título de 1 a 100, tipo tarea/examen/entrega/evento, fecha AAAA-MM-DD, hora HH:MM de Quito, aviso de 0 a 10080 minutos, hecho booleano, peso, nota o null |
+| asistencias | 500 | id UUID, materia, fecha, estado presente/falta/justificada |
+| metas | 30 | materia, objetivo y asistencia, un registro por materia |
+
+Las claves del JSON van sin tildes. Los porcentajes y calificaciones van de 0 a 100 con hasta dos decimales.
+Las fechas permitidas están entre 2000 y 2100, inclusive. Una nota o peso requiere materia.
+La [validación compartida](../domain/semestre.py) se usa también en el adaptador de pruebas.
+
+Desde 0009 se admite `simulacion: true` al guardar un horario. Solo permite conservar problemas
+de tipo `sin_cupo`. Los demás conflictos se rechazan y un enlace para una simulación devuelve 409.
+La comparación entre amigos reutiliza la lectura anónima de enlaces. La suscripción pública
+`/grado-202620.ics` se sirve fuera de la API y contiene exclusivamente las seis fechas académicas.

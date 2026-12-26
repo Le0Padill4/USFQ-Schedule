@@ -246,17 +246,23 @@ export function vistaPrivacidad(app) {
       <li><strong>Cuenta:</strong> usuario, nickname y un hash Argon2 de tu contraseña (nunca la contraseña).</li>
       <li><strong>Datos académicos que tú escribes:</strong> carrera, materias aprobadas, equivalencias declaradas,
         nivel de inglés, preferencias, horarios guardados y planes de carrera.</li>
+      <li><strong>Mi semestre.</strong> Actividades, fechas, avisos, notas, ponderaciones, metas y asistencias
+        que registres en tu cuenta. Puedes exportarlos y se borran al eliminar la cuenta.</li>
       <li><strong>Sesiones:</strong> un hash del identificador de sesión y su fecha de vencimiento (12 horas).</li>
       <li><strong>Recuperación:</strong> hashes de tus códigos de un solo uso. No pedimos correo ni teléfono.</li>
       <li><strong>Reportes</strong> que envíes sobre materias, requisitos, horarios o la aplicación.</li>
     </ul>
     <h2>Tu visita y tus simulaciones</h2>
-    <p>Sin cuenta, el progreso y los horarios duran hasta salir o recargar la pestaña. Para calcular
+    <p>Sin cuenta, el progreso, la agenda y los horarios duran hasta salir o recargar la pestaña.
+      Puedes transferirlos a una cuenta nueva si aceptas la copia durante el registro. Para calcular
       resultados, enviamos a la API tu selección, carrera, materias y exoneraciones. Las preferencias de tema,
       idioma y avisos se guardan en este navegador. El CSV se lee aquí y solo se guardan los códigos
       que confirmes. Las notas del simulador de GPA se calculan en esta página.</p>
     <p>Si creas un enlace, quien lo tenga podrá leer materias, componentes, NRC, días y horas durante
-      siete días. Puedes revocarlo o sustituirlo desde Mis horarios. El servidor guarda una huella del enlace.</p>
+      siete días. Puedes revocarlo o sustituirlo desde Mis horarios. El servidor guarda una huella del enlace.
+      La comparación con un amigo ocurre en su navegador. La agenda y las calificaciones nunca forman parte del enlace.
+      La suscripción al calendario incluye solo las fechas públicas de grado. Si importas tu archivo personal,
+      las actividades que exportes se guardarán en el calendario que elijas.</p>
     <p>Contamos por día solicitudes, tiempos y errores sin asociar esos totales a cuentas. Para limitar
       abusos usamos identificadores técnicos temporales. Descarga el resumen de progreso para MCP solo en
       un equipo de confianza. El archivo contiene información académica.</p>

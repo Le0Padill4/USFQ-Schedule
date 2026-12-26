@@ -54,8 +54,34 @@ def main():
             page.locator("#grafo-materia").select_option(curso)
             expect(page.locator("#grafo")).to_contain_text(previo)
             captura("grafo")
-            page.locator(f'#grafo [data-nodo="{previo}"]').first.click()
+            escala = page.locator("#grafo-escala")
+            centro = page.locator("#nodo-actual")
+            alto = centro.bounding_box()["height"]
+            page.get_by_role("button", name="Acercar mapa").press("Enter")
+            expect(escala).to_have_text("120 %")
+            assert centro.bounding_box()["height"] > alto
+            page.get_by_role("button", name="Alejar mapa").click()
+            page.get_by_role("button", name="Alejar mapa").click()
+            expect(escala).to_have_text("80 %")
+            expect(page.get_by_role("button", name="Alejar mapa")).to_be_disabled()
+            page.get_by_role("button", name="Restaurar tamaño").click()
+            expect(escala).to_have_text("100 %")
+            expect(page.locator("#grafo-materia")).to_have_value(curso)
+            page.get_by_role("button", name="Ir a requisitos").press("Enter")
+            expect(page.locator(f'#grafo [data-nodo="{previo}"]').first).to_be_focused()
+            page.keyboard.press("Enter")
+            expect(centro).to_be_focused()
             expect(page.locator("#grafo-materia")).to_have_value(previo)
+            page.keyboard.press("ArrowRight")
+            expect(page.locator("#grafo [data-lado=dependientes] button").first).to_be_focused()
+            page.keyboard.press("ArrowLeft")
+            expect(centro).to_be_focused()
+            page.get_by_role("button", name="Ir a dependientes").click()
+            page.keyboard.press("End")
+            expect(page.locator("#grafo [data-lado=dependientes] button").last).to_be_focused()
+            page.keyboard.press("Home")
+            expect(page.locator("#grafo [data-lado=dependientes] button").first).to_be_focused()
+            assert not cambios
             abrir("historial", "#archivo-historial")
             archivo = page.locator("#archivo-historial")
             for invalido in (b"codigo\n=1+1", b"codigo,nota\nCMP 1101,A", b"a" * 65537):
@@ -117,6 +143,13 @@ def main():
                 for tab, sel in (("grafo", "#grafo-materia"), ("historial", "#archivo-historial"),
                                  ("auditoria", "#auditoria"), ("gpa", "#gpa-form"), ("carreras", "#otra-carrera")):
                     abrir(tab, sel)
+                    if tab == "grafo":
+                        for _ in range(3):
+                            page.get_by_role("button", name="Acercar mapa").click()
+                        expect(page.locator("#grafo-escala")).to_have_text("160 %")
+                        expect(page.get_by_role("button", name="Acercar mapa")).to_be_disabled()
+                        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                        page.get_by_role("button", name="Restaurar tamaño").click()
                     if tab == "carreras":
                         page.locator(sel).select_option("1MAC" if sintetico else "1MED")
                         expect(page.locator("#simulacion")).to_contain_text("1MAC" if sintetico else "Medicina")

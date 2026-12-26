@@ -1,4 +1,4 @@
-# Arquitectura de USFQ Schedule v3.0
+# Arquitectura de USFQ Schedule v4.0
 
 La aplicación sirve el frontend y FastAPI en el mismo origen HTTPS de Vercel. PostgreSQL en
 Supabase mantiene el catálogo versionado, las cuentas y los recursos persistentes. El MCP se
@@ -181,3 +181,16 @@ La tabla recoge los antecedentes de diciembre. Las reglas actuales de v3 se desc
 
 - [Contrato de integración](CONTRATOS_INTEGRACION.md), [asistente](contratos_asistente.md) y [motor](motor_operaciones.md).
 - [Importación](u2_importacion.md), [integración local](u4_integracion_real.md) y [privacidad de docentes](privacidad_docentes.md).
+
+## Flujo del semestre
+
+`semestre.js` gestiona la agenda, el calendario, los objetivos y la asistencia. Los cálculos en
+`semestre-calculos.js` usan enteros en centésimas. El panel lee el mismo registro por período.
+`proxima-clase.js` calcula el siguiente bloque a partir de un solo horario válido. El comparador
+de amigos recibe únicamente el contenido mínimo de un enlace de lectura y compara localmente.
+
+En una visita, el adaptador de memoria conserva copias separadas sin enviar la agenda al servidor.
+Tras el consentimiento y el alta, cada agenda se transfiere solo a un período vacío y se verifica
+antes de abandonar el modo de visita. Con sesión, `api/semestre.py` compara y actualiza la revisión
+en una sentencia atómica de PostgreSQL sobre la clave cuenta/período. La lectura inicial no inserta
+filas. Los datos no participan en el motor de horarios, el asistente o el cálculo local de GPA.

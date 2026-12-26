@@ -16,8 +16,13 @@
    de recuperación en **Perfil**.
 
 Se copian la carrera, el nivel declarado, las exoneraciones, las aprobadas, las preferencias
-guardadas expresamente y los horarios compatibles. El servidor comprueba cada horario con
-las reglas de la cuenta. Las simulaciones mantienen su condición de simulación. El puntaje
+guardadas expresamente y los horarios compatibles. A partir de v4.0 también se incluyen la
+agenda privada, los pesos, las notas, la asistencia y las metas. La copia de un semestre solo
+escribe en una agenda vacía y verifica su contenido después de guardarla. El servidor comprueba cada horario con
+las reglas de la cuenta. Si la única dificultad era el cupo y la sección sigue llena en el catálogo,
+se conserva como simulación privada. Si deja de estar llena y el horario cumple todas las
+reglas, el servidor lo registra como un horario válido. Los reintentos reconocen ambas opciones
+y respetan la cantidad de horarios guardados. El puntaje
 temporal no se acredita. Quedan fuera los formularios sin guardar, las notas del simulador
 de GPA, la conversación y las búsquedas temporales. No se copian contraseñas en el archivo.
 
@@ -63,11 +68,12 @@ node --test tests/conservar_visita.mjs
 python tests/e2e/test_conservar_visita.py
 ```
 
-Se ejecutaron cuatro pruebas de Node.js y la prueba de navegador en Chromium con el adaptador
+Se ejecutaron seis pruebas de Node.js y la prueba de navegador en Chromium con el adaptador
 local y con FastAPI mediante HTTPS local, PostgreSQL 17 y el catálogo sintético de U4 de
 dos carreras y siete secciones. Para repetir esta última ejecución usa `USFQ_WEB_URL`
 en localhost y `USFQ_TEST_HTTPS=1` para el certificado de prueba. El flujo comprueba
-consentimiento, cancelación, usuario ocupado, identidad cambiada, respuesta perdida
+consentimiento, cancelación, rechazo de preferencias inválidas sin reemplazar las anteriores,
+usuario ocupado, identidad cambiada, respuesta perdida
 después de guardar, verificación tras recarga, omisión confirmada y descarga en pantalla
 de 320 píxeles. Las respuestas de identidad cambiada y rechazo de una sección se simulan
 en Playwright. La pérdida de respuesta ocurre después de verificar el guardado HTTP 201.

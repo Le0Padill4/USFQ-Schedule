@@ -28,9 +28,28 @@ def prueba(b, base):
     page.goto(base)
     page.click("#visitar")
     elegir(page)
+    page.click("#nav-mas")
+    page.click('nav a[href="#/semestre"]')
+    page.click("#sm-agregar")
+    form = page.locator("#sm-form")
+    form.locator('[name=titulo]').fill("Actividad\u00a0privada 👩\u200d🔬")
+    form.locator('[name=hora]').fill("17:30")
+    form.locator('[name=fecha]').fill("2027-03-20")
+    form.locator('[type=submit]').click()
+    expect(page.locator(".sm-fila")).to_have_count(1)
+    with page.expect_download() as descarga:
+        page.click("#sm-exportar")
+    assert "SEQUENCE:0" in descarga.value.path().read_text()
     page.click('nav a[href="#/generar"]')
     page.check("input[name=gaps]")
     page.click("#guardar-pref")
+    page.uncheck("input[name=gaps]")
+    page.fill("input[name=cmin]", "16")
+    page.fill("input[name=cmax]", "12")
+    page.click("#guardar-pref")
+    expect(page.locator("#toasts")).to_contain_text("Revisa el rango de créditos")
+    page.click('nav a[href="#/panel"]')
+    expect(page.locator(".panel-v3")).to_be_visible()
     guardar(page)
     page.click("#conservar-visita")
     expect(page.locator("#resumen-visita")).to_contain_text("3 aprobadas")
@@ -56,6 +75,11 @@ def prueba(b, base):
     page.click("#reintentar-copia")
     expect(page.get_by_role("heading", name="Hola, Demo")).to_be_visible()
     assert len(altas) == len(grabados) == 1
+    semestres = page.request.get(base+"/api/v1/me/export").json()["semestres"]
+    assert len(semestres) == 1
+    agenda = next(iter(semestres.values()))
+    assert agenda["revision"] == 1 and len(agenda["eventos"]) == 1
+    assert agenda["eventos"][0]["titulo"] == "Actividad privada 👩\u200d🔬"
     assert page.request.get(base+"/api/v1/me/preferences").json()["minimize_gaps"]
     assert len(page.request.get(base+"/api/v1/me/passed-courses").json()["aprobadas"]) == 3
     assert len(page.request.get(base+"/api/v1/me/schedules").json()) == 1

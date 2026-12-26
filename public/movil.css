@@ -42,3 +42,33 @@
   .acciones-horario .btn, #resultados button, .tabs button { min-height: 42px; }
   input, select, textarea { font-size: 16px; }
 }
+
+#aviso-visita:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: center;
+}
+#conservar-visita { display: inline-flex; align-items: center; min-height: 36px; }
+#toasts { pointer-events: none; }
+.arrastre-ayuda { display: none; }
+@media (pointer: fine) and (min-width: 960px) {
+  .arrastre-ayuda { display: block; }
+  .nrc tr[draggable=true] { cursor: grab; }
+  #panel-sel.soltar .card { outline: 3px dashed var(--red); outline-offset: 3px; }
+  #panel-sel.soltar .arrastre-ayuda { color: var(--ink); font-weight: 600; }
+}
+@media screen and (max-width: 720px) {
+  body:has(#nav:not(:empty)) .asis:not([data-panel=abierto]) {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)); right: 6px; --gaston: 44px;
+  }
+  body:has(#nav:not(:empty)) .gaston-globo { display: none; }
+  body:has(#nav:not(:empty)) .gaston-ocultar { top: -9px; left: -6px; }
+  body:has(#nav:not(:empty)) .gaston-mostrar { margin: 0; padding: 8px 2px; font-size: 12px; border-radius: 6px; }
+  #nav:not(:empty) { padding-right: 58px; grid-template-columns: 1fr 1fr 1.12fr 1.2fr .9fr; }
+  #nav-mas[aria-expanded=true] + #nav-extra { right: 6px; }
+  body:has(#nav-mas[aria-expanded=true]) #toasts { opacity: 0; }
+  #nav > a { font-size: clamp(11px, 3.2vw, 12px); overflow-wrap: anywhere; }
+  body:has(#nav:not(:empty)) #toasts { bottom: calc(var(--barra) + 8px); }
+}
+@media screen and (max-width: 365px) {
+  .panel-v3 .stats { gap: 5px; }
+  .panel-v3 .stat { padding-inline: 4px; font-size: 12px; text-align: center; }
+}

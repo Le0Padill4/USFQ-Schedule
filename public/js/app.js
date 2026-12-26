@@ -4,6 +4,9 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
 import { pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
+import { compararConAmigo } from "./amigos.js";
+import { montarProximaClase } from "./proxima-clase.js";
+import { vistaSemestre, resumenSemestre } from "./semestre.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
@@ -153,6 +156,10 @@ const RUTAS = {
   "/malla": vistaMalla, "/clases": vistaClases, "/oferta": vistaOferta, "/generar": vistaGenerar,
   "/horarios": vistaHorarios, "/perfil": vistaPerfil,
   "/admin": () => vistaAdmin(app), "/reportar": () => vistaReportar(app, { perfil: E.perfil }),
+  "/semestre": async () => {
+    await recargarElegibilidad();
+    return vistaSemestre(app, {periodo: E.periodo, eleg: E.eleg, visitante: enVisita(), api});
+  },
   "/plan": async () => { await recargarElegibilidad(); return vistaPlan(app, { eleg: E.eleg, malla: E.malla, carreras: E.carreras.carreras, progreso: E.progreso, recargar: recargarElegibilidad, visitante: enVisita() }); },
   "/recuperar": () => vistaRecuperar(app, { alEntrar: entrarConSesion }),
   "/privacidad": () => vistaPrivacidad(app), "/terminos": () => vistaTerminos(app),
@@ -243,7 +250,7 @@ function pintarCabecera(ruta) {
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
     ["/oferta", t("nav.oferta")], ["/generar", t("nav.generar")], ["/horarios", t("nav.horarios")],
-    ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
+    ["/semestre", t("nav.semestre")], ["/plan", t("nav.plan")], ["/perfil", t("nav.perfil")], ...(E.admin ? [["/admin", t("nav.admin")]] : [])];
   if (dentro) pintarNavegacion(nav, enlaces, ruta);
   else nav.replaceChildren();
   chip.innerHTML = E.sesion
@@ -388,7 +395,8 @@ function vistaRegistro() {
       <div class="form-error" role="alert"></div>
       <p class="small muted">${t("reg.acepta")}</p>
       ${visita ? `<p id="resumen-visita">${esc(visita.perfil.carrera)} · ${visita.aprobadas.length} aprobadas ·
-        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.</p>
+        ${visita.horarios.length} horarios. Se copiarán tu nivel, exoneraciones, preferencias guardadas y horarios compatibles sin puntaje.
+        ${visita.semestres ? "También se copiarán tu agenda, notas, metas y asistencias privadas." : ""}</p>
         <label class="check"><input id="aceptar-copia" type="checkbox"> Quiero guardar estos datos en mi cuenta nueva</label>` : ""}
       <button class="btn btn-red" type="submit" ${visita ? "disabled" : ""}>${t("reg.boton")}</button>
     </form>
@@ -627,7 +635,7 @@ function pasoAprobadas() {
 // ------------------------------------------------------------------ panel
 async function vistaPanel() {
   await recargarElegibilidad();
-  const horarios = await api.horarios();
+  const [horarios, semestre] = await Promise.all([api.horarios(), api.semestre(E.periodo).catch(() => null)]);
   const c = E.eleg.conteo;
   const cr = E.eleg.creditos;
   const pct = cr.total ? Math.round((cr.aprobados / cr.total) * 100) : 0;
@@ -656,6 +664,8 @@ async function vistaPanel() {
       <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
         <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
+    <div id="proxima-clase"></div>
+    ${semestre ? resumenSemestre(semestre) : '<p role="status">No se pudo cargar la agenda. <a href="#/semestre">Reintentar</a></p>'}
     ${agenda(E.periodo)}
     <div class="panel-grid">
       <section class="card" aria-labelledby="t-periodo"><h2 id="t-periodo">${esc(E.periodoNombre || "Este período")}</h2>
@@ -691,17 +701,23 @@ async function vistaPanel() {
     <details class="card small"><summary>Reglas que no se pueden verificar</summary>
       <ul>${E.eleg.reglas_desconocidas.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>`;
   // El último horario del período, en un calendario compacto (si falla, el panel sigue igual).
-  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico)
+  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico && !h.simulacion)
     .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
   const caja = app.querySelector("#ultimo-horario");
+  const proxima = app.querySelector("#proxima-clase");
+  let guardado;
   if (ultimo && caja) {
     try {
       const h = await api.horario(ultimo.id);
+      guardado = h;
       if (!app.contains(caja)) return;
       caja.innerHTML = `<h3 class="small muted">Último horario de este período: ${esc(h.nombre)}</h3>
         ${calendario(bloquesDeSecciones(h.detalle.secciones), { compacto: true })}`;
-    } catch (e) { console.warn(e); }
+    } catch {
+      caja.textContent = "No se pudo abrir el último horario.";
+    }
   }
+  if (app.contains(proxima)) await montarProximaClase(proxima, {horarios, periodo:E.periodo, api, ultimo:guardado});
 }
 
 // ------------------------------------------------------------------ malla
@@ -840,8 +856,37 @@ async function vistaClases() {
     bp.addEventListener("input", () => { profesor = bp.value.toLowerCase(); pintarConFoco("#buscar-prof"); });
     app.querySelector("#ver-bloq").addEventListener("change", (e) => { verBloqueadas = e.target.checked; pintar(); });
     app.querySelectorAll("[data-elegir]").forEach((x) => x.addEventListener("click", () => elegir(x.dataset.elegir)));
-    app.querySelectorAll("[data-quitar]").forEach((x) => x.addEventListener("click", () => quitar(x.dataset.quitar)));
+    app.querySelectorAll(".course [data-quitar]").forEach((x) => x.addEventListener("click", () => quitar(x.dataset.quitar)));
     enlazarSeleccion();
+    // Solo acepta una fila activa de esta vista. Se ignora el contenido del portapapeles de arrastre.
+    const destino = app.querySelector("#panel-sel");
+    let activo = null;
+    const limpiar = () => {
+      activo = null;
+      destino.classList.remove("soltar");
+    };
+    for (const boton of app.querySelectorAll("[data-elegir]")) {
+      const fila = boton.closest("tr");
+      fila.draggable = true;
+      fila.addEventListener("dragstart", (e) => {
+        activo = boton;
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData("application/x-usfq-seccion", "local");
+        destino.classList.add("soltar");
+      });
+      fila.addEventListener("dragend", limpiar);
+    }
+    destino.addEventListener("dragover", (e) => {
+      if (!activo) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    });
+    destino.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const boton = activo;
+      limpiar();
+      if (boton?.isConnected) boton.click();
+    });
   };
   const pintarConFoco = (sel) => {
     const pos = app.querySelector(sel).selectionStart;
@@ -944,8 +989,9 @@ async function vistaClases() {
       ev.preventDefault();
       const nombre = new FormData(ev.target).get("nombre");
       try {
-        await api.guardarHorario({ nombre, periodo: E.periodo, nrcs: nrcsSel(), origen: "manual" });
-        toast("Horario guardado");
+        const simulacion = soloSinCupo(E.ultimaValidacion);
+        await api.guardarHorario({ nombre, periodo: E.periodo, nrcs: nrcsSel(), origen: "manual", simulacion });
+        toast(simulacion ? "Simulación guardada" : "Horario guardado");
       } catch (e) {
         toast(e.message, "error");
         if (e.extra?.problemas) { E.ultimaValidacion = { valido: false, problemas: e.extra.problemas }; pintar(); }
@@ -960,11 +1006,17 @@ async function vistaClases() {
     E.ultimaValidacion = E.seleccion.length ? await api.validar(E.periodo, nrcsSel()) : null;
   }
 
+  function soloSinCupo(v) {
+    return !v?.valido && !!v?.problemas?.length && v.problemas.every((p) => p.tipo === "sin_cupo");
+  }
+
   function seleccionHtml() {
     const v = E.ultimaValidacion;
     const creditos = E.seleccion.reduce((t, s) => t + creditosDe(s.codigo), 0);
     const secciones = E.seleccion.flatMap((s) => s.secciones || []);
     return `<div class="card"><h2>Tu selección</h2>
+      <p class="arrastre-ayuda small muted">Arrastra una fila aquí o pulsa Elegir. Se respetan los horarios de la oferta.</p>
+      ${soloSinCupo(v) ? '<p class="notice">Simulación privada. Hay secciones sin cupo en el corte histórico.</p>' : ""}
       ${E.seleccion.length ? E.seleccion.map((s) => `<div class="sel-item"><div class="grow"><b>${esc(s.codigo)}</b>
         <span class="small muted">${creditosDe(s.codigo)} cr.</span><br><span class="small">${esc(s.nrcs.join(" + "))}</span>
         <ul class="small">${(s.secciones || []).map((sec) => `<li><b>NRC ${esc(sec.nrc)} · ${esc(sec.componente)}</b>
@@ -984,7 +1036,7 @@ async function vistaClases() {
       ${v?.restricciones_sin_verificar?.length ? `<p class="small muted">Sin verificar: ${esc(v.restricciones_sin_verificar.join("; "))}</p>` : ""}
       ${calendario(bloquesDeSecciones(secciones), { compacto: true })}
       ${E.seleccion.length ? `<form id="guardar-sel" class="row"><input class="search" name="nombre" placeholder="Nombre del horario" required maxlength="60" value="Mi horario">
-        <button class="btn btn-red" ${v && !v.valido ? "disabled" : ""}>Guardar</button></form>
+        <button class="btn btn-red" ${v && !v.valido && !soloSinCupo(v) ? "disabled" : ""}>${soloSinCupo(v) ? "Guardar simulación" : "Guardar"}</button></form>
         <button class="btn btn-sm btn-ghost" id="limpiar-sel">Vaciar selección</button>` : ""}
     </div>`;
   }
@@ -1410,7 +1462,7 @@ async function vistaHorarios() {
     ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}">
       <div class="row">${h.historico ? "" : `<input type="checkbox" class="sel-comparar" value="${esc(h.id)}" aria-label="Comparar ${esc(h.nombre)}" ${comparar.includes(h.id) ? "checked" : ""}>`}
       <a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a></div>
-      <span class="small muted">${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
+      <span class="small muted">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
       ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
         <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
       : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
@@ -1480,6 +1532,7 @@ async function vistaHorarios() {
       app.querySelector("#det .card").append(compartir);
       enlacesHorario(compartir, id);
     }
+    if (!h.historico && !h.simulacion && modo() !== "desarrollo") compararConAmigo(app.querySelector("#det .card"), h);
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
     app.querySelector("#editar")?.addEventListener("click", () => {

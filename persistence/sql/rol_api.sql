@@ -57,6 +57,9 @@ END $$;
 
 DO $$
 BEGIN
+    IF to_regclass('semester_workspace') IS NOT NULL THEN
+        GRANT SELECT, INSERT, UPDATE ON semester_workspace TO usfq_api;
+    END IF;
     IF to_regclass('schedule_simulation') IS NOT NULL THEN
         GRANT SELECT, INSERT ON schedule_simulation TO usfq_api;
     END IF;

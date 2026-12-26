@@ -243,6 +243,24 @@ class Api:
         admin = self._admin(metodo, ruta, q, cuerpo if isinstance(cuerpo, dict) else {}, u)
         if admin is not None:
             return admin
+        m = re.fullmatch(r"/api/v1/me/semesters/([^/]+)", ruta)
+        if m and metodo in {"GET", "PUT"}:
+            from domain.semestre import vacio, validar
+            t = m.group(1)
+            if t not in self.s.catalogo.periodos:
+                raise ErrorApi(404, "UNKNOWN_TERM", "Período desconocido.")
+            registros = u.setdefault("semestres", {})
+            actual = registros.get(t, vacio())
+            if metodo == "GET":
+                return 200, actual, None
+            try:
+                validar(cuerpo)
+            except ValueError:
+                raise ErrorApi(422, "INVALID_INPUT", "Revisa el semestre.") from None
+            if actual["revision"] != cuerpo["revision"]:
+                raise ErrorApi(409, "SEMESTER_CHANGED", "El semestre cambió en otra pestaña.")
+            registros[t] = dict(cuerpo, revision=actual["revision"] + 1)
+            return 200, registros[t], None
         if ruta == "/api/v1/me/profile":
             if metodo == "GET":
                 return 200, perfil, None
@@ -639,8 +657,9 @@ class Api:
             return 200, {
                 "formato": "usfq-schedule-exportacion@1", "cuenta": {"usuario": u["usuario"]},
                 "perfil": u["perfil"], "progreso": {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]},
-                "preferencias": u["preferencias"],
-                "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje", "creado") if k in h}
+                "preferencias": u["preferencias"], "semestres": u.get("semestres", {}),
+                "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje",
+                                                   "creado", "simulacion") if k in h}
                              for h in u["horarios"].values()],
                 "planes": [{k: p[k] for k in ("nombre", "carrera", "datos")} for p in u.get("planes", {}).values()],
                 "reportes": [dict(r) for r in self.db.reportes if r.get("usuario") == u["usuario"]],

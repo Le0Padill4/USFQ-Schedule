@@ -356,3 +356,12 @@ una selección válida. Solo se admite una hipótesis explícita cuando la lista
 problemas contiene exclusivamente `sin_cupo`. La respuesta, el detalle y la exportación
 conservan la marca. No se convierte en una selección válida ni admite enlaces públicos.
 Un 429 SERVER_BUSY devuelve Retry-After. El límite por identidad continúa vigente.
+
+### v4.0 · Registro privado del semestre
+
+`GET /api/v1/me/semesters/{periodo}` devuelve revision, eventos, asistencias y metas.
+Sin registros devuelve revisión cero y listas vacías. `PUT` exige sesión, CSRF, período
+publicado y el documento completo con la última revisión leída. Guarda de forma atómica,
+incrementa la revisión y devuelve el documento. Un 409 obliga a recargar antes de otro intento.
+Se exporta en `semestres` por período y se elimina con la cuenta. Ni los enlaces ni Gastón lo leen.
+Los registros de visita permanecen en memoria hasta una transferencia explícita a una cuenta nueva.

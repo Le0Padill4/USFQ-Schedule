@@ -1,4 +1,4 @@
-# Manual para estudiantes · USFQ Schedule v3.0
+# Manual para estudiantes · USFQ Schedule v4.0
 
 Usa el planificador para saber qué materias podrías tomar, probar horarios y preparar
 preguntas para tu coordinación. La aplicación es independiente de la USFQ. No realiza
@@ -189,7 +189,7 @@ sesión. Gastón usa reglas, el catálogo y el progreso de la cuenta. Si hay var
 carreras con el mismo nombre, indica el código. Revisa cada sugerencia antes de
 aplicarla. Puedes consultar la [guía del asistente](asistente.md).
 
-Introduce notas solo en **Simular GPA**. Desde allí, «¿Cuál es mi GPA?» lee
+Las notas de **Mi semestre** se guardan en tu cuenta. **Simular GPA** usa solo los valores locales de esa vista. Desde allí, «¿Cuál es mi GPA?» lee
 localmente los promedios visibles. Otras preguntas pueden viajar al servidor.
 Evita escribir credenciales, calificaciones o datos de otras personas en el chat.
 
@@ -217,3 +217,14 @@ Evita escribir credenciales, calificaciones o datos de otras personas en el chat
 ## Gastón 3.3
 
 Consulta la [guía de simulaciones](gaston_v33.md) para comparar cargas y explorar el efecto de aplazar o reprobar una materia.
+
+## Mi semestre y amigos en v4.0
+
+- Desde el panel abre [Mi semestre](semestre_v4.md). En el móvil también está en **Más**.
+  Puedes conservar la agenda al pasar de visita a cuenta nueva si confirmas la copia antes de recargar.
+- En **Fechas académicas**, abre **Suscribirme a las fechas de grado**. Copia la URL en tu calendario o
+  ábrela con una aplicación compatible. El calendario público incluye el semestre regular 202620.
+  La exportación de pendientes es una copia personal y tiene sus propias alarmas.
+- Para ver qué clases comparten o cuándo pueden reunirse, sigue la [guía de comparación entre amigos](amigos_v4.md).
+- Puedes arrastrar una sección al panel de selección en escritorio. **Elegir** hace lo mismo con teclado o toque.
+  Consulta las [ayudas del grafo y del comparador](grafo_comparador_v4.md).
