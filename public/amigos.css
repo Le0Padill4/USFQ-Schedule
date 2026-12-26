@@ -1,0 +1,32 @@
+/* Comparación privada de dos horarios. */
+.amigos {
+  margin-block-start: var(--s-4);
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+.amigos summary { font-size: var(--fs-base); font-weight: 700; cursor: pointer; padding-block: var(--s-1); }
+.amigos[open] summary, .amigos .field { margin-bottom: var(--s-3); }
+.amigos input:not([type="checkbox"]), .amigos select { width: 100%; background: var(--paper); color: var(--ink); }
+.amigos :is(button, input:not([type="checkbox"]), select, .check) { min-height: var(--touch); }
+.amigos .check { display: flex; align-items: center; gap: var(--s-2); }
+.amigos .row { gap: var(--s-2); }
+.amigos [role="status"] { margin-block: var(--s-3); }
+.amigos [role="status"]:empty { margin: 0; }
+.amigos h3 { margin-top: var(--s-4); }
+.amigos-franja { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--s-2); }
+.amigos-etiquetas, .amigos dd { display: flex; flex-wrap: wrap; gap: var(--s-2); padding: 0; margin: 0; }
+.amigos-etiquetas { list-style: none; margin-bottom: var(--s-3); }
+.amigos-etiquetas li, .amigos dd span { padding: var(--s-1) var(--s-2); border-radius: var(--radius-sm); }
+.amigos-etiquetas li { background: var(--paper); border: 1px solid var(--line-strong); }
+.amigos dl { margin: 0; }
+.amigos dl > div {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2);
+  border-top: 1px solid var(--line); padding-block: var(--s-2);
+}
+.amigos dt { flex-basis: 84px; font-weight: 600; }
+.amigos dd { flex: 1 1 140px; color: var(--muted); font-size: var(--fs-sm); }
+.amigos dd span { font-variant-numeric: tabular-nums; background: var(--ok-soft); color: var(--ink); border-inline-start: 3px solid var(--ok); font-weight: 600; }

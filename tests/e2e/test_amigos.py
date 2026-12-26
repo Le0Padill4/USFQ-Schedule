@@ -32,7 +32,13 @@ def prueba(browser, base):
     propia = abrir(browser, base, "Titular")
     peticiones, errores = [], []
     propia.on("pageerror", lambda exc: errores.append(str(exc)))
-    propia.on("request", lambda req: peticiones.append(req))
+    def observar(req):
+        # La mascota cambia de imagen en segundo plano incluso sin conversar con ella.
+        if req.resource_type == "image" and req.url.startswith(base + "/assets/asistente/") and "?" not in req.url:
+            return
+        peticiones.append(req)
+
+    propia.on("request", observar)
     propia.click(".amigos summary")
     estado = propia.locator("#amigo-estado")
     resultado = propia.locator("#amigo-resultado")
