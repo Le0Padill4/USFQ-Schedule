@@ -64,6 +64,7 @@ jobs:
       - name: Auditoría de accesibilidad sintética en Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-save axe-core@4.14.1
+          AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_hoy.py "$RUNNER_TEMP/usfq-u4-web"
           AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_movil_semestre.py
           AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_semestre_v4.py "$RUNNER_TEMP/usfq-u4-web"
           AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_accesibilidad_v3.py "$RUNNER_TEMP/usfq-u4-web/accesibilidad.json"

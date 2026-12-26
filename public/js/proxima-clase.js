@@ -67,9 +67,9 @@ export function proximaClase(horario, ahora = new Date()) {
   return primero;
 }
 
-function contenido(h) {
+function contenido(h, breve) {
   if (!elegible(h) || !h.detalle?.valido) return "<p>Revisa este horario. Su vigencia no se pudo confirmar.</p>";
-  const r = proximaClase(h);
+  const ahora = new Date(), r = proximaClase(h, ahora);
   if (!r) return "<p>No quedan reuniones con día y hora disponibles en este horario.</p>";
   const fecha = r.fecha ? new Date(r.fecha + "T12:00Z").toLocaleDateString("es-EC",
     {weekday:"long", day:"numeric", month:"short", year:"numeric", timeZone:"UTC"}) : DIAS[r.dia];
@@ -78,6 +78,18 @@ function contenido(h) {
     regular:"Proyección para el semestre regular de grado 202620. Confirma si tu sección sigue ese calendario.",
     patron:"Sin un calendario completo. Solo se muestra el patrón semanal.",
   }[r.fuente];
+  if (breve) {
+    const hoy = fechaQuito(ahora);
+    const dia = !r.fecha ? DIAS[r.dia] + " · Patrón semanal" :
+      r.enCurso ? "En curso" : r.fecha === hoy ? "Hoy" : r.fecha === sumarDias(hoy, 1) ? "Mañana" : fecha;
+    const origen = {seccion:"Fechas de la sección.", regular:"Proyección de grado regular 202620.",
+      patron:"Sin fechas completas."}[r.fuente];
+    return `<div class="pc-ficha"><div><strong>${esc(r.inicio)} – ${esc(r.fin)}</strong>
+        <span>${esc(dia)}</span></div>
+      <div><b>${esc(r.codigo)} · ${esc(r.nombre)}</b>
+        <span>NRC ${esc(r.nrc)} · ${esc(r.componente || "Clase")} · ${esc(r.lugar || "Lugar por confirmar")}</span>
+      </div></div><p class="small muted">${origen} Confirma fechas, feriados y aula.</p>`;
+  }
   return `<div class="pc-ficha"><div><span>${r.fecha ? (r.enCurso ? "En curso según el horario" :
     "Siguiente bloque") : "Patrón semanal"}</span>
     <strong>${esc(r.inicio)} – ${esc(r.fin)}</strong><span>${esc(fecha)}</span></div>
@@ -97,12 +109,15 @@ export async function montarProximaClase(caja, {horarios, periodo, api, ultimo})
       <a class="btn btn-sm btn-ghost" href="#/horarios">Mis horarios</a></section>`;
     return;
   }
+  const breve = !!caja.closest(".hoy-panel");
+  // En pantallas estrechas el prefijo taparía el final de «Generado #2».
+  const numerar = !breve || new Set(lista.map(h => h.nombre)).size < lista.length;
   caja.innerHTML = `<section class="card pc-bloque" aria-labelledby="pc-titulo">
     <div class="pc-cabecera"><h2 id="pc-titulo">Próxima clase</h2>
-      <label class="field">Horario guardado<select id="pc-horario">${lista.map((h,i) =>
-        `<option value="${esc(h.id)}">${i+1}. ${esc(h.nombre)}</option>`).join("")}</select></label></div>
+      <label class="field"><span${breve ? ' class="sr-only"' : ""}>Horario guardado</span><select id="pc-horario">${lista.map((h,i) =>
+        `<option value="${esc(h.id)}">${numerar ? (i+1) + ". " : ""}${esc(h.nombre)}</option>`).join("")}</select></label></div>
     <div class="pc-contenido" role="status"></div>
-    <div class="pc-pie"><span class="small muted">Hora de Quito · Plan personal. No confirma inscripción.</span>
+    <div class="pc-pie"><span class="small muted">${breve ? "" : "Hora de Quito · "}Plan personal. No confirma inscripción.</span>
       <a class="small" id="pc-enlace">Ver horario</a></div></section>`;
   const selector = caja.querySelector("#pc-horario"), destino = caja.querySelector(".pc-contenido");
   let revision = 0, reloj;
@@ -117,7 +132,7 @@ export async function montarProximaClase(caja, {horarios, periodo, api, ultimo})
       if (h.id !== id || h.periodo !== periodo) throw new Error("Horario desactualizado");
       function mostrar() {
         if (n !== revision || !destino.isConnected) return;
-        const html = contenido(h);
+        const html = contenido(h, breve);
         if (destino.innerHTML !== html) destino.innerHTML = html;
         if (elegible(h) && h.detalle?.valido) reloj = setTimeout(mostrar, 60020 - Date.now() % 60000);
       }

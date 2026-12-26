@@ -1,0 +1,236 @@
+/* Panel personal. Las actividades comparten el reloj de Quito con el horario. */
+.hoy-cabecera, .hoy-panel {
+  --hoy-acento: var(--link, var(--red-dark));
+  --hoy-borde: 16px;
+  --hoy-aire: clamp(var(--s-3),4vw,var(--s-4));
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.hoy-cabecera { margin-bottom: var(--s-4); }
+.hoy-cabecera p {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--hoy-acento);
+}
+.hoy-cabecera p::first-letter { text-transform: uppercase; }
+.hoy-cabecera h1 {
+  letter-spacing: -.045em;
+  line-height: 1.12;
+  font-size: clamp(26px,7.5vw,36px);
+  margin: 0;
+}
+.hoy-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  align-items: start;
+}
+.hoy-panel :is(h2,h3,p) { margin: 0; }
+.hoy-panel h2 {
+  font-size: clamp(18px,5vw,var(--fs-lg));
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+.hoy-panel > section, .hoy-panel .pc-bloque {
+  padding: var(--hoy-aire);
+  border-radius: var(--hoy-borde);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  margin: 0;
+}
+.hoy-titulo {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: space-between;
+  align-items: center;
+  margin: calc(-1 * var(--s-2)) 0 0;
+}
+.hoy-titulo a, .hoy-panel summary, .hoy-panel #pc-enlace {
+  font-size: var(--fs-md);
+  min-height: var(--touch);
+  color: var(--hoy-acento);
+  text-decoration: none;
+  font-weight: 650;
+}
+.hoy-titulo a, .hoy-panel #pc-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-shrink: 0;
+}
+.hoy-panel summary { cursor: pointer; padding-block: var(--s-3); }
+.hoy-panel :is(a,summary):hover { text-decoration: underline; }
+.hoy-actividades > p, .hoy-sin-clase p {
+  font-size: var(--fs-md);
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Las dos sugerencias iniciales no desplazan los accesos al planificador. */
+.hoy-inicio {
+  border-radius: var(--hoy-borde);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 0 var(--hoy-aire);
+  gap: 0;
+}
+.hoy-inicio > section { padding: var(--s-3) 0; border: 0; border-radius: 0; }
+.hoy-inicio .hoy-sin-clase { border-top: 1px solid var(--line); }
+.panel-v3 > .hoy-avance { margin: 0; grid-column: 1; letter-spacing: -.03em; }
+
+/* Un solo horario. La hora destaca frente a las referencias del edificio y el NRC. */
+.hoy-panel .pc-cabecera {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: var(--s-3);
+  margin-top: calc(-1 * var(--s-1));
+}
+.hoy-panel .pc-cabecera .field {
+  display: grid;
+  width: 100%;
+  max-width: none;
+  grid-template-columns: minmax(0,1fr);
+  min-width: 0;
+}
+.hoy-panel .pc-cabecera select {
+  height: var(--touch);
+  min-width: 0;
+  width: 100%;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  padding-inline: var(--s-2);
+  -webkit-appearance: menulist-button;
+}
+.hoy-panel .pc-contenido { margin: var(--s-3) 0 0; }
+.hoy-panel .pc-ficha {
+  display: grid;
+  gap: var(--s-3);
+  grid-template-columns: minmax(0,1fr);
+  background: var(--black);
+  color: var(--on-dark);
+  border: 0;
+  border-radius: 12px;
+  padding: var(--hoy-aire);
+  margin: 0 0 var(--s-2);
+}
+.hoy-panel .pc-ficha > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-1) var(--s-2);
+  min-width: 0;
+  border-left: 3px solid var(--red);
+  padding-left: var(--s-3);
+}
+.hoy-panel .pc-ficha > div:first-child > span {
+  color: var(--on-dark);
+  font-weight: 650;
+}
+.hoy-panel .pc-ficha span {
+  color: var(--on-dark-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.hoy-panel .pc-ficha strong {
+  font-size: clamp(24px,7vw,32px);
+  line-height: 1.15;
+  letter-spacing: -.04em;
+}
+.hoy-panel .pc-ficha b { font-size: var(--fs-base); line-height: 1.25; }
+.hoy-panel .pc-pie {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: var(--s-2);
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: var(--s-2);
+  margin-top: var(--s-2);
+  margin-bottom: calc(-1 * var(--s-2));
+}
+.hoy-panel .pc-bloque .small { font-size: var(--fs-sm); line-height: 1.4; }
+
+/* Vencimientos ordenados. La fecha y la hora nunca compiten con títulos largos. */
+.hoy-actividades { display: grid; gap: var(--s-3); }
+.hoy-actividades h3 {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  font-size: var(--fs-base);
+  letter-spacing: -.015em;
+  line-height: 1.4;
+  margin-block: var(--s-1);
+}
+.hoy-actividades h3 span {
+  background: var(--info-soft);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  border-radius: var(--radius-pill);
+  text-align: center;
+  min-width: 22px;
+  padding: 2px var(--s-1);
+}
+.hoy-agenda ul { margin: 0; }
+.hoy-agenda li {
+  display: grid;
+  grid-template-columns: 68px minmax(0,1fr);
+  gap: var(--s-2);
+  align-items: baseline;
+  padding-block: var(--s-3);
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+}
+.hoy-agenda li:last-child { padding-bottom: var(--s-1); }
+.hoy-agenda li time {
+  display: grid;
+  gap: 1px;
+  font-weight: 650;
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+.hoy-agenda li time span { font-size: var(--fs-xs); }
+.hoy-agenda li strong { display: block; font-weight: 650; font-size: 15px; }
+.hoy-materia {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.hoy-materia b { color: var(--hoy-acento); margin-left: var(--s-1); }
+.hoy-examenes {
+  margin-inline: calc(-1 * var(--hoy-aire));
+  padding: var(--s-2) var(--hoy-aire);
+  background: var(--red-soft);
+}
+.hoy-examenes h3, .hoy-examenes li time { color: var(--hoy-acento); }
+.hoy-examenes h3 span { background: var(--paper); color: var(--hoy-acento); }
+.hoy-examenes li { border-color: color-mix(in srgb,var(--hoy-acento) 15%,transparent); }
+.hoy-balance {
+  display: grid;
+  gap: var(--s-1);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.hoy-balance strong { color: var(--ink); font-size: var(--fs-md); }
+.hoy-balance progress { height: 5px; margin-top: var(--s-1); }
+
+@media screen and (min-width: 760px) {
+  .hoy-panel {
+    --hoy-aire: clamp(var(--s-4),2vw,var(--s-5));
+    grid-template-columns: minmax(0,1fr) minmax(0,1.12fr);
+    gap: var(--s-4);
+    margin-bottom: var(--s-4);
+  }
+  .hoy-cabecera { margin-block: var(--s-2) var(--s-5); }
+  .hoy-inicio { padding: 0; gap: 0; }
+  .hoy-inicio > section { padding: var(--hoy-aire); border-radius: var(--hoy-borde); }
+  .hoy-inicio .hoy-sin-clase { border: 0; border-left: 1px solid var(--line); border-start-start-radius: 0; border-end-start-radius: 0; }
+  .hoy-panel .pc-cabecera { gap: var(--s-4); }
+  .hoy-panel .pc-ficha { gap: var(--s-4); }
+  .hoy-panel .pc-ficha b { font-size: 18px; }
+  .hoy-agenda li { grid-template-columns: 86px minmax(0,1fr); }
+}

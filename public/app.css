@@ -269,7 +269,8 @@ fieldset.sem legend { float: left; padding: 0; margin: 6px 0 8px; }
 .sem-barra { display: flex; justify-content: flex-end; margin-bottom: var(--s-2); }
 fieldset.sem .check-list { clear: both; }
 a { color: var(--red-dark); }
-a:hover { color: var(--red); }
+/* Los enlaces con aspecto de botón mantienen el color de su variante. */
+a:where(:not(.btn)):hover { color: var(--red); }
 .week .hours span:last-child { transform: translateY(-100%); } /* la última hora no se corta */
 
 .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-4); margin-bottom: var(--s-4); }
@@ -322,4 +323,16 @@ a:hover { color: var(--red); }
   .resultado table.nrc [data-sustituir] { display: block; margin: 5px 0 0 auto; min-height: 36px; }
   .resultado table.nrc td:nth-child(4), .resultado table.nrc td:last-child { font-size: .8rem; color: var(--muted); }
   .resultado table.nrc td:last-child::before { content: "Cupos históricos · "; }
+}
+
+/* El filtro solo modifica las filas visibles. El resumen siempre incluye la selección completa. */
+.busqueda-gen { margin: var(--s-2) 0; max-width: 580px; }
+#cuenta-gen {
+  display: block; width: fit-content; font-size: var(--fs-sm); font-weight: 650; color: var(--link, var(--red-dark));
+  background: var(--red-soft); border-radius: var(--radius); padding: 7px 10px; margin-block: 8px;
+  font-variant-numeric: tabular-nums; position: sticky; top: 6px; z-index: 2;
+}
+@media screen and (max-width: 720px) {
+  #cuenta-gen { top: 62px; width: 100%; border-radius: 9px; }
+  #f-gen .tabla-materias select { scroll-margin-top: 114px; }
 }

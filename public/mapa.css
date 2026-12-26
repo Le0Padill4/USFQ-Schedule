@@ -1,0 +1,136 @@
+/* Plano de la malla: el área de desplazamiento contiene el lienzo completo. */
+#mapa-malla {
+  --mp-acento: var(--link, var(--red-dark));
+  width: 100%; min-width: 0; margin-block: var(--s-4);
+  color: var(--ink); overflow-wrap: anywhere;
+}
+#mapa-malla button {
+  background: var(--paper); border: 1px solid var(--line-strong); color: var(--ink);
+  border-radius: var(--radius); font: inherit; font-size: var(--fs-md); font-weight: 650;
+  padding: var(--s-2) var(--s-3); cursor: pointer; min-height: var(--touch);
+}
+#mapa-malla button:disabled { color: var(--muted); cursor: default; opacity: .6; }
+#mapa-malla :is(select,button):focus-visible { outline: 3px solid var(--mp-acento); outline-offset: 3px; }
+#mapa-malla .mp-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#mapa-malla #mapa-centro {
+  font: inherit; font-size: 16px; width: min(100%, 540px); height: var(--touch);
+  min-width: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink);
+}
+#mapa-malla .mp-controles { display: flex; gap: 6px; flex: none; }
+#mapa-malla .mp-controles button { padding: 4px 8px; min-width: var(--touch); line-height: 1; }
+#mapa-malla :is(#mapa-acercar, #mapa-alejar) { width: var(--touch); font-size: 22px; }
+#mapa-malla #mapa-escala { min-width: 66px; font-variant-numeric: tabular-nums; }
+#mapa-malla #mapa-centrar { display: flex; justify-content: center; align-items: center; gap: 6px; }
+#mapa-centrar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#mapa-malla .mp-leyenda {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  font-size: var(--fs-sm); font-weight: 550; color: var(--muted); margin: 14px 0 10px;
+}
+#mapa-malla .mp-leyenda span { display: flex; align-items: center; gap: 8px; }
+#mapa-malla .mp-leyenda span::before { content: ""; width: 26px; border-top: 2px solid var(--mp-acento); }
+#mapa-malla .mp-leyenda span + span::before { border-top-style: dashed; }
+#mapa-ventana {
+  position: relative; isolation: isolate; overflow: auto; overscroll-behavior-inline: contain;
+  border: 1px solid var(--line-strong); border-radius: 16px; height: clamp(350px, 58dvh, 720px);
+  scroll-padding-top: 48px; scrollbar-color: var(--muted) var(--info-soft);
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 16px 16px var(--bg);
+}
+#mapa-malla .mp-plano { position: relative; margin-inline: auto; }
+#mapa-malla .mp-semestres {
+  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; min-height: 40px;
+  color: var(--ink); text-align: center; font-size: 14px; background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+#mapa-malla .mp-semestres b { flex: 1; padding: 6px; }
+#mapa-malla .mp-semestres b + b { border-left: 1px solid var(--line); }
+#mapa-malla .mp-red { position: relative; }
+#mapa-malla .mp-red svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#mapa-malla [data-desde] {
+  fill: none; stroke: var(--muted); stroke-width: 1.6; opacity: .7; stroke-linejoin: round;
+  marker-end: url(#mp-punta-normal);
+}
+#mp-punta-normal { fill: var(--muted); }
+#mp-punta-activa { fill: var(--mp-acento); }
+#mapa-malla [data-alternativa=true] { stroke-dasharray: 7 5; }
+#mapa-malla [data-activa=true] {
+  stroke: var(--mp-acento); marker-end: url(#mp-punta-activa); stroke-width: 3; opacity: 1;
+}
+#mapa-malla [data-nodo-mapa] {
+  position: absolute; display: flex; flex-direction: column; align-items: flex-start;
+  font-size: max(12px, calc(14px * var(--mp-zoom))); line-height: 1.16; text-align: left;
+  border-radius: calc(13px * var(--mp-zoom)); padding: calc(9px * var(--mp-zoom)) calc(12px * var(--mp-zoom));
+  gap: calc(4px * var(--mp-zoom)); background: var(--paper); box-shadow: var(--shadow-1);
+}
+#mapa-malla [data-nodo-mapa] b {
+  font: 750 max(11px, calc(13px * var(--mp-zoom)))/1.1 ui-monospace, monospace;
+  overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap;
+}
+#mapa-malla .mp-nombre {
+  font-weight: 550; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+#mapa-malla .mp-estado {
+  display: flex; align-items: center; gap: 5px; margin-top: auto; flex: none;
+  font-size: max(11px, calc(12px * var(--mp-zoom))); color: var(--muted);
+}
+#mapa-malla .mp-estado::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+#mapa-malla [data-estado="Disponible"] .mp-estado { color: var(--mp-acento); }
+#mapa-malla :is([data-estado="Aprobada"], [data-estado="Exonerada"], [data-estado="Equivalencia"]) .mp-estado { color: var(--ok); }
+#mapa-malla :is([data-estado="Casilla"], [data-estado="Por verificar"]) .mp-estado { color: var(--warn); }
+#mapa-malla .mp-compacto .mp-nombre { display: none; }
+#mapa-malla .mp-compacto .mp-semestres { font-size: 12px; }
+#mapa-malla .mp-compacto [data-nodo-mapa] {
+  align-items: center; justify-content: center; text-align: center; padding: 2px; gap: 3px; line-height: 1.05;
+}
+#mapa-malla .mp-compacto [data-nodo-mapa] b {
+  font-family: inherit; line-height: 1.05; white-space: normal; overflow-wrap: anywhere; letter-spacing: -.01em;
+}
+#mapa-malla .mp-compacto .mp-estado { margin: 0; }
+#mapa-malla .mp-compacto .mp-estado::before { display: none; }
+#mapa-malla .mp-filtrado [data-coincide=false] { box-shadow: none; color: var(--muted); background: var(--info-soft); }
+#mapa-malla .mp-filtrado [data-coincide=true] { box-shadow: inset 0 -4px var(--mp-acento); }
+#mapa-malla [data-nodo-mapa]:not([data-vinculo=""]) {
+  border-color: var(--mp-acento); color: var(--ink); background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--mp-acento);
+}
+#mapa-malla [data-nodo-mapa][aria-pressed=true] {
+  background: var(--red); color: var(--on-dark); border-color: var(--red-dark);
+  box-shadow: 0 0 0 4px var(--red-soft), var(--shadow-1);
+}
+#mapa-malla [data-nodo-mapa][aria-pressed=true] .mp-estado { color: inherit; }
+#mapa-malla .mp-seleccion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 16px 0; padding-bottom: 14px; border-bottom: 1px solid var(--line-strong);
+}
+#mapa-actual { min-width: 0; display: grid; gap: 4px; line-height: 1.35; }
+#mapa-actual b { font-size: 17px; }
+#mapa-actual span { color: var(--muted); font-size: var(--fs-md); }
+#mapa-malla #mapa-detalle { flex: none; background: var(--red); border-color: var(--red); color: var(--on-dark); }
+#mapa-malla .mp-relaciones { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+#mapa-malla .mp-relaciones h3 { font-size: 15px; }
+#mapa-malla .mp-relaciones p, #mapa-ayuda { color: var(--muted); font-size: var(--fs-sm); margin: 8px 0 0; }
+#mapa-malla .mp-relaciones .mp-aviso { color: var(--ink); }
+#mapa-malla :is(.mp-opciones, .mp-grupo) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#mapa-malla .mp-opciones { font-size: var(--fs-sm); }
+#mapa-malla .mp-grupo:has(b) { background: var(--info-soft); padding: 6px; border-radius: 12px; }
+#mapa-malla [data-ir-mapa] { color: var(--mp-acento); padding: 8px 10px; }
+#mapa-malla .mp-extra { display: grid; gap: 2px; padding: 4px; }
+#mapa-malla .mp-extra small { font-size: 12px; color: var(--muted); }
+@media (hover: hover) {
+  #mapa-malla button:hover:enabled { border-color: var(--mp-acento); }
+}
+@media screen and (max-width: 720px) {
+  #mapa-malla .mp-barra { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  #mapa-malla #mapa-centro { width: 100%; }
+  #mapa-malla #mapa-centrar { flex: 1; }
+  #mapa-ventana { height: clamp(280px, 46dvh, 470px); }
+  #mapa-malla .mp-relaciones { grid-template-columns: minmax(0,1fr); }
+  #mapa-malla .mp-seleccion { flex-wrap: wrap; }
+  #mapa-actual { flex: 1 1 190px; }
+  #mapa-malla #mapa-detalle { flex: 1 0 auto; }
+}
+@media (forced-colors: active) {
+  #mapa-malla [data-desde] { stroke: CanvasText; opacity: 1; }
+  #mapa-malla [data-activa=true] { stroke: Highlight; }
+  #mapa-malla [data-nodo-mapa][aria-pressed=true] { outline: 3px double Highlight; }
+}

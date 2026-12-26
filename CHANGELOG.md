@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v4.0 · Mapa, agenda y preparación de matrícula
+
+- **Malla → Mapa** muestra las conexiones entre materias de distintos semestres.
+- **Panel** reúne la próxima clase, los pendientes de hoy y los próximos exámenes en hora de Quito.
+- **Generar** permite buscar materias sin perder la selección y consultar los créditos fijos y posibles.
+- **Pantalla completa** ofrece vistas por día y semana con colores por materia. **Modo matrícula** permite copiar los NRC de horarios válidos sin realizar inscripciones.
+- Puedes elegir entre cuatro estilos de Gastón desde el chat o **Perfil**. El ícono instalado se conserva.
+
 ## v4.0 · Gastón y el árbol de prerrequisitos
 
 - En **Malla → Árbol** puedes desplegar los requisitos de una materia por niveles, distinguir alternativas y ver qué otras materias la piden.

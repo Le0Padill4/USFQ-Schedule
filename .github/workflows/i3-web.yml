@@ -32,7 +32,10 @@ jobs:
           python tests/e2e/test_conservar_visita.py
       - name: Árbol de prerrequisitos y vistas móviles de carrera, oferta, generador y comparación
         run: |
-          node --test tests/arbol.mjs
+          node --test tests/arbol.mjs tests/mapa.mjs tests/matricula.mjs tests/pantalla-horario.mjs tests/hoy.mjs
+          python tests/e2e/test_mapa.py /tmp/capturas
+          python tests/e2e/test_pantalla_horario.py /tmp/capturas
+          python tests/e2e/test_acciones_horario.py /tmp/capturas
           python tests/e2e/test_arbol_malla.py /tmp/capturas
           python tests/e2e/test_movil_academico.py
           python tests/e2e/test_movil_horarios.py /tmp/capturas

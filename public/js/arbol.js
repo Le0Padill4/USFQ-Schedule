@@ -2,12 +2,14 @@
 import {crearArbol} from "./arbol-datos.js";
 import {esc} from "./ui.js";
 
-export function selectorVista(activa) {
+export function selectorVista(modo) {
   return `<div class="vista-malla" role="group" aria-label="Vista de la malla">
-    <button type="button" id="vista-semestres" aria-pressed="${!activa}" aria-controls="malla-semestres">
+    <button type="button" id="vista-semestres" aria-pressed="${modo === "semestres"}" aria-controls="malla-semestres">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 10v10"/></svg>Semestres</button>
-    <button type="button" id="vista-arbol" aria-pressed="${activa}" aria-controls="arbol-malla">
+    <button type="button" id="vista-arbol" aria-pressed="${modo === "arbol"}" aria-controls="arbol-malla">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v5H9zM12 8v4m-7 4v-4h14v4M2 16h6v5H2zM16 16h6v5h-6z"/></svg>Árbol</button>
+    <button type="button" id="vista-mapa" aria-pressed="${modo === "mapa"}" aria-controls="mapa-malla">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6v5H3zM15 4h6v5h-6zM15 15h6v5h-6zM9 6.5h6M6 9v8.5h9"/></svg>Mapa</button>
   </div>`;
 }
 

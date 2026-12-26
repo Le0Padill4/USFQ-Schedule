@@ -1,3 +1,4 @@
+import { instalarEstilos } from "./estilos-gaston.js";
 // Gastón, tu compañero académico: mascota flotante + ventana de conversación.
 // Las respuestas las calcula la API (base de conocimiento verificada + motor Python); aquí solo se
 // muestran como TEXTO (nunca HTML) y toda acción requiere un clic del usuario (guardar, además, confirmación).
@@ -99,11 +100,13 @@ export function montarAsistente() {
     "aria-labelledby": "asis-titulo", "aria-describedby": "asis-estado", hidden: true });
   panel.innerHTML = `
     <header class="asis-cab">
-      <span class="asis-avatar-caja"></span>
       <div class="asis-tit"><strong id="asis-titulo">Gastón</strong><span class="asis-sub">Tu compañero académico</span>
         <span id="asis-estado" class="asis-conexion" data-conexion="ok">Listo para ayudarte</span></div>
       <button class="asis-icono" id="asis-limpiar" type="button" aria-label="Empezar una conversación nueva" title="Conversación nueva">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="asis-avatar-caja" id="personalizar-gaston" type="button" aria-label="Personalizar a Gastón" title="Personalizar a Gastón">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="2"><path d="m4 16 13-13 4 4-13 13-5 1zM14 6l4 4"/></svg>
+      </button>
       <button class="asis-icono" id="asis-min" type="button" aria-label="Minimizar la conversación" title="Minimizar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
       <button class="asis-icono" id="asis-cerrar" type="button" aria-label="Cerrar a Gastón" title="Cerrar">
@@ -121,6 +124,7 @@ export function montarAsistente() {
     </form>`;
   panel.querySelector(".asis-avatar-caja").appendChild(imagenGaston("asis-avatar", 44));
   raiz.append(panel, mascota, mostrar);
+  instalarEstilos(raiz, guardado);
   document.body.appendChild(raiz);
 
   const $ = (sel) => panel.querySelector(sel);
@@ -137,7 +141,7 @@ export function montarAsistente() {
   function estado(nuevo, { duracion = 0, luego = "reposo" } = {}) {
     clearTimeout(temporizadorEstado);
     raiz.dataset.estado = nuevo;
-    const animar = ANIMADOS.has(nuevo) && !movimientoReducido();
+    const animar = raiz.dataset.estilo === "clasico" && ANIMADOS.has(nuevo) && !movimientoReducido();
     for (const img of imgs()) {
       const fuente = img.parentElement.querySelector('source[type="image/webp"]');
       if (animar) { fuente.srcset = IMG.habla; img.src = IMG.habla; }
@@ -232,7 +236,7 @@ export function montarAsistente() {
   $("#asis-min").addEventListener("click", () => cerrar(true));
   $("#asis-limpiar").addEventListener("click", () => { limpiar(); abrir(); });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && abierto && !document.querySelector(".modal-fondo")) cerrar(false);
+    if (e.key === "Escape" && abierto && !document.querySelector(".modal-fondo, dialog[open]")) cerrar(false);
   });
 
   // ---------------------------------------------------------------- entrada

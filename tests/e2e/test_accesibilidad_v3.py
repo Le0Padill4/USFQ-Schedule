@@ -51,13 +51,15 @@ def auditar(page, base: str, registros: list, alta_admin=None):
         page.goto(f"{base}/#/{ruta}")
         expect(page.locator(selector).first).to_be_visible(timeout=15000)
 
-    def medir(nombre, vista=page):
+    def medir(nombre, vista=page, *, puntero=None):
         expect(vista.locator(".toast")).to_have_count(0, timeout=10000)
         for ancho, alto in PANTALLAS:
             vista.set_viewport_size({"width": ancho, "height": alto})
             for modo, tema in (("light", "claro"), ("dark", "oscuro")):
                 vista.emulate_media(color_scheme=modo)
                 expect(vista.locator("html")).to_have_attribute("data-tema", tema)
+                if puntero:
+                    vista.locator(puntero).hover()
                 r = vista.evaluate(MEDIR)
                 registros.append({"vista": nombre, **r})
                 print(nombre, ancho, tema, r["desborde"], {v["id"]: v["n"] for v in r["hallazgos"]}, flush=True)
@@ -77,6 +79,7 @@ def auditar(page, base: str, registros: list, alta_admin=None):
             expect(page.locator(".panel-v3")).to_be_visible()
             expect(page.locator("#aviso-visita")).to_be_visible()
             medir("visitante")
+            medir("visitante-generar", puntero='.panel-v3 a.btn-red[href="#/generar"]')
             page.reload()
             expect(page.locator("#visitar")).to_be_visible()
 
@@ -102,6 +105,10 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     expect(page.locator("#asis-input")).to_be_focused()
     expect(page.locator("#asis-form")).to_be_visible()
     medir("gaston")
+    page.click("#personalizar-gaston")
+    medir("personalizar-gaston")
+    page.click("#estilos-gaston [data-cancelar]")
+    expect(page.locator("#personalizar-gaston")).to_be_focused()
     page.keyboard.press("Escape")
     expect(page.locator("#asis-boton")).to_be_focused()
     abrir("perfil", "#f-clave")
@@ -121,6 +128,9 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     page.click('[data-rama="ESL 0004"]')
     expect(page.locator('[data-detalle-arbol="ESL 0003"]')).to_be_visible()
     medir("arbol-malla")
+    page.click("#vista-mapa")
+    page.select_option("#mapa-centro", "ESL 0005")
+    medir("mapa")
     abrir("clases", "#panel-sel")
     medir("clases")
     page.fill("#buscar", "MAT 1201")
@@ -177,6 +187,15 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     page.click("#btn-generar")
     expect(page.locator(".resultado").first).to_be_visible(timeout=60000)
     medir("resultados")
+    primera = page.locator(".resultado").first
+    primera.locator("[data-matricula]").click()
+    medir("matricula")
+    page.click("#matricula [data-salir]")
+    primera.locator("[data-ampliar-horario]").click()
+    medir("horario-completo")
+    page.click("#pantalla-horario [data-ph-vista=dia]")
+    medir("horario-dia")
+    page.click("#pantalla-horario [data-ph-salir]")
     for posicion in (1, 2):
         boton = page.locator(f"[data-guardar='{posicion}']")
         boton.click()

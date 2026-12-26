@@ -3,8 +3,11 @@
 // - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
 // - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
-const VERSION = "usfq-schedule-v4.0-gaston-arbol";
+const VERSION = "usfq-schedule-v4.0-mapa-hoy-matricula";
 const ESTATICOS = [
+  "mapa.css", "js/mapa.js", "hoy.css", "js/hoy.js", "matricula.css", "js/matricula.js",
+  "pantalla-horario.css", "js/pantalla-horario.js", "estilos-gaston.css", "js/estilos-gaston.js",
+  "assets/asistente/gaston-concentrado.png", "assets/asistente/gaston-graduado.png", "assets/asistente/gaston-musica.png",
   "arbol.css", "js/arbol-datos.js", "js/arbol.js",
   "amigos.css", "js/amigos.js", "proxima-clase.css", "js/proxima-clase.js",
   "semestre.css", "js/semestre-calculos.js", "js/semestre.js",

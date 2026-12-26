@@ -10,3 +10,9 @@ Los iconos `icons/gaston-*.png` muestran a Gastón con libreta, ilustrado a part
 de `asistente/gaston-reposo.png` con el generador de imágenes integrado. El fondo
 es opaco y la variante para recorte conserva un margen adicional. Los accesos
 en la raíz `apple-touch-icon.png` y `favicon.ico` reproducen la misma ilustración.
+
+Las variantes **Estudioso** (`asistente/gaston-concentrado.png`), **Con música**
+(`asistente/gaston-musica.png`) y **Graduado** (`asistente/gaston-graduado.png`)
+se crearon con el generador de imágenes integrado a partir del ícono de Gastón.
+Se ofrecen junto a **Clásico** en el chat y el perfil. Cambiar el estilo en el
+navegador conserva el ícono instalado.
