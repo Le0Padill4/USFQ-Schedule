@@ -117,7 +117,8 @@ export function montarAsistente() {
     </form>`;
   panel.querySelector(".asis-avatar-caja").appendChild(imagenGaston("asis-avatar", 44));
   raiz.append(panel, mascota, mostrar);
-  document.body.appendChild(raiz);
+  // En celular ocupa su propio espacio en la cabecera. En escritorio conserva la posición flotante.
+  (document.querySelector(".topbar") || document.body).appendChild(raiz);
 
   const $ = (sel) => panel.querySelector(sel);
   const msgs = $("#asis-msgs");

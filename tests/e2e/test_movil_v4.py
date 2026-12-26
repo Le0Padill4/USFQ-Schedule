@@ -9,6 +9,19 @@ from test_plataforma_v3 import elegir
 from test_web_cuentas import opciones_contexto
 
 
+def comprobar_controles(page, selectores):
+    # Un control visible puede quedar detrás de otro, incluso sin desbordar el documento.
+    for selector in selectores:
+        control = page.locator(selector)
+        expect(control).to_be_visible()
+        control.scroll_into_view_if_needed()
+        assert control.evaluate("""e => {
+            const r = e.getBoundingClientRect();
+            const libre = x => e.contains(document.elementFromPoint(x, r.top + r.height/2));
+            return r.height >= 44 && r.width >= 44 && libre(r.left+8) && libre(r.right-8);
+        }"""), (page.viewport_size, selector)
+
+
 def probar(motor, base, carpeta):
     navegador = motor.launch()
     try:
@@ -19,8 +32,29 @@ def probar(motor, base, carpeta):
         errores = []
         page.on("pageerror", lambda exc: errores.append(str(exc)))
         page.goto(base)
+        expect(page.locator("#visitar")).to_be_visible()
+        comprobar_controles(page, ["#btn-tema", "#btn-idioma", "#asis-boton", "#visitar", "#f-entrar button"])
+        page.tap("#asis-boton")
+        expect(page.locator("#asis-input")).to_be_focused()
+        page.tap("#asis-cerrar")
+        expect(page.locator("#asis-boton")).to_be_focused()
         page.tap("#visitar")
         elegir(page)
+        expect(page.locator(".toast")).to_have_count(0, timeout=10000)
+        for ancho in (320, 390, 430, 844, 375):
+            page.set_viewport_size({"width": ancho, "height": 390 if ancho == 844 else 812})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.locator(".stat").first).to_contain_text("3")
+            if ancho == 844:
+                expect(page.locator("#nav-mas")).to_be_hidden()
+                expect(page.locator('#nav-extra a[href="#/semestre"]')).to_be_visible()
+                continue
+            comprobar_controles(page, [
+                "#btn-salir", "#conservar-visita", ".panel-v3 a[href='#/generar']",
+                *[f"#nav > a[href='#/{ruta}']" for ruta in ("panel", "malla", "generar", "horarios")],
+                "#nav-mas",
+            ])
+            assert page.locator(".panel-v3 [role=progressbar]").get_attribute("aria-valuenow") is not None
         page.tap("#nav-mas")
         page.tap('#nav-extra a[href="#/semestre"]')
         expect(page.locator("#sm-agregar")).to_be_visible()

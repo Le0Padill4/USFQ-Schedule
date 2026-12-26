@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>USFQ Schedule — Planificador de horarios</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="app.css">
@@ -39,7 +39,10 @@
     <div class="user-chip" id="user-chip"></div>
   </header>
 
-  <div class="banda" id="aviso-visita" hidden>Visita temporal · Tus cambios y horarios se borran al salir o recargar esta pestaña.</div>
+  <div class="banda" id="aviso-visita" hidden>
+    <span class="texto-amplio">Visita temporal · Tus cambios y horarios se borran al salir o recargar esta pestaña.</span>
+    <span class="solo-movil"><strong data-i18n="visita.temporal">Visita temporal</strong>
+      <span data-i18n="visita.aviso">Se borra al salir o recargar.</span></span></div>
   <main id="app" tabindex="-1"></main>
 
   <footer class="foot">

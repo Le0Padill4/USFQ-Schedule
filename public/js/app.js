@@ -2,7 +2,7 @@ import { coberturaMalla, instalarCohortes } from "./cobertura.js";
 // USFQ Schedule — interfaz. Toda regla académica (elegibilidad, vinculaciones, cruces,
 // generación) la calcula la API con el motor Python; aquí solo se muestra y se edita.
 import { leerEnlace, enlacesHorario } from "./enlaces.js";
-import { pintarNavegacion } from "./navegacion.js";
+import { icono, pintarNavegacion } from "./navegacion.js";
 import { agenda, conectarAgenda } from "./fechas.js";
 import { compararConAmigo } from "./amigos.js";
 import { montarProximaClase } from "./proxima-clase.js";
@@ -31,7 +31,8 @@ iniciarReporteErrores({ conSesion: () => Boolean(E.sesion) && !enVisita(), ir })
 const btnTema = document.getElementById("btn-tema");
 const pintarTema = () => {
   const pref = document.documentElement.dataset.temaPreferido || "sistema";
-  btnTema.textContent = t("tema." + pref);
+  btnTema.innerHTML = icono(pref) + '<span class="texto-amplio">' + esc(t("tema." + pref)) + '</span>';
+  btnTema.title = t("tema." + pref);
   btnTema.setAttribute("aria-label", t("tema." + pref));
 };
 btnTema?.addEventListener("click", () => {
@@ -67,6 +68,8 @@ if (logo) {
 // Accesibilidad global (bloque 5): saltar al contenido sin romper el enrutado por hash, y aviso sin conexión.
 document.getElementById("saltar")?.addEventListener("click", (ev) => {
   ev.preventDefault();
+  app.classList.add("salto-activo");
+  app.addEventListener("blur", () => app.classList.remove("salto-activo"), { once: true });
   app.focus();
   app.scrollIntoView({ block: "start" });
 });
@@ -245,7 +248,8 @@ function pintarCabecera(ruta) {
   aviso.querySelector("#conservar-visita")?.remove();
   if (enVisita() && E.perfil?.onboarding_completo && ruta !== "/registro") {
     aviso.insertAdjacentHTML("beforeend",
-      ' <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost">Crear cuenta y conservar</a>');
+      ` <a id="conservar-visita" href="#/registro" class="btn btn-sm btn-ghost"><span class="texto-amplio">Crear cuenta y conservar</span>
+        <span class="solo-movil">${t("visita.crear")} ${icono("flecha")}</span></a>`);
   }
   const dentro = E.sesion && E.perfil?.onboarding_completo;
   const enlaces = [["/panel", t("nav.panel")], ["/malla", t("nav.malla")], ["/clases", t("nav.clases")],
@@ -254,7 +258,7 @@ function pintarCabecera(ruta) {
   if (dentro) pintarNavegacion(nav, enlaces, ruta);
   else nav.replaceChildren();
   chip.innerHTML = E.sesion
-    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir">${t("cab.salir")}</button>`
+    ? `<span class="chip-nombre">${esc(E.sesion.nickname)}</span><button class="btn btn-sm btn-ghost" id="btn-salir" aria-label="${t("cab.salir")}" title="${t("cab.salir")}">${icono("salir")}<span class="texto-amplio">${t("cab.salir")}</span></button>`
     : "";
   chip.querySelector("#btn-salir")?.addEventListener("click", salir);
   const banda = document.getElementById("banda-modo");
@@ -298,8 +302,8 @@ function vistaEntrar() {
     <h2>${t("entrar.titulo")}</h2>
     <p class="muted">${t("entrar.aviso")}</p>
     <form id="f-entrar" class="form" novalidate>
-      <label class="field">${t("campo.usuario")}<input name="usuario" autocomplete="username" required></label>
-      <label class="field">${t("campo.clave")}<input name="password" type="password" autocomplete="current-password" required></label>
+      <label class="field">${t("campo.usuario")}${icono("/perfil")}<input name="usuario" autocomplete="username" required></label>
+      <label class="field">${t("campo.clave")}${icono("clave")}<input name="password" type="password" autocomplete="current-password" required></label>
       <div class="form-error" role="alert"></div>
       <button class="btn btn-red" type="submit">${t("entrar.boton")}</button>
     </form>
@@ -647,21 +651,29 @@ async function vistaPanel() {
     ms.reduce((t, m) => t + (m.creditos || 0), 0)]);
   app.innerHTML = `
     <section class="card hero panel-v3">
+      <p class="solo-movil ciclo">${esc(E.periodoNombre || E.periodo)}</p>
       <h1>Hola, ${esc(E.perfil.nickname)}</h1>
-      <p class="muted">${esc([carrera?.titulo || E.perfil.carrera, versionMalla(E.perfil.version_malla), E.periodoNombre].filter(Boolean).join(" · "))}</p>
-      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Avance en créditos"><div style="width:${pct}%"></div></div>
-      <p class="small">${cr.aprobados} de ${cr.total} créditos aprobados (${pct} %).</p>
+      <p class="muted">${esc([carrera?.titulo || E.perfil.carrera, versionMalla(E.perfil.version_malla)].filter(Boolean).join(" · "))}<span class="texto-amplio">${E.periodoNombre ? " · " + esc(E.periodoNombre) : ""}</span></p>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Avance en créditos">
+        <div style="width:${pct}%"></div>
+        <svg class="solo-movil" aria-hidden="true" viewBox="0 0 72 72">
+          <circle cx="36" cy="36" r="31" pathLength="100"/>
+          <circle cx="36" cy="36" r="31" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 36 36)"/>
+        </svg>
+        <span class="solo-movil" aria-hidden="true">${pct}%</span>
+      </div>
+      <p class="small">${cr.aprobados} de ${cr.total} créditos aprobados<span class="texto-amplio"> (${pct} %).</span></p>
       <div class="stats">
         <a class="stat" href="#/malla?f=aprobada"><b>${c.aprobada}</b>Aprobadas</a>
         <a class="stat stat-red" href="#/clases"><b>${c.habilitada}</b>Disponibles</a>
         <a class="stat" href="#/malla?f=bloqueada"><b>${c.bloqueada}</b>Bloqueadas</a>
       </div>
       <div class="row">
-        <a class="btn btn-red" href="#/generar">Generar mis mejores horarios</a>
-        <a class="btn btn-ghost" href="#/clases">Armar horario a mano</a>
-        <a class="btn btn-ghost" href="#/plan">Ver mi plan de carrera</a>
+        <a class="btn btn-red" href="#/generar"><span class="texto-amplio">Generar mis mejores horarios</span><span class="solo-movil">Generar horario</span>${icono("flecha")}</a>
+        <a class="btn btn-ghost" href="#/clases">${icono("editar")}<span class="texto-amplio">Armar horario a mano</span><span class="solo-movil">Armar a mano</span></a>
+        <a class="btn btn-ghost" href="#/plan">${icono("/plan")}<span class="texto-amplio">Ver mi plan de carrera</span><span class="solo-movil">Mi plan</span></a>
       </div>
-      <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria">Requisitos de graduación</a>
+      <nav class="atajos" aria-label="Herramientas académicas"><a href="#/plan?ver=auditoria"><span class="texto-amplio">Requisitos de graduación</span><span class="solo-movil">Graduación</span></a>
         <a href="#/plan?ver=gpa">Simular GPA</a><a href="#/plan?ver=carreras">Comparar carreras</a></nav>
     </section>
     <div id="proxima-clase"></div>
@@ -1585,13 +1597,14 @@ async function vistaPerfil() {
       <label class="field">Nickname<input name="nickname" value="${esc(p.nickname)}" minlength="3" maxlength="20" required></label>
       <label class="field">Carrera<select name="carrera">${agrupar(E.carreras.carreras, colegioDe).map(([col, cs]) =>
         `<optgroup label="${esc(col)}">${cs.map((c) => `<option value="${esc(c.id)}" ${p.carrera === c.id ? "selected" : ""}>${esc(c.id)} · ${esc(c.titulo)} (${esc(modalidadCorta(c.modalidad))})</option>`).join("")}</optgroup>`).join("")}</select></label>
+      <span id="perfil-carrera" class="solo-movil muted small" aria-hidden="true"></span>
       <label class="field">Inglés exonerado hasta el nivel<select name="ingles">${[0, 1, 2, 3, 4, 5, 6].map((n) =>
         `<option value="${n}" ${p.ingles_exonerado === n ? "selected" : ""}>${n === 0 ? "Ninguno" : "Nivel " + n}</option>`).join("")}</select></label>
       <label class="field">Nivel en Banner<select name="nivel"><option value="">No lo sé</option>${NIVELES.map((n) =>
         `<option ${p.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
         <span class="small muted">Se usa para las restricciones «CLASES INCLUIDOS/EXCLUIDOS» de cada NRC.</span></label>
       <label class="check"><input type="checkbox" name="posgrado" ${p.exoneracion_posgrado ? "checked" : ""}> Exoneración de prerrequisito por posgrado</label>
-      <p class="small muted">Malla: ${esc(versionMalla(p.version_malla))}${E.malla?.verificacion ? " · " + esc((VERIFICACION[E.malla.verificacion] || [""])[0].toLowerCase()) : ""} · Usuario: ${esc(E.sesion.usuario)}</p>
+      <p class="small muted">Malla: ${esc([versionMalla(p.version_malla), VERIFICACION[E.malla?.verificacion]?.[0]?.toLowerCase()].filter(Boolean).join(" · ") || p.carrera)} · Usuario: ${esc(E.sesion.usuario)}</p>
       <div class="form-error" role="alert"></div>
       <div class="row"><button class="btn btn-red">Guardar cambios</button><a class="btn btn-ghost" href="#/onboarding" id="rehacer">Revisar materias aprobadas</a></div>
     </form></section>
@@ -1605,6 +1618,12 @@ async function vistaPerfil() {
     ir("/onboarding");
   });
   const f = app.querySelector("#f-perfil");
+  // El selector nativo corta las carreras largas. Repetir la opción completa solo en móvil.
+  const mostrarCarrera = () => {
+    app.querySelector("#perfil-carrera").textContent = f.elements.carrera.selectedOptions[0]?.textContent || "";
+  };
+  mostrarCarrera();
+  f.elements.carrera.addEventListener("change", mostrarCarrera);
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const d = new FormData(f);
