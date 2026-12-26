@@ -13,6 +13,7 @@ CATALOG_SOURCES = ('synthetic', 'authorized')  # misma tupla que persistence.cat
 _CACHE_MAXIMO = 2
 _cache: "OrderedDict[tuple, object]" = OrderedDict()
 _cache_lock = threading.Lock()
+_build_locks = tuple(threading.Lock() for _ in range(8))
 
 
 def limpiar_cache():
@@ -70,7 +71,7 @@ class CatalogRepository:
 
     def published_snapshot(self,term=None,source=None,connection=None):
         query = text(
-            "SELECT id,term_id,curriculum_id,source FROM catalog_snapshot WHERE status='published' "
+            "SELECT id,term_id,curriculum_id,source,digest FROM catalog_snapshot WHERE status='published' "
             "AND (CAST(:term AS text) IS NULL OR term_id=:term) "
             "AND (CAST(:source AS text) IS NULL OR source=:source) ORDER BY created_at DESC,id DESC LIMIT 1"
         )
@@ -103,10 +104,19 @@ class CatalogRepository:
         mallas,oferta=self.documents(term)
         return self._build_service_catalog(mallas,oferta)
 
-    def service_catalog_snapshot(self,snapshot_id):
-        digest=self._rows("SELECT digest FROM catalog_snapshot WHERE id=:id AND status IN ('published','retired')",id=snapshot_id)
-        if not digest: raise LookupError('CATALOGO_NO_DISPONIBLE')
-        key=(self.engine.url.render_as_string(hide_password=True),snapshot_id,digest[0]['digest'])
+    def service_catalog_snapshot(self, snapshot_id, *, published_digest=None):
+        # La lectura de publicación ya obtiene el digest. Los accesos históricos lo consultan aparte.
+        if published_digest is None:
+            digest = self._rows("SELECT digest FROM catalog_snapshot WHERE id=:id "
+                                "AND status IN ('published','retired')", id=snapshot_id)
+            if not digest:
+                raise LookupError('CATALOGO_NO_DISPONIBLE')
+            published_digest = digest[0]['digest']
+        key = (self.engine.url.render_as_string(hide_password=True), snapshot_id, published_digest)
+        with _build_locks[hash(key) % len(_build_locks)]:
+            return self._cached_catalog(key, snapshot_id)
+
+    def _cached_catalog(self, key, snapshot_id):
         with _cache_lock:
             if key in _cache:
                 _cache.move_to_end(key)

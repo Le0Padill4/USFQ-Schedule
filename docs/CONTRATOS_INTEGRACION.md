@@ -297,3 +297,12 @@ NRC y deja `detalle` en `null`. `GET /me/passed-courses` puede incluir
 vigente. La oferta conserva `codigo_catalogo` cuando difiere del código de
 malla, y publica ubicación por reunión y modalidad cuando existen. Los cupos
 desconocidos se representan con `null`.
+
+## Versión 3 · extensión compatible
+
+El visitante simula con POST /api/v1/visitor/{eligibility,projection,validate,generate} y un perfil explícito
+efímero. No se aceptan identificadores de usuario. POST y DELETE /api/v1/me/schedules/{id}/share requieren
+sesión del propietario y CSRF. POST /api/v1/shared-schedules resuelve un token opaco sin credenciales.
+La respuesta solo lleva período y bloques públicos. La medición agregada de actividad está reservada al
+administrador. Las métricas no contienen textos, identificadores ni direcciones. El contrato de producción
+mantiene la oferta histórica y la separación de las bases de preview.

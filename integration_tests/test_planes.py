@@ -20,7 +20,7 @@ FIXTURES = Path(__file__).parent / 'fixtures'
 class PlanesTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(URL)
-        self.term = 'PLN-' + uuid.uuid4().hex[:10]
+        self.term = 'PLN-T' + uuid.uuid4().hex[:10]
         malla = json.loads((FIXTURES / 'mallas.json').read_text())
         oferta = json.loads((FIXTURES / 'oferta.json').read_text())
         oferta['periodo'] = self.term

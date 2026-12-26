@@ -105,5 +105,24 @@ class ObservabilidadTest(unittest.TestCase):
             self.assertRegex(generado, r"^[0-9a-f]{16}$")
 
 
+class SeparacionEntornosV3(unittest.TestCase):
+    def test_preview_no_admite_sobrescribir_el_entorno(self):
+        entorno = detectar({"VERCEL": "1", "VERCEL_ENV": "preview", "USFQ_ENVIRONMENT": "production",
+                            "USFQ_DATABASE_URL": PROD})
+        self.assertEqual((entorno.nombre, entorno.solo_lectura), ("preview", True))
+
+    def test_preview_no_confunde_parametros_con_otra_base(self):
+        entorno = detectar({"VERCEL": "1", "VERCEL_ENV": "preview", "USFQ_DATABASE_URL": PROD,
+                            "USFQ_PREVIEW_DATABASE_URL": PROD + "?sslmode=require"})
+        self.assertTrue(entorno.solo_lectura)
+
+    def test_ruta_desconocida_no_se_registra_literalmente(self):
+        from types import SimpleNamespace
+
+        from api.observabilidad import plantilla_ruta
+        request = SimpleNamespace(scope={}, url=SimpleNamespace(path="/api/v1/no-registrada/confidencial"))
+        self.assertEqual(plantilla_ruta(request), "<api>")
+
+
 if __name__ == "__main__":
     unittest.main()
