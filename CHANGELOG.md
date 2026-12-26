@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## v4.0 · Actualización móvil
+
+- La cabecera reserva espacio para Gastón y la barra inferior da acceso a cinco destinos.
+- La portada y el panel reúnen los controles principales. El avance en créditos se muestra en un anillo.
+- En el celular, la malla se recorre por semestres en vertical y las fichas de las secciones conservan los NRC, horarios y cupos históricos.
+- El generador y el constructor incorporan accesos directos. Los horarios admiten una lista por día además de la vista semanal.
+- Se adaptan el calendario, las actividades, el perfil y el comparador. La actualización de la caché solo incluye recursos públicos.
+
 ## v4.0 · [Mi semestre](docs/entrega/release_v4.0.md)
 
 - La agenda privada incluye actividades, calendario, metas de nota y asistencia. El panel muestra el avance semanal y la próxima clase.

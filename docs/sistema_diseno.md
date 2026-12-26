@@ -51,7 +51,7 @@ También comprueba que toda `var(--x)` usada esté definida, que la página teng
 - **`hidden` siempre oculta:** `[hidden] { display: none !important; }`, aunque el componente fije su `display`.
 - **Controles:** todo control tiene nombre accesible (etiqueta o `aria-label`). Los botones de solo ícono llevan `aria-label`.
 - **Foco tras navegar:** al cambiar de ruta, el foco va al `<main>`. Al abrir un detalle, va a su título, y al cerrarlo, vuelve al elemento que lo abrió.
-- **Ancho mínimo:** 375 px sin desplazamiento horizontal de la página. Las tablas anchas se desplazan dentro de su contenedor.
+- **Ancho mínimo:** 320 px sin desplazamiento horizontal de la página. Las tablas anchas se desplazan dentro de su contenedor.
 
 ## Verificación automática y sus límites
 
@@ -60,4 +60,10 @@ También comprueba que toda `var(--x)` usada esté definida, que la página teng
 - que no haya IDs duplicados y que haya un único `h1`;
 - que la página no se desborde horizontalmente.
 
-Son **heurísticas**: no reemplazan una auditoría con lector de pantalla ni herramientas como axe-core, que no se incorporó porque sería una dependencia nueva. No se afirma conformidad WCAG completa.
+Las pruebas táctiles de `test_movil_v4.py` recorren la navegación, la apertura del chat, el foco y el giro de pantalla en Chromium y WebKit. Los recorridos `test_movil_academico.py`, `test_movil_horarios.py` y `test_movil_semestre.py` usan datos sintéticos. Las auditorías de Chromium con axe-core comprueban el contraste y la estructura en los dos temas. Los resultados automáticos requieren revisión manual y no certifican conformidad WCAG.
+
+## Pantallas de celular
+
+Hasta 720 px, `movil.css` reserva una fila para la marca, el idioma, el tema y Gastón. La barra inferior respeta el espacio para gestos y el área de desplazamiento del documento. El chat también aprovecha la pantalla táctil en orientación horizontal cuando su altura es de 520 px o menos. La navegación amplia permanece disponible al girar.
+
+Las hojas `movil-academico.css`, `movil-horarios.css` y `movil-semestre.css` se limitan a sus vistas. Todas reutilizan los tokens de los dos temas. La meta de los controles principales es 44 × 44 píxeles CSS. En teléfonos de 320 px, las siete columnas del selector semanal conservan los siete días visibles con celdas algo más estrechas. Las tablas de comparación y la cuadrícula semanal permiten desplazamiento interno. La opción por día reutiliza la lista accesible del mismo calendario.

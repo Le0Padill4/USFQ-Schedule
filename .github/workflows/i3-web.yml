@@ -30,6 +30,10 @@ jobs:
           python tests/e2e/test_web_cuentas.py /tmp/capturas
           node --test tests/conservar_visita.mjs
           python tests/e2e/test_conservar_visita.py
+      - name: Vistas móviles de carrera, oferta, generador y comparación
+        run: |
+          python tests/e2e/test_movil_academico.py
+          python tests/e2e/test_movil_horarios.py /tmp/capturas
       - name: Asistente académico (apertura, GIF, FAQ, motor, seguridad, teclado, móvil, movimiento reducido)
         run: python tests/e2e/test_asistente.py /tmp/capturas
       - name: Gastón (mascota flotante, estados, globos, minimizar, ocultar, contexto, móvil, movimiento reducido)

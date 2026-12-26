@@ -10,6 +10,20 @@ revisar sus NRC. El número de referencia del curso (NRC) identifica una secció
 período concreto. Confirma en el sistema oficial cada NRC, sus componentes, requisitos,
 horarios y cupos antes de inscribirte.
 
+## Desde el celular
+
+En la barra inferior, **Panel** muestra tu avance, la próxima clase y el resumen de la semana.
+Abre **Malla** para recorrer los semestres en vertical. En **Generar**, usa **Ajustes**
+para llegar a las franjas de tiempo o **Ir al final** para revisar las opciones de generación.
+Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
+
+En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
+**Ver semana** recupera la cuadrícula. El menú **Más** incluye **Mi semestre**, **Mi plan** y **Perfil**.
+El botón de Gastón está en la cabecera. Puedes cerrar el chat con la cruz del diálogo o con Escape.
+
+Si estás de visita, **Crear cuenta** inicia el proceso para conservar tu trabajo.
+Revisa el resumen antes de autorizar la copia. Salir o recargar borra la visita temporal.
+
 ## 1. Explorar o guardar tu progreso
 
 En la pantalla de inicio puedes elegir cómo entrar.

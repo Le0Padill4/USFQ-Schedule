@@ -638,8 +638,12 @@ function pasoAprobadas() {
 
 // ------------------------------------------------------------------ panel
 async function vistaPanel() {
+  // Un cambio rápido de idioma y de sección puede dejar una petición del panel en curso.
+  const revision = revisionRuta;
   await recargarElegibilidad();
+  if (revision !== revisionRuta) return;
   const [horarios, semestre] = await Promise.all([api.horarios(), api.semestre(E.periodo).catch(() => null)]);
+  if (revision !== revisionRuta) return;
   const c = E.eleg.conteo;
   const cr = E.eleg.creditos;
   const pct = cr.total ? Math.round((cr.aprobados / cr.total) * 100) : 0;
@@ -1534,7 +1538,11 @@ async function vistaHorarios() {
       <span class="small muted">${h.simulacion ? "Simulación · " : ""}${esc(h.periodo)} · ${h.nrcs.length} NRC${h.historico ? " · Histórico" : ""} · ${h.origen}${h.puntaje != null ? " · " + h.puntaje + " pts" : ""} · ${esc(new Date(h.creado).toLocaleString("es-EC"))}</span></li>`).join("")}</ul>
       ${comparables.length >= 2 ? `<div class="row comparar-barra"><button class="btn btn-sm btn-red" id="btn-comparar" disabled>Comparar</button>
         <span class="small muted" id="n-comparar">Marca 2 o 3 horarios para compararlos.</span></div>` : ""}`
-      : `<p class="muted">Aún no guardaste horarios. Genera uno o ármalo a mano.</p>`}
+      : `<p class="muted">Aún no guardaste horarios. <span class="texto-amplio">Genera uno o ármalo a mano.</span></p>
+        <div class="solo-movil primer-horario">
+          <a class="btn btn-red" href="#/generar">Generar horario</a>
+          <a class="btn btn-ghost" href="#/clases">Armar a mano</a>
+        </div>`}
     </section><section id="det">${id || comparar.length >= 2 ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
   const marcados = () => [...app.querySelectorAll(".sel-comparar:checked")].map((x) => x.value);
   const actualizarBarra = () => {

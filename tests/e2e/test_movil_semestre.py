@@ -71,8 +71,7 @@ def servir(ruta):
     archivo = (PUBLIC / urlsplit(ruta.request.url).path.lstrip("/")).resolve()
     if archivo == PUBLIC:
         html = (PUBLIC / "index.html").read_text().split("<body>")[0]
-        if "movil-semestre.css" not in html:
-            html = html.replace("</head>", '<link rel="stylesheet" href="movil-semestre.css"></head>')
+        assert "movil-semestre.css" in html
         html += '<body><main id="app"></main>'
         html += '<script type="module" src="muestra.js"></script></body></html>'
         ruta.fulfill(body=html, content_type="text/html")
