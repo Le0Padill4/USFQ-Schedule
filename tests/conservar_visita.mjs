@@ -46,3 +46,39 @@ test("mantiene la marca de simulación al transferir el horario sin puntaje", as
   assert.equal(cantidad, 1);
   assert.deepEqual(guardados, horarios);
 });
+
+test("las preferencias no transferibles se rechazan sin perder las anteriores", async () => {
+  const visita = nuevaVisita();
+  const validas = { creditos_min: 12, creditos_max: 16, k: 5, minimize_gaps: true };
+  await visita.guardarPreferencias(validas);
+  for (const cambio of [
+    { creditos_min: 16, creditos_max: 12 }, { creditos_min: 0 }, { creditos_max: 17 }, { creditos_max: 12.5 },
+    { k: 0 }, { k: 21 }, { k: 3.5 }, { profesores_evitar: ["a".repeat(121)] },
+    { profesores_preferidos: Array(51).fill("Prueba") },
+  ]) {
+    await assert.rejects(visita.guardarPreferencias({ ...validas, ...cambio }));
+    assert.deepEqual(visita.copia().preferencias, validas);
+  }
+});
+
+test("una simulación con cupo recuperado no se duplica si se pierde la respuesta", async () => {
+  const perfil = { carrera: "1CMP" };
+  const simulacion = { ...horario, simulacion: true };
+  const estado = { datos: { perfil, aprobadas: [], preferencias: {}, horarios: [simulacion] } };
+  const guardados = [];
+  const enviar = async (metodo, recurso, valor) => {
+    if (recurso === "profile") return perfil;
+    if (recurso === "passed-courses") return { aprobadas: [] };
+    if (recurso === "schedules" && metodo === "POST") {
+      guardados.push({ ...valor, simulacion: false });
+      throw new Error("Se perdió la respuesta");
+    }
+    return guardados;
+  };
+  await assert.rejects(copiarVisita(estado, enviar), /respuesta/);
+  assert.equal(await copiarVisita(estado, enviar), 1);
+  assert.equal(guardados.length, 1);
+  assert.deepEqual(horariosPendientes([simulacion, horario], guardados), [simulacion]);
+  assert.deepEqual(horariosPendientes([horario], [simulacion]), [horario]);
+  assert.deepEqual(horariosPendientes([simulacion, simulacion], guardados), [simulacion]);
+});

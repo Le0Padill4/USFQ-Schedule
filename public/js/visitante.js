@@ -51,7 +51,20 @@ export function nuevaVisita(pedir) {
     planes: async () => ({ disponible: false, planes: [] }),
     adminEstado: async () => ({ admin: false }),
     preferencias: async () => preferencias,
-    guardarPreferencias: async (p) => { preferencias = p; return p; },
+    guardarPreferencias: async (p) => {
+      const { creditos_min: min = 12, creditos_max: max = 16, k = 5 } = p;
+      if (!Number.isInteger(min) || !Number.isInteger(max) || min < 12 || max > 16 || min > max) {
+        throw new Error("Revisa el rango de créditos. Elige entre 12 y 16, con el mínimo menor o igual al máximo.");
+      }
+      if (!Number.isInteger(k) || k < 1 || k > 20) throw new Error("Elige entre 1 y 20 horarios.");
+      for (const lista of [p.profesores_preferidos ?? [], p.profesores_evitar ?? []]) {
+        if (lista.length > 50 || lista.some((nombre) => [...nombre].length > 120)) {
+          throw new Error("Usa hasta 50 docentes por lista y 120 caracteres por nombre.");
+        }
+      }
+      preferencias = structuredClone(p);
+      return p;
+    },
     semestre: async (t) => semestre(t),
     guardarSemestre: async (t, datos) => {
       if (datos.revision !== semestre(t).revision) throw Object.assign(new Error("Revisa el semestre."), {estado:409});
@@ -79,15 +92,21 @@ export function nuevaVisita(pedir) {
 
 // Los horarios guardados pueden tener el mismo nombre e incluso los mismos NRC.
 // Consumir una coincidencia por entrada mantiene la multiplicidad al reintentar.
-export function horariosPendientes(origen, guardados) {
-  const firma = (h) => JSON.stringify([h.periodo, h.nombre, h.origen, [...h.nrcs].map(String).sort(), Boolean(h.simulacion)]);
-  const disponibles = guardados.map(firma);
-  return origen.filter((h) => {
-    const indice = disponibles.indexOf(firma(h));
-    if (indice < 0) return true;
+export function horariosPendientes(origen, guardados, admitirCupo = true) {
+  const firma = (h, simulacion) => JSON.stringify([
+    h.periodo, h.nombre, h.origen, [...h.nrcs].map(String).sort(), simulacion,
+  ]);
+  const disponibles = guardados.map((h) => firma(h, Boolean(h.simulacion)));
+  const consumir = (clave) => {
+    const indice = disponibles.indexOf(clave);
+    if (indice < 0) return false;
     disponibles.splice(indice, 1);
-    return false;
-  });
+    return true;
+  };
+  // Primero se reservan todas las coincidencias exactas. Si la oferta cambió,
+  // la API puede guardar una simulación como horario normal al recuperar cupo.
+  const faltan = origen.filter((h) => !consumir(firma(h, Boolean(h.simulacion))));
+  return admitirCupo ? faltan.filter((h) => !h.simulacion || !consumir(firma(h, false))) : faltan;
 }
 
 function contiene(real, esperado) {
@@ -141,7 +160,7 @@ export async function copiarVisita(estado, enviar, omitir = false) {
       }
     }
     const restantes = await faltantes();
-    if (horariosPendientes(restantes, estado.incompatibles).length) {
+    if (horariosPendientes(restantes, estado.incompatibles, false).length) {
       throw new Error("Faltan horarios por confirmar. Vuelve a intentarlo.");
     }
     if (restantes.length && !omitir) throw new Error("Revisa los horarios que el catálogo actual no permite guardar.");

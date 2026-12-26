@@ -23,3 +23,15 @@ Característica: Conservar una visita en una cuenta nueva
     Entonces se conservan los horarios compatibles
     Y se muestran nombre y NRC de los pendientes
     Y puedo descargar la copia privada, reintentar o terminar tras una confirmación
+
+  Escenario: Las preferencias inválidas no impiden trasladar la agenda
+    Dado que guardé preferencias válidas durante la visita
+    Cuando intento guardar una carga mínima mayor a la máxima
+    Entonces recibo un aviso y se conservan las preferencias válidas anteriores
+    Y puedo crear mi cuenta con esas preferencias y mi agenda
+
+  Escenario: Una simulación recupera cupo antes de llegar a la cuenta
+    Dado que el servidor aceptó como horario ordinario una simulación de la visita
+    Cuando reintento la copia después de perder la respuesta
+    Entonces se reconoce el horario ordinario sin duplicar la sección
+    Y una simulación no reemplaza un horario ordinario esperado
