@@ -96,6 +96,9 @@ const cuenta = {
   borrarHorario: (id) => pedir("DELETE", "/api/v1/me/schedules/" + encodeURIComponent(id)),
   carreras: () => pedir("GET", "/api/v1/careers"),
   malla: (id) => pedir("GET", `/api/v1/careers/${encodeURIComponent(id)}/curriculum`),
+  cobertura: (term) => pedir("GET", "/api/v1/careers/coverage" + q({ term })),
+  cohorte: (id, anio) => pedir("GET",
+    `/api/v1/careers/${encodeURIComponent(id)}/curriculum/cohorts/${encodeURIComponent(anio)}`),
   oferta: (term, extra = {}) => pedir("GET", "/api/v1/offerings" + q({ term, ...extra })),
   profesores: (term, texto) => pedir("GET", "/api/v1/instructors" + q({ term, q: texto })),
   componentes: (term, nrc, career, seleccion) =>

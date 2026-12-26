@@ -332,3 +332,19 @@ perfil que la carrera siga activa y que todos los códigos sean materias concret
 Deja intactas las equivalencias y devuelve `{agregadas: número}`. Sin notas, identificadores de
 usuarios, archivos ni instrucciones. Un código no válido impide el lote completo. El simulador
 de GPA usa solo el DOM de la página. Nunca envía notas ni el GPA a la API.
+
+## v3 · Consulta curricular por año de ingreso
+
+- Se añade `GET /api/v1/careers/{career}/curriculum/cohorts/{year}` público de lectura. Año de cuatro
+  cifras, 1900 a 2199. La respuesta trae `carrera`, `ingreso`, `estado`, `malla` y los datos de la
+  fuente si hay correspondencia. Una carrera conocida sin correspondencia devuelve
+  `estado: "sin_confirmar"` y `malla: null`. No se deduce la cohorte de la fecha de descarga.
+- Las carreras admiten `cohortes`, diccionario opcional por año con `version` (`actual` o SHA-256 del
+  snapshot curricular), `fuente` oficial y `consultado` (AAAA-MM-DD). Solo el importador autorizado
+  define estas asociaciones. El servidor permite versiones del mismo origen, período y carrera.
+  El vínculo que rige cada consulta es el del catálogo publicado. Ningún perfil cambia por consultar.
+- Los archivos sin esta extensión siguen siendo importables. Las réplicas y la auditoría reutilizan
+  `curriculum_snapshot`, `catalog_snapshot`, `import_run` e `import_failure`.
+- `GET /api/v1/careers/coverage?term=…` devuelve `periodo` y una lista `carreras` con
+  `id`, `titulo`, `materias` (sin casillas), `con_oferta` y `nrc` históricos. La respuesta es
+  agregada y no requiere cuenta. No consulta fuentes externas.

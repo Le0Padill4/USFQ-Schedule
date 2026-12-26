@@ -124,6 +124,9 @@ class MallasPerezosas(Mapping):
     def resumen(self, carrera: str) -> dict:
         return resumen_carrera(carrera, self._datos[carrera], self._version)
 
+    def codigos_reales(self, carrera: str) -> set[str]:
+        return {m["code"] for m in self._datos[carrera]["courses"] if not m.get("placeholder")}
+
     def nombres_por_codigo(self) -> dict[str, tuple[str, ...]]:
         """Todos los nombres con que las mallas publican cada código (sin construir reglas).
 
@@ -340,6 +343,10 @@ def construir_malla(carrera: str, datos: dict, version: str) -> Malla:
         registros.append(CourseRule(codigo, carreras, (), known=es_condicion(codigo)))
     reglas = CurriculumRules(version, registros)
     info = {k: datos[k] for k in INFO_CARRERA if k in datos}
+    if datos.get("cohortes"):
+        from .cohortes import version_carrera
+        info["cohortes"] = datos["cohortes"]
+        info["version_carrera"] = version_carrera(datos)
     if ajustes:
         info["ajustes_reglas"] = dict(sorted(ajustes.items()))
     return Malla(carrera, datos.get("title", carrera), datos.get("modality", ""), tuple(materias), reglas,

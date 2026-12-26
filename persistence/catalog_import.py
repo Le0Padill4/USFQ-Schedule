@@ -2,8 +2,9 @@
 import hashlib
 import json
 import re
+from urllib.parse import urlsplit
 from datetime import date
-from services.requisitos import analizar, a_grupos, RequisitoInvalido
+from services.requisitos import analizar, a_grupos, mezcla_sin_parentesis, RequisitoInvalido
 
 # Copia de persistence.repository.CATALOG_SOURCES (sin importarlo: necesita SQLAlchemy y el contenedor MCP no
 # incluye este módulo). integration_tests/test_admin.py comprueba que sean iguales.
@@ -29,7 +30,7 @@ DAYS = 'LMXJVSD'
 MROOT = {'source','retrieved','note','careers','names'}
 # Metadatos opcionales de procedencia por carrera (scripts/mallas): no cambian las reglas.
 CROOT_INFO = {'colegio','nombre_banner','titulos_otorgados','titulo_publicado','creditos_totales_publicados',
-              'guia_especializacion','fuente','consultado','verificacion','avisos'}
+              'guia_especializacion','fuente','consultado','verificacion','avisos','cohortes'}
 CROOT = {'career','title','modality','courses'} | CROOT_INFO
 COURSE_INFO = {'name_en','anio','estado_requisito','req_original','notas_minimas','creditos_publicados','estado_creditos'}
 # Filas originales de la tabla de prerrequisitos de la malla digital (scripts/mallas/parsear.py): sus 7 columnas.
@@ -74,7 +75,45 @@ def short_text(value, limit=500):
     return string(value) and len(value) <= limit and '<' not in value and '>' not in value
 
 
+def validate_cohorts(career, cohorts):
+    """Una descarga no determina el año de ingreso. Solo se aceptan vínculos documentados."""
+    check(isinstance(cohorts, dict) and len(cohorts) <= 300, 'COHORTE')
+    fields = {'version', 'fuente', 'consultado'}
+    for year, link in cohorts.items():
+        check(isinstance(year, str) and re.fullmatch(r'(?:19|20|21)[0-9]{2}', year), 'COHORTE')
+        mapping(link, fields, fields)
+        version = link['version']
+        check(version == 'actual' or (string(version) and re.fullmatch(r'[0-9a-f]{64}', version)), 'COHORTE')
+        source = link['fuente']
+        check(short_text(source) and not re.search(r'[\s\\\x00-\x1f]', source), 'COHORTE_FUENTE')
+        try:
+            url = urlsplit(source)
+            day = date.fromisoformat(link['consultado'])
+        except (TypeError, ValueError):
+            raise InvalidCatalog('COHORTE') from None
+        check(day.isoformat() == link['consultado'], 'COHORTE')
+        official = OFFICIAL_CURRICULUM_URL + 'DetalleMallaCurricular/DetalleMalla?codigoCarrera=' + career
+        check(source == official or (url.scheme == 'https' and url.netloc in ('usfq.edu.ec', 'www.usfq.edu.ec')
+              and len(url.path) > 1 and not url.query and not url.fragment), 'COHORTE_FUENTE')
+
+
+def validate_cohort_versions(connection, mallas, term, source):
+    """Validar bajo el bloqueo del período. Ningún enlace puede leer un snapshot de otro origen."""
+    references = {(career, link['version']) for career, data in mallas['careers'].items()
+                  for link in data.get('cohortes', {}).values() if link['version'] != 'actual'}
+    if not references:
+        return
+    rows = connection.execute(text(
+        "SELECT DISTINCT c.code, cv.digest FROM catalog_snapshot s "
+        "JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id "
+        "WHERE s.term_id=:term AND s.source=:source AND s.status IN ('published','retired') "
+        "AND cv.digest=ANY(:digests)"
+    ), {'term': term, 'source': source, 'digests': sorted({digest for _, digest in references})})
+    check(references <= {tuple(row) for row in rows}, 'COHORTE_VERSION')
+
+
 def validate_career_info(v):
+    validate_cohorts(v['career'], v.get('cohortes', {}))
     for key in ('colegio','nombre_banner','titulo_publicado','fuente','consultado'):
         check(key not in v or short_text(v[key]), 'CARRERA_INFO')
     check('fuente' not in v or v['fuente'].startswith(OFFICIAL_CURRICULUM_URL), 'PROCEDENCIA')
@@ -87,7 +126,11 @@ def validate_career_info(v):
 
 
 def validate_course_info(course):
-    check('estado_requisito' not in course or course['estado_requisito'] in REQ_STATES, 'MATERIA_INFO')
+    state = course.get('estado_requisito', 'verificado')
+    check(isinstance(state, str) and state in REQ_STATES, 'MATERIA_INFO')
+    if state != 'verificado':
+        check((state == 'casilla') == bool(course.get('placeholder')), 'MATERIA_INFO')
+        check((state == 'publicado') == bool(course['req'].strip()), 'MATERIA_INFO')
     unknown = course.get('estado_requisito') in ('no_interpretable','no_consultado')
     check(not unknown or course['req'] == '', 'MATERIA_INFO')  # nunca se mezclan reglas y desconocimiento
     check('name_en' not in course or short_text(course['name_en']), 'MATERIA_INFO')
@@ -107,6 +150,8 @@ def validate_course_info(course):
 
 def validate_requirement(req):
     check(len(req) <= REQ_MAX_LEN and req.count('|') + req.count('&') <= REQ_MAX_OPERATORS, 'PRERREQUISITO_LIMITE')
+    # El parser acepta precedencia implícita. La fuente pública no la documenta.
+    check(not mezcla_sin_parentesis(list(req)), 'PRERREQUISITO_AMBIGUO')
     try: groups = a_grupos(analizar(req))
     except RequisitoInvalido: raise InvalidCatalog('PRERREQUISITO') from None
     check(len(groups) <= REQ_MAX_GROUPS and all(len(g) <= REQ_MAX_ALTERNATIVES for g in groups), 'PRERREQUISITO_LIMITE')
@@ -116,8 +161,13 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
     check(teacher_names in ('pseudonyms','authorized'), 'FORMATO')
     def teacher_ok(label):
         return bool(TEACHER.fullmatch(label) or (teacher_names=='authorized' and TEACHER_AUTHORIZED.fullmatch(label)))
-    reject_obvious_personal_data(mallas)
     reject_obvious_personal_data(oferta)
+    validate_curriculum(mallas)
+    validate_offerings(oferta, teacher_ok)
+
+
+def validate_curriculum(mallas):
+    reject_obvious_personal_data(mallas)
     mapping(mallas,MROOT,{'source','retrieved','careers','names'})
     check(isinstance(mallas['careers'],dict) and mallas['careers'] and isinstance(mallas['names'],dict), 'MALLAS')
     for car, v in mallas['careers'].items():
@@ -130,10 +180,16 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
             mapping(course,COURSE,{'code','name','credits','sem','req'})
             code=course['code']; check(string(code) and code not in seen and string(course['name']), 'MATERIA')
             check(type(course['credits']) is int and course['credits'] >= 0 and isinstance(course['req'],str), 'MATERIA')
-            check(type(course['sem']) in (str,int) and type(course.get('placeholder',False)) is bool, 'MATERIA')
+            check(type(course['sem']) in (str,int) and re.fullmatch(r'(?:[1-9][0-9]?|V)', str(course['sem']))
+                  and type(course.get('placeholder',False)) is bool, 'MATERIA')
             validate_requirement(course['req'])
             validate_course_info(course)
             seen.add(code)
+    try: json_text(mallas)
+    except (TypeError, ValueError): raise InvalidCatalog('FORMATO') from None
+
+
+def validate_offerings(oferta, teacher_ok):
     mapping(oferta,OROOT,{'periodo','fuente','consultado','ofertas'})
     check(string(oferta['periodo']) and string(oferta['fuente']) and string(oferta['consultado']), 'PROCEDENCIA')
     check(isinstance(oferta['ofertas'],list) and bool(oferta['ofertas']), 'OFERTA_VACIA')
@@ -191,7 +247,7 @@ def validate(mallas, oferta, *, teacher_names='pseudonyms'):
             for day in meeting['dias']:
                 check(all(day != d or start >= e or s >= end for d,s,e in intervals), 'HORARIO_SOLAPADO')
                 intervals.append((day,start,end))
-    try: json_text(mallas); json_text(oferta)
+    try: json_text(oferta)
     except (TypeError,ValueError): raise InvalidCatalog('FORMATO') from None
 
 def insert_offerings(c, sid, term, oferta):
@@ -271,6 +327,7 @@ def _import_catalog(engine,mallas,oferta,*,expected_offerings,expected_courses,t
             current=c.execute(text("SELECT id FROM catalog_snapshot WHERE term_id=:term AND source=:source AND status='published'"),
                               {'term':term,'source':catalog_source}).scalar_one_or_none()
             check(current == base_snapshot, 'CATALOGO_CAMBIO')
+        validate_cohort_versions(c, mallas, term, catalog_source)
         # Ninguna carrera elegida por un usuario puede desaparecer del catálogo (antes: 1CMP y 1MAC fijas).
         in_use=set(c.execute(text('SELECT DISTINCT career_code FROM user_profile WHERE career_code IS NOT NULL')).scalars())
         check(in_use <= set(mallas['careers']), 'CARRERA_EN_USO')

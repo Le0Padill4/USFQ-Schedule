@@ -22,9 +22,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -44,19 +46,56 @@ AGENTE = "USFQ-Schedule/2.0 (planificador estudiantil; mallas publicas; +https:/
 MINUSCULAS = {"de", "del", "la", "las", "los", "el", "en", "y", "e", "para", "con", "a", "por"}
 
 
+class ErrorHTTP(RuntimeError):
+    def __init__(self, datos):
+        super().__init__(f"HTTP {datos['estado']}")
+        self.datos = datos
+
+
+class _SinRedireccion(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def _permitida(url: str) -> bool:
+    if url == f"{BASE}/MallaCurricular/ObtenerCarreras?selectedValue=UG":
+        return True
+    if re.fullmatch(re.escape(BASE) + r"/DetalleMallaCurricular/DetalleMalla\?codigoCarrera=[0-9][A-Z]{3}", url):
+        return True
+    m = re.fullmatch(re.escape(BASE) + r"/DetalleMallaCurricular/PreRequisitos\?materia=([A-Z]{2,5})"
+                     r"\+([0-9]{4}[A-Z]?)&area=\1&curso=\2&codigoMalla=\1\+\2", url)
+    return bool(m)
+
+
 class Cliente:
     def __init__(self, cache: Path, espera: float, sin_red: bool):
+        if not math.isfinite(espera) or espera < 1:
+            raise ValueError("espera mínima de 1 segundo")
         self.cache, self.espera, self.sin_red = cache, espera, sin_red
+        self._abrir = urllib.request.build_opener(_SinRedireccion()).open
+        self._detenido = False
         self.cache.mkdir(parents=True, exist_ok=True)
         self._ultima = 0.0
         self.solicitudes_red = 0
 
     def obtener(self, url: str) -> tuple[str, dict]:
+        if not _permitida(url):
+            raise ValueError("consulta fuera de las mallas públicas")
         clave = hashlib.sha256(url.encode()).hexdigest()[:32]
+        fallo = self.cache / f"{clave}.error"
         cuerpo, meta = self.cache / f"{clave}.body", self.cache / f"{clave}.json"
         if cuerpo.exists() and meta.exists():
             datos = json.loads(meta.read_text(encoding="utf-8"))
+            if datos["url"] != url or datos["estado"] != 200 or cuerpo.stat().st_size != datos["bytes"]:
+                raise ValueError("caché inconsistente")
             return cuerpo.read_bytes().decode(datos["charset"], errors="replace"), datos
+        if fallo.exists():
+            datos = json.loads(fallo.read_text(encoding="utf-8"))
+            if datos.get("url") != url or type(datos.get("estado")) is not int:
+                raise ValueError("caché inconsistente")
+            raise ErrorHTTP(datos)
+        if self._detenido:
+            raise RuntimeError("la fuente limitó las consultas")
         if self.sin_red:
             raise LookupError(f"sin caché para {url}")
         for intento in range(4):
@@ -66,13 +105,23 @@ class Cliente:
             self._ultima = time.monotonic()
             try:
                 pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Accept-Language": "es"})
-                with urllib.request.urlopen(pedido, timeout=60) as r:
-                    datos_crudos = r.read()
+                self.solicitudes_red += 1
+                with self._abrir(pedido, timeout=60) as r:
+                    datos_crudos = r.read(8 * 1024 * 1024 + 1)
+                    if r.status != 200 or len(datos_crudos) > 8 * 1024 * 1024:
+                        raise ValueError("respuesta incompleta o demasiado grande")
                     tipo = r.headers.get("Content-Type", "")
                     estado = r.status
-                self.solicitudes_red += 1
                 break
-            except Exception as exc:  # red o HTTP: reintento acotado con espera creciente
+            except urllib.error.HTTPError as exc:
+                # Los errores publicados se registran sin guardar el cuerpo ni repetir la petición.
+                datos = {"url": url, "estado": exc.code, "consultado": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                exc.close()
+                if exc.code in (401, 403, 429):
+                    self._detenido = True
+                fallo.write_text(json.dumps(datos), encoding="utf-8")
+                raise ErrorHTTP(datos) from None
+            except OSError as exc:  # fallo de transporte, reintento acotado con espera creciente
                 if intento == 3:
                     raise RuntimeError(f"no se pudo consultar {url}: {type(exc).__name__}") from None
                 time.sleep(self.espera * (2 ** (intento + 1)))
@@ -132,6 +181,8 @@ def extraer(cliente: Cliente, solo: set[str] | None = None, progreso=print) -> d
         try:
             documento, meta = cliente.obtener(url)
             malla = parsear_malla(documento)
+            if malla.codigo != c["codigo"]:
+                raise ValueError("carrera distinta de la solicitada")
             paginas[c["codigo"]] = {"malla": malla, "meta": meta, "sha256": huella(documento)}
             c["estado_extraccion"] = "extraida"
         except (ValueError, RuntimeError, LookupError) as exc:
@@ -188,16 +239,14 @@ def normalizar(datos: dict) -> dict:
                     continue
             vistos[codigo] = m.semestre
             creditos = creditos_enteros(m.creditos_texto)
-            curso = {"code": codigo, "name": m.nombre, "credits": creditos if creditos is not None else 0,
+            if creditos is None:
+                raise ValueError(f"CREDITOS_NO_REPRESENTABLES {c['codigo']} {m.codigo}")
+            curso = {"code": codigo, "name": m.nombre, "credits": creditos,
                      "sem": int(m.semestre) if m.semestre.isdigit() else m.semestre, "req": ""}
             if m.nombre_en:
                 curso["name_en"] = m.nombre_en
             if m.anio:
                 curso["anio"] = m.anio
-            if creditos is None:
-                curso["creditos_publicados"] = m.creditos_texto
-                curso["estado_creditos"] = "no_entero"
-                avisos.append(f"{m.codigo}: créditos no enteros publicados ({m.creditos_texto})")
             if m.marcador:
                 curso["placeholder"] = True
                 curso["estado_requisito"] = "casilla"
@@ -272,7 +321,7 @@ def main(argv=None):
     p.add_argument("--solo", default="", help="códigos separados por coma (prueba)")
     p.add_argument("--sin-red", action="store_true", help="usar solo la caché")
     a = p.parse_args(argv)
-    if a.espera < 1.0:
+    if not math.isfinite(a.espera) or a.espera < 1.0:
         p.error("--espera mínima: 1 segundo")
     cliente = Cliente(Path(a.cache), a.espera, a.sin_red)
     datos = extraer(cliente, {x.strip() for x in a.solo.split(",") if x.strip()} or None,

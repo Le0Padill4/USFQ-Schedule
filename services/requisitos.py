@@ -161,3 +161,19 @@ def describir_faltantes(grupos: tuple[tuple[str, ...], ...], nombres: dict[str, 
 
     partes = [" o ".join(etiqueta(c) for c in g) for g in grupos]
     return " y ".join(f"({p})" if " o " in p and len(partes) > 1 else p for p in partes)
+
+
+def mezcla_sin_parentesis(partes: list[str]) -> bool:
+    """True si en un mismo nivel de paréntesis aparecen '&' y '|'."""
+    niveles: list[set[str]] = [set()]
+    for parte in partes:
+        if parte == "(":
+            niveles.append(set())
+        elif parte == ")":
+            if len(niveles) > 1:
+                niveles.pop()
+        elif parte in ("&", "|"):
+            niveles[-1].add(parte)
+            if len(niveles[-1]) == 2:
+                return True
+    return False

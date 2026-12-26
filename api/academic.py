@@ -165,8 +165,18 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
 
     @router.get('/careers')
     def careers(): return service(snapshot()).carreras()
+    @router.get('/careers/coverage')
+    def coverage(term:str|None=None):
+        from services.cohortes import cobertura
+        snap=snapshot(term)
+        return cobertura(service(snap).catalogo, snap['term_id'])
     @router.get('/careers/{career}/curriculum')
     def curriculum(career:str): return service(snapshot()).malla(career)
+    @router.get('/careers/{career}/curriculum/cohorts/{year}')
+    def cohort(career:str, year:str):
+        from api.cohortes import consultar
+        snap = snapshot()
+        return consultar(service(snap), career, year, engine, snap)
     @router.get('/careers/{career}/courses/{code}/prerequisites')
     def prerequisites(career:str,code:str): return service(snapshot()).prerrequisitos(career,code)
     @router.get('/offerings')

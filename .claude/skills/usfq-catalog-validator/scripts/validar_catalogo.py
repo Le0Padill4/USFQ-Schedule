@@ -355,7 +355,7 @@ def comparar_versiones(ruta, anterior: dict, nueva: dict, h: Hallazgos):
         for codigo in sorted(cb.keys() - ca.keys()):
             h.agregar(ruta, "VERSION", "advertencia", f"{car}: {codigo} es nueva en la malla")
         for codigo in sorted(ca.keys() & cb.keys()):
-            for campo in ("credits", "sem", "req"):
+            for campo in ("name", "credits", "sem", "req", "estado_requisito", "placeholder", "notas_minimas"):
                 if str(ca[codigo].get(campo, "")) != str(cb[codigo].get(campo, "")):
                     h.agregar(ruta, "VERSION", "advertencia", f"{car}: {codigo} cambió {campo}")
 

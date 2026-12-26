@@ -174,9 +174,16 @@ class Api:
         # Catálogo (sin sesión)
         if ruta == "/api/v1/careers" and metodo == "GET":
             return 200, self.s.carreras(), None
+        if ruta == "/api/v1/careers/coverage" and metodo == "GET":
+            from services.cohortes import cobertura
+            return 200, cobertura(self.s.catalogo, q.get("term", self.periodo_actual)), None
         m = re.fullmatch(r"/api/v1/careers/([^/]+)/curriculum", ruta)
         if m and metodo == "GET":
             return 200, self.s.malla(m.group(1)), None
+        m = re.fullmatch(r"/api/v1/careers/([^/]+)/curriculum/cohorts/([^/]+)", ruta)
+        if m and metodo == "GET":
+            from api.cohortes import consultar
+            return 200, consultar(self.s, *m.groups()), None
         m = re.fullmatch(r"/api/v1/careers/([^/]+)/courses/([^/]+)/prerequisites", ruta)
         if m and metodo == "GET":
             return 200, self.s.prerrequisitos(m.group(1), m.group(2)), None
