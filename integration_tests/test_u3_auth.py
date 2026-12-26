@@ -152,14 +152,15 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(r.json()['version_malla'],previous)
     def test_cleanup_retains_active_records(self):
         from api.maintenance import purge_expired
+        scopes = {'old': self.username+'-old', 'recent': self.username+'-recent'}
         self.assertEqual(self.client.post('/api/v1/auth/register',json={'usuario':self.username,'password':'synthetic-password','nickname':'Demo'}).status_code,201)
         with self.engine.begin() as c:
-            c.execute(text("INSERT INTO login_attempt(scope_hash,attempted_at) VALUES ('synthetic-old',now()-interval '3 days')"))
-            c.execute(text("INSERT INTO login_attempt(scope_hash,attempted_at) VALUES ('synthetic-recent',now())"))
+            c.execute(text("INSERT INTO login_attempt(scope_hash,attempted_at) VALUES (:old,now()-interval '3 days')"), scopes)
+            c.execute(text("INSERT INTO login_attempt(scope_hash,attempted_at) VALUES (:recent,now())"), scopes)
         purge_expired(self.engine)
         with self.engine.connect() as c:
-            self.assertEqual(c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash='synthetic-old'")).scalar_one(),0)
-            self.assertEqual(c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash='synthetic-recent'")).scalar_one(),1)
+            self.assertEqual(c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:old"), scopes).scalar_one(),0)
+            self.assertEqual(c.execute(text("SELECT count(*) FROM login_attempt WHERE scope_hash=:recent"), scopes).scalar_one(),1)
         self.assertEqual(self.client.get('/api/v1/auth/session').status_code,200)
     def test_concurrent_profile_updates_preserve_both_fields(self):
         import threading

@@ -19,7 +19,7 @@ base, proc = arrancar()
 if proc is not None:
     raise SystemExit('Se requiere USFQ_WEB_URL; no se usa adaptador en memoria')
 user = 'demo.restart.' + secrets.token_hex(3)
-password = 'clave-sintetica-123456'
+password = secrets.token_urlsafe(24)
 with sync_playwright() as pw:
     https_prueba = os.environ.get('USFQ_TEST_HTTPS') == '1'  # certificado autofirmado: acepta también el SW
     browser = pw.chromium.launch(args=['--ignore-certificate-errors'] if https_prueba else [])

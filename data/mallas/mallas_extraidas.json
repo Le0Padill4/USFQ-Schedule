@@ -1,6 +1,6 @@
 {
  "source": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla",
- "retrieved": "2026-12-13T15:17:49Z",
+ "retrieved": "2026-12-26T16:36:45Z",
  "note": "Mallas y prerrequisitos leídos de la malla digital pública de la USFQ. '&' = Y, '|' = O. 'ESLEXO>=n' = nivel de inglés exonerado >= n. Una materia con estado_requisito distinto de 'publicado' o 'sin_requisitos' tiene reglas desconocidas, no ausentes. La malla está sujeta a cambios; verificar con la universidad.",
  "careers": {
   "1ADM": {
@@ -6202,7 +6202,7 @@
     },
     {
      "code": "CIENCIAS",
-     "name": "CC:FIS/QUI/BIO/ECL/NUT/GEO",
+     "name": "CC:FIS/QUI/BIO/ECL/NUT/GEO/IAG",
      "credits": 3,
      "sem": 3,
      "req": "",
@@ -6585,7 +6585,7 @@
     "Los viernes están abiertos los talleres de arte y moda. Se recomienda que los estudiantes utilicen ese día para desarrollar sus obras."
    ],
    "fuente": "https://wsexternal.usfq.edu.ec/MallaCurricular-USFQ/DetalleMallaCurricular/DetalleMalla?codigoCarrera=1ARM",
-   "consultado": "2026-12-13T15:15:19Z",
+   "consultado": "2026-12-26T16:36:45Z",
    "verificacion": "extraida_automaticamente",
    "avisos": []
   },

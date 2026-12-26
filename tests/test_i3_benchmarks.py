@@ -54,11 +54,7 @@ class BenchmarkHarnessTests(unittest.TestCase):
         self.assertEqual(a, bench_topk.make_data(50, "k10_aleatorio", 7))
         self.assertNotEqual(a, bench_topk.make_data(50, "k10_aleatorio", 8))
 
-    def test_grafico_si_hay_matplotlib(self):
-        try:
-            import matplotlib  # noqa: F401
-        except ImportError:
-            self.skipTest("matplotlib no instalado")
+    def test_grafico_png_obligatorio(self):
         from benchmarks.plot import plot_operation
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,7 +63,9 @@ class BenchmarkHarnessTests(unittest.TestCase):
             bench_topk.run(out, sizes=(200, 400), repeats=1, seed=1)
             bench_best_k.run(out, sizes={1000: 3, 10_000: 4}, repeats=1, seed=1)
             for op in ("mejores_k", "generacion", "topk"):
-                self.assertTrue(plot_operation(op, out).stat().st_size > 1000)
+                data = plot_operation(op, out).read_bytes()
+                self.assertGreater(len(data), 1000)
+                self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
 
 
 if __name__ == "__main__":

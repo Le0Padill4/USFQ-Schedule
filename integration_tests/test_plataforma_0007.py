@@ -60,7 +60,7 @@ class Plataforma0007Test(unittest.TestCase):
             c.execute(text('DELETE FROM app_user WHERE id=:id'), {'id': uid})
 
     def dos_snapshots(self):
-        term = 'P7-' + uuid.uuid4().hex[:10]
+        term = 'P7-T' + uuid.uuid4().hex[:10]
         malla, oferta = catalogo_autorizado(term)
         opciones = dict(expected_offerings=2, teacher_names='authorized', catalog_source='authorized')
         primero = import_catalog(self.owner, malla, oferta, expected_courses={'1CMP': 2, '1MAC': 2}, **opciones)

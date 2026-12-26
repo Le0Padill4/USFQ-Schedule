@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 ENTORNOS = ("development", "test", "preview", "production")
 
@@ -35,6 +36,8 @@ def detectar(env: dict | None = None) -> Entorno:
     env = os.environ if env is None else env
     serverless = env.get("VERCEL") == "1"
     nombre = env.get("USFQ_ENVIRONMENT", "").strip()
+    if serverless and env.get("VERCEL_ENV") == "preview":
+        nombre = "preview"
     if not nombre:
         nombre = env.get("VERCEL_ENV", "development") if serverless else "development"
     if nombre not in ENTORNOS:
@@ -44,7 +47,8 @@ def detectar(env: dict | None = None) -> Entorno:
     if nombre == "preview":
         propia = env.get("USFQ_PREVIEW_DATABASE_URL", "")
         if propia:
-            if propia == url and env.get("VERCEL_ENV") == "preview":
+            base, candidata = urlsplit(url), urlsplit(propia)
+            if (base.hostname, base.path) == (candidata.hostname, candidata.path):
                 # Misma URL que producción: no es una base aislada.
                 solo_lectura = True
             url = propia

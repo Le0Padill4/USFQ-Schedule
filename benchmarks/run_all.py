@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             for op in [o for o in ("mejores_k", "generacion", "topk") if o in only]:
                 print("grafico:", plot_operation(op, args.out))
         except ImportError:
-            print("matplotlib no esta instalado: se omiten los graficos "
+            print("resvg-py no esta instalado: se omiten los graficos "
                   "(pip install -r requirements-i3-bench.txt)")
     print("listo:", args.out)
     return 0

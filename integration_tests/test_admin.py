@@ -25,7 +25,7 @@ class FuentesDeCatalogoTest(unittest.TestCase):
 class AdminTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine(URL)
-        self.term = 'ADM-' + uuid.uuid4().hex[:10]
+        self.term = 'ADM-T' + uuid.uuid4().hex[:10]
         self.malla, self.oferta = catalogo_autorizado(self.term)
         opciones = dict(expected_offerings=2, teacher_names='authorized', catalog_source='authorized',
                         expected_courses={'1CMP': 2, '1MAC': 2})

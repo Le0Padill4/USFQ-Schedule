@@ -61,7 +61,7 @@ def plantilla_ruta(request) -> str:
     if plantilla:
         return plantilla
     camino = request.url.path
-    return camino if camino.startswith(("/api/", "/health", "/ready")) else "<estatico>"
+    return "<api>" if camino.startswith("/api/") else "<estatico>"
 
 
 class Cronometro:

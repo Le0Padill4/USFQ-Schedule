@@ -122,7 +122,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         return row
 
     def service(snap):
-        return ServicioAcademico(repo.service_catalog_snapshot(snap['id']))
+        return ServicioAcademico(repo.service_catalog_snapshot(snap['id'], published_digest=snap.get('digest')))
 
     def user_state(uid,conn=None,lock=False):
         def read(c):
