@@ -124,5 +124,23 @@ class ContratoTest(unittest.TestCase):
         self.assertEqual(r["ignoradas"], [])
 
 
+class VisitaTest(unittest.TestCase):
+    def test_explorar_y_simular_sin_crear_una_sesion(self):
+        api = Api(ServicioAcademico(catalogo()))
+        visitar = Cliente(api)
+        perfil = {"carrera": "1CMP"}
+        for accion, parametros in (
+            ("eligibility", {}),
+            ("projection", {"parametros": {}}),
+            ("generate", {"solicitud": {"requeridas": ["SYN 1001", "SYN 1002", "SYN 1004"]}}),
+            ("validate", {"seleccion": {"nrcs": ["1A", "E1", "2A", "L1", "4C"]}}),
+        ):
+            self.assertEqual(visitar("POST", "/api/v1/visitor/" + accion,
+                                     {"perfil": perfil, **parametros})[0], 200)
+        self.assertFalse(api.db.usuarios or api.db.sesiones or visitar.token)
+        self.assertEqual(codigo(lambda: visitar("POST", "/api/v1/visitor/generate",
+                                               {"perfil": perfil, "usuario": "ficticio"}))[0], 422)
+
+
 if __name__ == "__main__":
     unittest.main()

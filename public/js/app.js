@@ -21,7 +21,7 @@ import {
 const app = document.getElementById("app");
 iniciarPwa();
 traducirDocumento();
-iniciarReporteErrores({ conSesion: () => Boolean(E.sesion), ir });
+iniciarReporteErrores({ conSesion: () => Boolean(E.sesion) && !enVisita(), ir });
 
 // Tema (sistema → claro → oscuro) e idioma: preferencias de interfaz, sin datos de la cuenta.
 const btnTema = document.getElementById("btn-tema");
@@ -698,7 +698,7 @@ function detalleMateria(codigo, filtro, repintar) {
     <div class="row">
       ${aprobadas.has(codigo) ? `<button class="btn btn-ghost" data-quitar>Quitar de aprobadas</button>`
         : `<button class="btn" data-aprobar>Marcar como aprobada</button>`}
-      ${eq[codigo] ? `<button class="btn btn-ghost" data-quitar-eq>Quitar equivalencia</button>` : `
+      ${enVisita() ? "" : eq[codigo] ? `<button class="btn btn-ghost" data-quitar-eq>Quitar equivalencia</button>` : `
       <form class="row" data-eq><input class="search" name="eq" placeholder="Equivalencia (p. ej. materia de otra universidad)" required>
       <button class="btn btn-ghost">Registrar equivalencia</button></form>`}
     </div>`}</div>`;
@@ -784,7 +784,7 @@ async function vistaClases() {
         <span class="meta">${m.creditos} créditos${comps.length > 1 ? " · " + esc(comps.join(" + ")) : ""}</span></div>
       ${bloqueada ? `<div class="empty"><span class="tag tag-red">Bloqueada</span> ${esc(m.motivo || "")}</div>` :
       !secciones.length ? `<div class="empty">${SIN_SECCIONES} (${esc(E.periodoNombre)}).</div>` :
-      `<table class="nrc"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th><th>Agrupado con</th><th></th></tr></thead><tbody>
+      `<table class="nrc" tabindex="0"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th><th>Agrupado con</th><th></th></tr></thead><tbody>
       ${secciones.map((s) => {
         const enSel = elegido?.nrcs.includes(s.nrc);
         const esPrincipal = s.componente === principal;
@@ -945,7 +945,7 @@ async function vistaOferta() {
     <td>${s.docentes.length ? s.docentes.map((d) => `<button type="button" class="enlace" data-docente="${esc(d)}">${esc(d)}</button>`).join(" / ")
       : `<span class="muted">${esc(docentesTexto(s))}</span>`}</td>
     <td>${esc(cuposTexto(s))}${s.llena ? ` <span class="tag tag-red">Sin cupo al corte</span>` : ""}</td></tr>`;
-  const tabla = (lista) => `<table class="nrc"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead>
+  const tabla = (lista) => `<table class="nrc" tabindex="0"><thead><tr><th>NRC</th><th>Componente</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead>
     <tbody>${lista.map(filaSeccion).join("")}</tbody></table>`;
   const enlazarDocentes = () => res.querySelectorAll("[data-docente]").forEach((b) => b.addEventListener("click", () => {
     f.modo = "docentes";
@@ -1259,10 +1259,10 @@ function pintarResultados(res) {
     <ul class="explica small">${h.explicacion.filter((t) => t.peso !== 0).map((t) =>
       `<li>${esc(TERMINOS[t.termino] || t.termino)}: ${t.valor} × ${t.peso} = <b>${t.puntos}</b></li>`).join("") || "<li>Sin preferencias activas: todos empatan.</li>"}
       ${h.profesores_preferidos.length ? `<li>Profesores preferidos: ${esc(h.profesores_preferidos.join(", "))}</li>` : ""}</ul>
-    <table class="nrc"><thead><tr><th>Materia</th><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
+    <table class="nrc" tabindex="0"><thead><tr><th>Materia</th><th>NRC</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
     ${h.materias.flatMap((m) => m.secciones.map((s, i) => `<tr><td>${i === 0 ? `<b>${esc(m.codigo)}</b> ${esc(m.nombre)}` : `<span class="small muted">↳ ${esc(s.componente)}</span>`}</td>
       <td class="num">${esc(s.nrc)} <button type="button" class="btn btn-sm btn-ghost" data-sustituir="${esc(s.nrc)}"
-        data-pos="${h.posicion}" aria-label="Preparar sustitución de NRC ${esc(s.nrc)}">Sustituir</button></td>
+        data-pos="${h.posicion}" aria-label="Sustituir NRC ${esc(s.nrc)}">Sustituir</button></td>
       <td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`)).join("")}
     </tbody></table>
     ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
@@ -1363,7 +1363,7 @@ async function vistaHorarios() {
           ${alts.map((a) => `NRC ${esc(a.nrcs.join(" + "))} (${esc(a.secciones.map((x) => horarioTexto(x.reuniones)).join(" / "))})`).join("; ")}.</p>`).join("")}
         ${Object.values(d.alternativas || {}).some((a) => a.length) ? `<p>Para cambiarlo, arma la nueva versión en <a href="#/clases">Clases y NRC</a>; el horario guardado no se modifica.</p>` : ""}</div>`}
       ${d.restricciones_sin_verificar?.length ? `<div class="notice small"><strong>Restricciones sin verificar:</strong><ul>${d.restricciones_sin_verificar.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-      <table class="nrc"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
+      <table class="nrc" tabindex="0"><thead><tr><th>NRC</th><th>Materia</th><th>Horario</th><th>Docente</th><th>Cupos</th></tr></thead><tbody>
       ${d.secciones.map((s) => `<tr><td class="num">${esc(s.nrc)}</td><td>${esc(s.codigo)} · ${esc(s.componente)}</td><td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`).join("")}
       </tbody></table>${calendario(bloquesDeSecciones(d.secciones))}
       <div class="row no-print acciones-horario">
@@ -1378,9 +1378,9 @@ async function vistaHorarios() {
             <button class="btn btn-sm btn-red">Descargar .ics</button>
           </form>
           <p class="small muted">Verifica las fechas de tu sección en el calendario oficial antes de exportar.
-            Cada clase se repite semanalmente entre esas fechas (si un bloque publicado trae sus propias fechas, se usan esas);
-            los feriados y las recuperaciones no se descuentan. El recordatorio es opcional: lo muestra tu propio calendario;
-            no se vigilan cupos.</p>
+            Cada clase se repite semanalmente entre esas fechas (si un bloque publicado trae sus propias fechas, se usan esas).
+            Los feriados y las recuperaciones no se descuentan. Puedes activar las notificaciones en tu calendario.
+            El recordatorio es opcional y no vigila cupos.</p>
           <div class="form-error" role="alert"></div>
         </details>
         <button class="btn btn-sm btn-ghost" type="button" id="imprimir">Imprimir</button>

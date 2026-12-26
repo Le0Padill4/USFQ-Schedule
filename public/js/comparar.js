@@ -127,7 +127,7 @@ export function comparacionHtml(horarios, pref) {
     <h2>Comparación</h2>
     <p class="small muted">Oferta histórica. Confirma secciones, docentes y cupos al matricularte.</p>
     <ul class="explicacion">${explicar(horarios, ms).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-    <div class="tabla-desplazable"><table class="nrc comparar">
+    <div class="tabla-desplazable" tabindex="0"><table class="nrc comparar">
       <thead><tr><th></th>${nombres.map((n) => `<th scope="col">${esc(n)}</th>`).join("")}</tr></thead>
       <tbody>
         ${fila("Créditos", (m) => `<b>${m.creditos}</b>`)}

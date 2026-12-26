@@ -22,8 +22,10 @@ def huella(token):
 
 def instalar(router, engine, identity, rate_limit, service, fallo, source, vercel):
     def propio(c, sid, uid):
+        # La API no puede actualizar saved_schedule. Serializar la rotación sin ampliar permisos.
+        c.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:sid,3))"), {"sid": str(sid)})
         if not c.execute(
-            text("SELECT 1 FROM saved_schedule WHERE id=:s AND user_id=:u FOR UPDATE"), {"s": sid, "u": uid}
+            text("SELECT 1 FROM saved_schedule WHERE id=:s AND user_id=:u"), {"s": sid, "u": uid}
         ).first():
             raise fallo("NOT_FOUND", 404)
 

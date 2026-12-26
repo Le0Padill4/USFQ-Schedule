@@ -1,5 +1,8 @@
-"""Ráfagas HTTP de solo lectura. Sin destinos configurables, únicamente PostgreSQL local sintético."""
+"""Ráfagas HTTP de lectura, con perfiles sintéticos opcionales. Sin destinos configurables, únicamente PostgreSQL local sintético."""
 import asyncio
+import hashlib
+import uuid
+from contextlib import contextmanager
 import json
 import math
 import os
@@ -13,19 +16,47 @@ import time
 import psycopg
 
 
-async def medir(n, puerto, proceso, db):
+@contextmanager
+def sesiones_sinteticas(db, cantidad):
+    """Una cuenta efímera por cliente. Nunca usa credenciales externas."""
+    plantilla = [(uuid.uuid4(), secrets.token_urlsafe(32), 'prueba.'+secrets.token_hex(5))
+                 for _ in range(cantidad)]
+    with db.transaction(), db.cursor() as c:
+        c.executemany("INSERT INTO app_user(id,username,password_hash) VALUES (%s,%s,'invalido')",
+                      [(uid, nombre) for uid, _, nombre in plantilla])
+        c.executemany("""INSERT INTO user_profile(user_id,nickname,career_code,curriculum_id,onboarding_completed)
+                      SELECT %s,%s,'1CMP',curriculum_id,true FROM catalog_snapshot
+                      WHERE source='synthetic' AND status='published' AND term_id='202620'""",
+                      [(uid, nombre) for uid, _, nombre in plantilla])
+        c.executemany("""INSERT INTO user_session(user_id,token_hash,csrf,expires_at)
+                      VALUES (%s,%s,%s,now()+interval '5 minutes')""",
+                      [(uid, hashlib.sha256(cookie.encode('ascii')).hexdigest(), secrets.token_urlsafe(32))
+                       for uid, cookie, _ in plantilla])
+    try:
+        yield [(cookie, nombre) for _, cookie, nombre in plantilla]
+    finally:
+        db.execute("DELETE FROM app_user WHERE id=ANY(%s)", ([uid for uid, _, _ in plantilla],))
+
+
+async def medir(n, puerto, proceso, db, sesiones=None):
     inicio = asyncio.Event()
-    async def solicitud():
+    async def solicitud(i):
         await inicio.wait()
         t = time.perf_counter()
         try:
             async with asyncio.timeout(40):
                 lector, escritor = await asyncio.open_connection('127.0.0.1', puerto)
                 try:
-                    escritor.write(b'GET /api/v1/careers HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
+                    ruta, extra, marca = 'careers', '', b'1CMP'
+                    if sesiones:
+                        cookie, nombre = sesiones[i]
+                        ruta = 'me/profile'
+                        extra = f'Cookie: usfq_session={cookie}\r\n'
+                        marca = nombre.encode('ascii')
+                    escritor.write(f'GET /api/v1/{ruta} HTTP/1.1\r\nHost: localhost\r\n{extra}Connection: close\r\n\r\n'.encode('ascii'))
                     await escritor.drain()
                     datos = await lector.read()
-                    assert datos.startswith(b'HTTP/1.1 200 ') and b'1CMP' in datos
+                    assert datos.startswith(b'HTTP/1.1 200 ') and marca in datos
                 finally:
                     escritor.close()
                     await escritor.wait_closed()
@@ -33,7 +64,7 @@ async def medir(n, puerto, proceso, db):
         except (OSError, AssertionError, TimeoutError):
             return None
 
-    lote = asyncio.gather(*(solicitud() for _ in range(n)))
+    lote = asyncio.gather(*(solicitud(i) for i in range(n)))
     await asyncio.sleep(0)
     t = time.perf_counter()
     inicio.set()
@@ -53,7 +84,7 @@ async def medir(n, puerto, proceso, db):
                 segundos=round(time.perf_counter()-t,2),rss_api_kib=rss,conexiones=conexiones)
 
 
-def ejecutar(n, db, host):
+def ejecutar(n, db, host, sesiones=None):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0))
         sock.listen(2048)
@@ -69,7 +100,7 @@ def ejecutar(n, db, host):
             with socket.create_connection(('127.0.0.1',puerto),timeout=12) as cliente:
                 cliente.sendall(b'GET /api/v1/careers HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n')
                 assert b'200 OK' in cliente.recv(200)
-            resultado=asyncio.run(medir(n,puerto,p,db))
+            resultado=asyncio.run(medir(n,puerto,p,db,sesiones))
         finally:
             p.terminate()
             p.wait(timeout=10)
@@ -86,4 +117,10 @@ if __name__=='__main__':
     with psycopg.connect(host=host,user='postgres',dbname='carga',autocommit=True) as db:
         if db.execute("select bool_and(source='synthetic') from catalog_snapshot").fetchone()!=(True,):
             raise SystemExit('Solo catálogo sintético')
-        sys.exit(bool(sum(ejecutar(n,db,host) for n in (100,500,1000))))
+        if sys.argv[1:] == ['--perfiles']:
+            with sesiones_sinteticas(db, 1000) as perfiles:
+                sys.exit(bool(sum(ejecutar(n,db,host,perfiles) for n in (100,500,1000))))
+        elif sys.argv[1:]:
+            raise SystemExit('Solo se admite --perfiles')
+        else:
+            sys.exit(bool(sum(ejecutar(n,db,host) for n in (100,500,1000))))

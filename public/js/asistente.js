@@ -105,7 +105,7 @@ export function montarAsistente() {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     </header>
     <div class="asis-msgs" id="asis-msgs" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación con Gastón"></div>
-    <div class="asis-sugerencias" id="asis-sugerencias" aria-label="Preguntas sugeridas"></div>
+    <div class="asis-sugerencias" id="asis-sugerencias" role="group" aria-label="Preguntas sugeridas"></div>
     <details class="asis-faq" id="asis-faq"><summary>Preguntas frecuentes</summary><div class="asis-chips" id="asis-chips"></div></details>
     <form class="asis-form" id="asis-form" autocomplete="off">
       <label class="sr-only" for="asis-input">Escribe tu pregunta para Gastón</label>

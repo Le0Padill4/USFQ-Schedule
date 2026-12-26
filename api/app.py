@@ -282,9 +282,11 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
             row=c.execute(text('SELECT p.nickname,p.career_code AS carrera,p.english_exempt_level AS ingles_exonerado,p.postgrad_exemption AS exoneracion_posgrado,p.class_standing AS nivel,p.onboarding_completed AS onboarding_completo,p.curriculum_id FROM user_profile p WHERE p.user_id=:uid'),{'uid':uid}).mappings().one()
             value=dict(row)
             curriculum_id=active_curriculum(c,value.pop('curriculum_id'),value['carrera'])
-            curriculum=c.execute(text('SELECT raw FROM curriculum_snapshot WHERE id=:id'),
-                                 {'id':curriculum_id}).scalar_one_or_none()
-            value['version_malla']=('malla-publica@'+curriculum.get('retrieved','sin-fecha')) if curriculum else None
+            # El perfil solo necesita la fecha, nunca el JSON de las 66 mallas.
+            value['version_malla'] = c.execute(text(
+                "SELECT 'malla-publica@' || COALESCE(raw->>'retrieved','sin-fecha') "
+                "FROM curriculum_snapshot WHERE id=:id"
+            ), {'id':curriculum_id}).scalar_one_or_none() if curriculum_id is not None else None
             return value
 
     @app.get('/api/v1/me/profile')
@@ -318,9 +320,9 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                 else:
                     requested=values.get('version_malla')
                     if requested is None:
-                        record=c.execute(text("SELECT s.curriculum_id, cv.raw FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND s.source=:source AND (CAST(:term AS text) IS NULL OR s.term_id=:term) AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career,'source':catalog_source,'term':academic_term}).mappings().first()
+                        record=c.execute(text("SELECT s.curriculum_id FROM catalog_snapshot s JOIN curriculum_snapshot cv ON cv.id=s.curriculum_id JOIN career c ON c.snapshot_id=cv.id WHERE s.status='published' AND s.source=:source AND (CAST(:term AS text) IS NULL OR s.term_id=:term) AND c.code=:career ORDER BY s.created_at DESC LIMIT 1"),{'career':career,'source':catalog_source,'term':academic_term}).mappings().first()
                     else:
-                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id,cv.raw FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND s.source=:source AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested,'source':catalog_source}).mappings().all()
+                        versions=c.execute(text("SELECT DISTINCT cv.id AS curriculum_id FROM curriculum_snapshot cv JOIN career c ON c.snapshot_id=cv.id JOIN catalog_snapshot s ON s.curriculum_id=cv.id WHERE s.status IN ('published','retired') AND c.code=:career AND s.source=:source AND ('malla-publica@' || COALESCE(cv.raw->>'retrieved','sin-fecha'))=:version LIMIT 2"),{'career':career,'version':requested,'source':catalog_source}).mappings().all()
                         if len(versions)>1: return error('AMBIGUOUS_CURRICULUM',409)
                         record=versions[0] if versions else None
                     if not record: return error('UNKNOWN_CURRICULUM' if requested is not None else 'UNKNOWN_CAREER',422)

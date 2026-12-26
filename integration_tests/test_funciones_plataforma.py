@@ -47,6 +47,12 @@ class FuncionesTest(unittest.TestCase):
             self.assertTrue(f.plataforma())  # positivo: no se vuelve a consultar
         self.assertEqual(motor.consultas, 2)
 
+    def test_instancia_recien_iniciada_consulta_en_la_primera_solicitud(self):
+        motor = _Motor(existe=True)
+        with mock.patch.object(modulo.time, 'monotonic', return_value=0.01):
+            self.assertTrue(Funciones(motor).plataforma())
+            self.assertEqual(motor.consultas, 1)
+
     def test_un_error_de_base_no_la_activa(self):
         self.assertFalse(Funciones(_Motor(falla=True)).plataforma())
 

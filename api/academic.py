@@ -296,6 +296,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     def delete_schedule(schedule_id:uuid.UUID,request:Request):
         uid=identity(request,True)
         with engine.begin() as c:
+            c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:sid,3))'), {'sid':str(schedule_id)})
             deleted=c.execute(text('DELETE FROM saved_schedule WHERE id=:id AND user_id=:uid RETURNING id'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
         if deleted is None: raise ApiFailure('NOT_FOUND',404)
         return Response(status_code=204)

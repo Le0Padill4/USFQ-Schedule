@@ -228,6 +228,9 @@ class Api:
         if ruta == "/api/v1/auth/recover" and metodo == "POST":
             return self._recuperar(cuerpo or {}, ip)
 
+        if ruta.startswith("/api/v1/visitor/") and metodo == "POST":
+            return self._visita(ruta.removeprefix("/api/v1/visitor/"), cuerpo, ip)
+
         # Rutas con sesión
         u = self._usuario(token)
         if metodo in {"POST", "PUT", "PATCH", "DELETE"}:
@@ -352,28 +355,67 @@ class Api:
             c = cuerpo or {}
             return 200, self._validar(u, str(c.get("periodo", self.periodo_actual)), c.get("nrcs", [])), None
         if ruta == "/api/v1/schedules/generate" and metodo == "POST":
-            self._requiere_carrera(perfil)
-            c = dict(u["preferencias"])
-            c.update(cuerpo or {})
-            pref = {k: c[k] for k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges",
-                                      "avoided_ranges") if c.get(k) is not None}
-            return 200, self.s.generar_horarios(
-                str(c.get("periodo", self.periodo_actual)), perfil["carrera"], u["aprobadas"],
-                requeridas=c.get("requeridas", []), opcionales=[tuple(x) if isinstance(x, list) else x
-                                                                 for x in c.get("opcionales", [])],
-                excluidos=c.get("excluidos", []), franjas_bloqueadas=c.get("franjas_bloqueadas", []),
-                fijados=c.get("fijados", []), dias_bloqueados=c.get("dias_bloqueados", []),
-                preferencias=pref, profesores_preferidos=c.get("profesores_preferidos"),
-                profesores_evitar=c.get("profesores_evitar"), creditos_min=int(c.get("creditos_min", 12)),
-                creditos_max=int(c.get("creditos_max", 16)), k=int(c.get("k", 5)),
-                metodo=c.get("metodo", "branch_and_bound"), incluir_llenas=bool(c.get("incluir_llenas", False)),
-                ingles_exonerado=perfil["ingles_exonerado"], exoneracion_posgrado=perfil["exoneracion_posgrado"],
-                equivalencias=u["equivalencias"], nivel=perfil["nivel"],
-                hora_entrada=c.get("hora_entrada"), hora_salida=c.get("hora_salida"),
-                modo_horario=c.get("modo_horario", "obligatorio"), modo_profesores=c.get("modo_profesores"),
-                diversidad=bool(c.get("diversidad", False)),
-                tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000)), None
+            return self._generar(u, cuerpo)
         raise ErrorApi(404, "NOT_FOUND", f"ruta desconocida: {metodo} {ruta}")
+
+    def _generar(self, u, cuerpo):
+        perfil = u["perfil"]
+        self._requiere_carrera(perfil)
+        c = dict(u["preferencias"])
+        c.update(cuerpo or {})
+        pref = {k: c[k] for k in ("free_day", "minimize_days", "minimize_gaps", "preferred_ranges",
+                                  "avoided_ranges") if c.get(k) is not None}
+        return 200, self.s.generar_horarios(
+            str(c.get("periodo", self.periodo_actual)), perfil["carrera"], u["aprobadas"],
+            requeridas=c.get("requeridas", []), opcionales=[tuple(x) if isinstance(x, list) else x
+                                                             for x in c.get("opcionales", [])],
+            excluidos=c.get("excluidos", []), franjas_bloqueadas=c.get("franjas_bloqueadas", []),
+            fijados=c.get("fijados", []), dias_bloqueados=c.get("dias_bloqueados", []),
+            preferencias=pref, profesores_preferidos=c.get("profesores_preferidos"),
+            profesores_evitar=c.get("profesores_evitar"), creditos_min=int(c.get("creditos_min", 12)),
+            creditos_max=int(c.get("creditos_max", 16)), k=int(c.get("k", 5)),
+            metodo=c.get("metodo", "branch_and_bound"), incluir_llenas=bool(c.get("incluir_llenas", False)),
+            ingles_exonerado=perfil["ingles_exonerado"], exoneracion_posgrado=perfil["exoneracion_posgrado"],
+            equivalencias=u["equivalencias"], nivel=perfil["nivel"],
+            hora_entrada=c.get("hora_entrada"), hora_salida=c.get("hora_salida"),
+            modo_horario=c.get("modo_horario", "obligatorio"), modo_profesores=c.get("modo_profesores"),
+            diversidad=bool(c.get("diversidad", False)),
+            tiempo_maximo_ms=min(max(int(c.get("tiempo_maximo_ms", 8000)), 500), 10000)), None
+
+    def _visita(self, accion, cuerpo, ip):
+        self._limitar("visitante:" + ip, 60)
+        campos = {"eligibility": None, "validate": "seleccion", "generate": "solicitud", "projection": "parametros"}
+        if accion not in campos:
+            raise ErrorApi(404, "NOT_FOUND", "Operación de visita desconocida.")
+        campo = campos[accion]
+        invalido = ErrorApi(422, "INVALID_INPUT", "Revisa los datos de la visita.")
+        if not isinstance(cuerpo, dict) or set(cuerpo) - {"perfil", campo}:
+            raise invalido
+        p = cuerpo.get("perfil")
+        opciones = cuerpo.get(campo, {})
+        if not isinstance(p, dict) or not isinstance(opciones, dict) or set(p) - {
+            "carrera", "aprobadas", "ingles_exonerado", "exoneracion_posgrado", "nivel"
+        }:
+            raise invalido
+        perfil = {"ingles_exonerado": 0, "exoneracion_posgrado": False, "nivel": None, **p}
+        materias = perfil.pop("aprobadas", [])
+        if (not isinstance(materias, list) or len(materias) > 300 or
+                not all(isinstance(m, str) and 0 < len(m) <= 40 for m in materias) or
+                not isinstance(p.get("carrera"), str) or p["carrera"] not in self.s.catalogo.mallas or
+                not isinstance(perfil["ingles_exonerado"], int) or perfil["ingles_exonerado"] not in range(8) or
+                not isinstance(perfil["exoneracion_posgrado"], bool)):
+            raise invalido
+        u = {"perfil": perfil, "aprobadas": materias, "equivalencias": {}, "preferencias": {}}
+        if accion == "generate":
+            self._limitar("generar-visita:" + ip, 5)
+            return self._generar(u, opciones)
+        if accion == "validate":
+            periodo = str(opciones.get("periodo", self.periodo_actual))
+            return 200, self._validar(u, periodo, opciones.get("nrcs", [])), None
+        if accion == "projection":
+            return 200, self._proyectar(u, opciones), None
+        return 200, self.s.elegibilidad(p["carrera"], materias, perfil["ingles_exonerado"],
+                                        perfil["exoneracion_posgrado"], {}, self.periodo_actual), None
 
     # ---------------------------------------------------------------- cuentas (mismo contrato que api/cuentas.py)
     @staticmethod

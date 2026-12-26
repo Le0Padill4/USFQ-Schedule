@@ -70,7 +70,7 @@ export async function seccionSeguridad(cont, { usuario, alSalir }) {
         <details><summary>Progreso para MCP local</summary>
           <p class="small">Descarga tu carrera, versión de malla, códigos aprobados o con equivalencia declarada y
             exoneraciones. Solo para un cliente de confianza. El archivo contiene información académica privada.</p>
-          <button class="btn btn-ghost" id="exportar-progreso-mcp">Descargar resumen MCP</button>
+          <button class="btn btn-ghost" id="exportar-progreso-mcp" aria-label="Descargar resumen MCP">Descargar resumen MCP</button>
         </details>
         <p class="small muted">Lee el <a href="#/privacidad">aviso de privacidad</a> y los <a href="#/terminos">términos de uso</a>.</p>
       </section>
@@ -240,7 +240,7 @@ function mostrarCodigos(caja, codigos, usuario) {
 export function vistaPrivacidad(app) {
   app.innerHTML = `<article class="card documento">
     <h1>Aviso de privacidad</h1>
-    <p class="small muted">Vigente desde el 14 de diciembre de 2026.</p>
+    <p class="small muted">Actualizado el 26 de diciembre de 2026.</p>
     <h2>Qué guardamos</h2>
     <ul>
       <li><strong>Cuenta:</strong> usuario, nickname y un hash Argon2 de tu contraseña (nunca la contraseña).</li>
@@ -250,10 +250,20 @@ export function vistaPrivacidad(app) {
       <li><strong>Recuperación:</strong> hashes de tus códigos de un solo uso. No pedimos correo ni teléfono.</li>
       <li><strong>Reportes</strong> que envíes sobre materias, requisitos, horarios o la aplicación.</li>
     </ul>
+    <h2>Tu visita y tus simulaciones</h2>
+    <p>Sin cuenta, el progreso y los horarios duran hasta salir o recargar la pestaña. Para calcular
+      resultados, enviamos a la API tu selección, carrera, materias y exoneraciones. Las preferencias de tema,
+      idioma y avisos se guardan en este navegador. El CSV se lee aquí y solo se guardan los códigos
+      que confirmes. Las notas del simulador de GPA se calculan en esta página.</p>
+    <p>Si creas un enlace, quien lo tenga podrá leer materias, componentes, NRC, días y horas durante
+      siete días. Puedes revocarlo o sustituirlo desde Mis horarios. El servidor guarda una huella del enlace.</p>
+    <p>Contamos por día solicitudes, tiempos y errores sin asociar esos totales a cuentas. Para limitar
+      abusos usamos identificadores técnicos temporales. Descarga el resumen de progreso para MCP solo en
+      un equipo de confianza. El archivo contiene información académica.</p>
     <h2>Qué no hacemos</h2>
     <ul>
       <li>No pedimos tu usuario ni tu contraseña institucional de la USFQ, y no nos conectamos a tu cuenta universitaria.</li>
-      <li>No vendemos ni compartimos tus datos, ni usamos publicidad o rastreadores de terceros.</li>
+      <li>No vendemos tus datos ni usamos publicidad o rastreadores de terceros.</li>
       <li>Gastón no usa servicios externos de inteligencia artificial: responde con el catálogo y el motor académico.</li>
       <li>La aplicación instalada no guarda tus datos personales en su caché sin conexión.</li>
     </ul>

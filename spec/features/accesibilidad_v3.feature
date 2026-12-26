@@ -19,3 +19,9 @@ Característica: Accesibilidad de los flujos estudiantiles
     Dada una cuenta sintética con rol administrativo en pruebas
     Cuando consulto el panel con axe-core
     Entonces verifico los mismos criterios sin modificar el catálogo
+
+  Escenario: Revisar una materia sin cuenta
+    Dada una visita temporal
+    Cuando consulto una materia concreta en la malla
+    Entonces puedo marcarla como aprobada durante la visita
+    Y no se ofrece registrar una equivalencia que requiera una cuenta

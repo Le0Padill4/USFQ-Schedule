@@ -34,3 +34,10 @@
   /* En Mis horarios la lista va a la izquierda y el detalle usa el espacio restante. */
   .grid-2:has(> #det):not(.comparando) { grid-template-columns: minmax(250px, 27%) minmax(0, 1fr); }
 }
+
+@media (max-width: 480px) {
+  fieldset.sem { min-inline-size: 0; }
+  .check-list .check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+  .check-list .check > span:not(.cr,.code) { grid-area: 2 / 2 / 3 / 4; overflow-wrap: anywhere; }
+  .plan-semestres { grid-template-columns: minmax(0, 1fr); }
+}

@@ -61,6 +61,11 @@ class PlataformaV3(unittest.TestCase):
             self.assertNotIn("privado", r.text)
             self.assertNotIn(self.usuario, r.text)
             self.assertNotIn("Docente", r.text)
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE schedule_share SET expires_at=now() WHERE schedule_id=:s"), {"s":sid})
+            self.assertEqual(leer(token).status_code, 404)
+            token = self.client.post(path, headers=self.h).json()["token"]
+            self.assertEqual(leer(token).status_code, 200)
             otro = "otra" + uuid.uuid4().hex[:10]
             anon.post(
                 "/api/v1/auth/register", json={"usuario": otro, "nickname": "Otra", "password": "synthetic-password"}
