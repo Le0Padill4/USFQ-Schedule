@@ -56,3 +56,34 @@ test("nunca infiere disponibilidad a partir de datos incompletos", () => {
   assert.throws(() => cruzarHorarios(propio, horario()));
   assert.throws(() => cruzarHorarios(propio, horario(compartida, compartida)));
 });
+
+test("los huecos coinciden con una referencia minuto a minuto en 128 pares de horarios", () => {
+  const hhmm = (n) => [Math.floor(n / 60), n % 60].map((t) => String(t).padStart(2, "0")).join(":");
+  let semilla = 31;
+  const tomar = (n) => {
+    semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0;
+    return semilla % n;
+  };
+  for (let caso = 0; caso < 128; caso++) {
+    const ocupado = new Uint8Array(1440);
+    function jornada(nrc) {
+      const clases = Array.from({ length: 1 + tomar(12) }, () => {
+        const inicio = tomar(1200), fin = inicio + 1 + tomar(180);
+        ocupado.fill(1, inicio, fin);
+        return clase(0, hhmm(inicio), hhmm(fin));
+      });
+      return horario(seccion("TST " + nrc, nrc, ...clases));
+    }
+    const datos = cruzarHorarios(jornada("01"), jornada("02"));
+    const a = tomar(600), b = 601 + tomar(820), minimo = 1 + tomar(90);
+    const referencia = [];
+    let inicio = a;
+    for (let minuto = a; minuto <= b; minuto++) {
+      if (minuto === b || ocupado[minuto]) {
+        if (minuto - inicio >= minimo) referencia.push(hhmm(inicio) + "–" + hhmm(minuto));
+        inicio = minuto + 1;
+      }
+    }
+    assert.deepEqual(tiempoComun(datos, { desde: hhmm(a), hasta: hhmm(b), minimo })[0], referencia);
+  }
+});

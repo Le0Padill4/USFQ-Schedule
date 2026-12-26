@@ -48,6 +48,10 @@ export function cruzarHorarios(propio, otro) {
       juntos.push({ codigo, nrc });
     } else if (materias.has(codigo)) otros.add(codigo);
   }
+  const mias = new Set(misNrc.values());
+  for (const [nrc, codigo] of susNrc) {
+    if (!misNrc.has(nrc) && mias.has(codigo)) otros.add(codigo);
+  }
   for (const dia of ocupados) dia.sort(([a], [b]) => a - b);
   // Solo retenemos coincidencias propias y los intervalos necesarios para cambiar el filtro.
   return { juntos, otros: [...otros], ocupados, incompleto };
@@ -135,15 +139,32 @@ export function compararConAmigo(contenedor, horario) {
   const estado = panel.querySelector("#amigo-estado");
   const resultado = panel.querySelector("#amigo-resultado");
   let consulta;
-  function borrar() {
+  function limpiarResultado() {
     consulta?.abort();
     consulta = null;
-    campo.value = "";
     estado.textContent = "";
     resultado.replaceChildren();
     boton.disabled = false;
   }
+  function borrar() {
+    limpiarResultado();
+    campo.value = "";
+  }
+  function proteger() {
+    consulta = new AbortController();
+    const { signal } = consulta;
+    window.addEventListener("pagehide", borrar, { signal });
+    window.addEventListener("hashchange", borrar, { signal });
+    return signal;
+  }
   panel.querySelector("#amigo-borrar").addEventListener("click", () => { borrar(); campo.focus(); });
+  // También se descarta un enlace pegado que aún no se haya enviado.
+  campo.addEventListener("input", () => {
+    if (!consulta || estado.textContent) {
+      limpiarResultado();
+      proteger();
+    }
+  });
   panel.addEventListener("toggle", () => {
     if (!panel.open) borrar();
   });
@@ -156,10 +177,7 @@ export function compararConAmigo(contenedor, horario) {
       campo.focus();
       return;
     }
-    consulta = new AbortController();
-    const { signal } = consulta;
-    window.addEventListener("pagehide", borrar, { signal });
-    window.addEventListener("hashchange", borrar, { signal });
+    const signal = proteger();
     boton.disabled = true;
     estado.textContent = "Consultando el enlace…";
     try {
