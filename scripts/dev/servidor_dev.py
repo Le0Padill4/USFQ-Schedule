@@ -271,6 +271,21 @@ class Api:
                 if historial["aprobadas"] or historial["equivalencias"]:
                     respuesta["historial"] = historial
                 return 200, respuesta, None
+            if metodo == "PATCH":
+                datos = cuerpo or {}
+                filas = datos.get("aprobadas") if isinstance(datos, dict) else None
+                if (not isinstance(filas, list) or not 1 <= len(filas) <= 300 or set(datos) != {"carrera", "aprobadas"}
+                        or any(not isinstance(c, str) or not 1 <= len(c) <= 64 or "\x00" in c for c in filas)):
+                    raise ErrorApi(422, "INVALID_INPUT", "Revisa los códigos del archivo.")
+                with self.db.bloqueo:
+                    if not perfil["carrera"] or datos["carrera"] != perfil["carrera"]:
+                        raise ErrorApi(409, "CURRICULUM_MISMATCH", "Recarga tu malla antes de importar.")
+                    validas = {x["codigo"] for x in self.s.malla(perfil["carrera"])["materias"] if not x["marcador"]}
+                    if not set(filas) <= validas:
+                        raise ErrorApi(400, "UNKNOWN_COURSE", "La materia no pertenece a la malla.")
+                    nuevas = set(filas).difference(u["aprobadas"], u["equivalencias"])
+                    u["aprobadas"].extend(sorted(nuevas))
+                    return 200, {"agregadas": len(nuevas)}, None
             if metodo == "PUT":
                 if not perfil["carrera"]:
                     raise ErrorApi(409, "NO_CAREER", "elige tu carrera primero")

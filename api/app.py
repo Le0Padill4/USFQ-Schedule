@@ -54,6 +54,11 @@ class Progress(BaseModel):
     aprobadas: list[str] = Field(max_length=300)
     equivalencias: dict[str,str] = Field(max_length=300)
 
+class ProgressImport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    carrera: str = Field(pattern=r"^[0-9][A-Z0-9]{2,5}$")
+    aprobadas: list[str] = Field(min_length=1, max_length=300)
+
 class TimeRange(BaseModel):
     model_config=ConfigDict(extra='forbid')
     dia: int = Field(ge=0,le=6)
@@ -364,6 +369,44 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                     return {'aprobadas':passed,'equivalencias':dict(equivalents),
                             'historial':{'aprobadas':legacy,'equivalencias':legacy_equivalents}}
         return {'aprobadas':passed,'equivalencias':dict(equivalents)}
+
+    @app.patch("/api/v1/me/passed-courses")
+    def add_progress(body: ProgressImport, request: Request):
+        found = session(request)
+        if not found:
+            return error("NO_SESSION", 401)
+        if not check_csrf(request, found[1]):
+            return error("CSRF", 403)
+        if read_only:
+            return error("PREVIEW_READ_ONLY", 503)
+        if any(not x or len(x) > 64 or "\x00" in x for x in body.aprobadas):
+            return error("INVALID_INPUT", 422)
+        uid = found[1]["user_id"]
+        rate_key = hmac.new(rate_secret, f"import-progress:{uid}".encode(), hashlib.sha256).hexdigest()
+        with engine.begin() as c:
+            if lock_and_check(c, [(rate_key, 12)]):
+                return error("TOO_MANY_ATTEMPTS", 429)
+            record_attempt(c, [(rate_key, 12)])
+            # The same row serializes profile changes, PUT and concurrent imports.
+            profile = c.execute(text("SELECT curriculum_id,career_code FROM user_profile "
+                                     "WHERE user_id=:uid FOR UPDATE"), {"uid": uid}).mappings().one()
+            if profile["career_code"] != body.carrera:
+                return error("CURRICULUM_MISMATCH", 409)
+            curriculum = active_curriculum(c, profile["curriculum_id"], body.carrera)
+            codes = sorted(set(body.aprobadas))
+            allowed = c.execute(text("SELECT code FROM curriculum_course WHERE snapshot_id=:snap "
+                                     "AND career_code=:career AND NOT placeholder AND code=ANY(:codes)"),
+                                {"snap": curriculum, "career": body.carrera, "codes": codes}).scalars().all()
+            if set(allowed) != set(codes):
+                return error("UNKNOWN_COURSE", 400)
+            added = c.execute(text("""
+                INSERT INTO user_passed_course (user_id,course_code)
+                  SELECT :uid, x.code FROM unnest(CAST(:codes AS text[])) AS x(code)
+                  WHERE NOT EXISTS (SELECT 1 FROM user_equivalence e
+                                    WHERE e.user_id=:uid AND e.course_code=x.code)
+                ON CONFLICT (user_id,course_code) DO NOTHING RETURNING course_code
+                """), {"uid": uid, "codes": codes}).scalars().all()
+        return {"agregadas": len(added)}
 
     @app.put('/api/v1/me/passed-courses')
     def put_progress(body:Progress,request:Request):

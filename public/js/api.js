@@ -72,6 +72,7 @@ export const api = {
   perfil: () => pedir("GET", "/api/v1/me/profile"),
   guardarPerfil: (cambios) => pedir("PATCH", "/api/v1/me/profile", cambios),
   aprobadas: () => pedir("GET", "/api/v1/me/passed-courses"),
+  agregarAprobadas: (carrera, aprobadas) => pedir("PATCH", "/api/v1/me/passed-courses", { carrera, aprobadas }),
   guardarAprobadas: (aprobadas, equivalencias = {}) =>
     pedir("PUT", "/api/v1/me/passed-courses", { aprobadas, equivalencias }),
   elegibilidad: (term) => pedir("GET", "/api/v1/me/eligibility" + q({ term })),
