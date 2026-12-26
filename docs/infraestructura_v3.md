@@ -30,3 +30,8 @@ El pico observado fue 15 conexiones en cada caso. La consulta de publicación in
 un segundo viaje por solicitud. El conjunto de ocho cerrojos evita reconstrucciones concurrentes duplicadas.
 Cada lectura vuelve a consultar la publicación y distingue base, id y digest. Una muestra no aísla la
 variabilidad del sistema operativo ni permite prometer ese porcentaje de mejora en producción.
+
+La auditoría completa del PR 81 detectó CVE-2026-137940 en Pillow 13.0.0 por Matplotlib.
+Los gráficos de los tres benchmarks conservan PNG, ejes logarítmicos, marcadores y bandas mediante
+SVG escapado generado en memoria y resvg-py 0.6.0 (MIT, solo desarrollo). La prueba valida la firma
+y el tamaño del PNG, incluso si falta el renderizador. No hay exclusiones de vulnerabilidades.
