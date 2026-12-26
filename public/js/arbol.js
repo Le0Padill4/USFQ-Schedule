@@ -29,6 +29,8 @@ export function montarArbol(caja, malla, eleg, vista, abrirDetalle, cambiarRaiz)
   const {nodo, materias} = crearArbol(malla, eleg);
   const porCodigo = new Map(materias.map(m => [m.codigo, m]));
   let secuencia = 0;
+  let origenDetalle = null;
+  const detalle = document.getElementById("detalle");
   caja.innerHTML = `<label class="arb-selector field">Materia a explorar<select id="arbol-raiz"></select></label>
     <div class="arb-escena"></div>`;
   const selector = caja.querySelector("#arbol-raiz");
@@ -70,7 +72,14 @@ export function montarArbol(caja, malla, eleg, vista, abrirDetalle, cambiarRaiz)
           };
           boton.onclick = () => {
             if (hijos.hidden) vista.abiertas.add(clave);
-            else vista.abiertas.delete(clave);
+            else {
+              vista.abiertas.delete(clave);
+              if (hijos.contains(origenDetalle) && detalle.childElementCount) {
+                detalle.replaceChildren();
+                origenDetalle = null;
+                boton.focus();
+              }
+            }
             desplegar(hijos.hidden);
           };
           rama.querySelector(".arb-ficha").append(boton);
@@ -102,15 +111,18 @@ export function montarArbol(caja, malla, eleg, vista, abrirDetalle, cambiarRaiz)
   }
 
   caja.addEventListener("click", e => {
-    const detalle = e.target.closest("[data-detalle-arbol]");
-    if (detalle) abrirDetalle(detalle.dataset.detalleArbol, detalle);
+    const materia = e.target.closest("[data-detalle-arbol]");
+    if (materia) {
+      origenDetalle = materia;
+      abrirDetalle(materia.dataset.detalleArbol, materia);
+    }
     const enlace = e.target.closest("[data-raiz]");
     if (enlace) cambiarRaiz(enlace.dataset.raiz);
   });
   selector.addEventListener("change", () => {
     vista.raiz = selector.value;
     vista.abiertas.clear();
-    document.getElementById("detalle").replaceChildren();
+    detalle.replaceChildren();
     dibujar();
   });
 

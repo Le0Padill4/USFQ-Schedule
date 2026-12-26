@@ -134,11 +134,11 @@ async function cargarBase() {
   E.periodoNombre = p?.nombre ?? "";
   E.consultado = p?.consultado ?? "";
 }
-async function cargarPerfil() {
+async function cargarPerfil({ actualizarMalla = false } = {}) {
   E.perfil = await api.perfil();
   // Solo decide si se muestra el enlace: cada ruta /admin la autoriza el backend.
   E.admin = await api.adminEstado().then((r) => r.admin, () => false);
-  if (E.perfil.carrera && (!E.malla || E.malla.carrera !== E.perfil.carrera)) {
+  if (E.perfil.carrera && (actualizarMalla || !E.malla || E.malla.carrera !== E.perfil.carrera)) {
     E.malla = await api.malla(E.perfil.carrera);
     E.oferta = null;
   }
@@ -738,8 +738,25 @@ async function vistaPanel() {
 }
 
 // ------------------------------------------------------------------ malla
-async function vistaMalla() {
+async function sincronizarMalla() {
+  const coincide = () => E.malla && E.perfil.carrera === E.malla.carrera &&
+    E.malla.carrera === E.eleg.carrera && E.malla.version === E.eleg.version;
   await recargarElegibilidad();
+  if (coincide()) return;
+
+  // Otra pestaña pudo cambiar la carrera o pudo publicarse una versión nueva.
+  // Reintentar una vez con perfil y malla frescos, nunca mezclar dos conjuntos de requisitos.
+  const carreraAnterior = E.malla?.carrera;
+  await cargarPerfil({ actualizarMalla: true });
+  if (carreraAnterior !== E.perfil.carrera) {
+    Object.assign(E, { seleccion: [], generados: null, ultimaValidacion: null });
+  }
+  await recargarElegibilidad();
+  if (!coincide()) throw new Error("La malla cambió. Vuelve a cargarla para revisar tu avance.");
+}
+
+async function vistaMalla() {
+  await sincronizarMalla();
   const filtro = new URLSearchParams(location.hash.split("?")[1] || "").get("f") || "todas";
   let consulta = "";
   const vista = { arbol: false, raiz: null, abiertas: new Set() };
@@ -828,6 +845,7 @@ async function vistaMalla() {
 
 function detalleMateria(codigo, filtro, repintar, origen = null) {
   const m = materiaEleg(codigo);
+  if (!m) return toast("La materia ya no está en tu malla. Actualiza la página para revisar tu carrera.");
   const aprobadas = new Set(E.progreso.aprobadas);
   const eq = E.progreso.equivalencias || {};
   const box = app.querySelector("#detalle");
@@ -849,9 +867,15 @@ function detalleMateria(codigo, filtro, repintar, origen = null) {
       <button class="btn btn-ghost">Registrar equivalencia</button></form>`}
     </div>`}</div>`;
   const guardar = async (lista, equivalencias) => {
-    await api.guardarAprobadas(lista, equivalencias);
-    await recargarElegibilidad();
-    toast("Progreso actualizado; elegibilidad recalculada");
+    try {
+      await api.guardarAprobadas(lista, equivalencias);
+      await sincronizarMalla();
+    } catch (e) {
+      app.innerHTML = errorHtml(e, { reintentar: true });
+      app.querySelector("[data-reintentar]")?.addEventListener("click", () => enrutar());
+      return;
+    }
+    toast("Progreso actualizado y elegibilidad recalculada");
     repintar(filtro, codigo); // el foco vuelve a la materia
   };
   const cerrar = () => {

@@ -29,6 +29,43 @@ def comprobar_vista(page, *, arbol):
     comprobar_ancho(page)
 
 
+def comprobar_cambio_en_otra_pestana(page, base):
+    # La primera pestaña conserva la malla de Computación en memoria.
+    page.goto(base + "/#/panel")
+    expect(page.locator(".panel-v3")).to_be_visible()
+    otra = page.context.new_page()
+    try:
+        otra.goto(base + "/#/perfil")
+        carrera = otra.locator('#f-perfil select[name="carrera"]')
+        expect(carrera).to_have_value("1CMP")
+        carrera.select_option("1MAC")
+        otra.click("#f-perfil button.btn-red")
+        otra.click(".modal [data-si]")
+        expect(otra.locator(".toast").filter(has_text=re.compile("guardado", re.I))).to_be_visible()
+    finally:
+        otra.close()
+
+    # Volver desde el panel sin recargar la aplicación debe sincronizar ambas vistas.
+    page.bring_to_front()
+    page.goto(base + "/#/malla")
+    expect(page.locator('.malla [data-c="MAC 1001"]')).to_be_visible()
+    materias = page.locator(".malla .tile:visible").evaluate_all("xs => xs.map(x => x.dataset.c)")
+    page.click("#vista-arbol")
+    comprobar_vista(page, arbol=True)
+    opciones = page.locator("#arbol-raiz option").evaluate_all("xs => xs.map(x => x.value)")
+    assert sorted(opciones) == sorted(materias)
+    # Una raíz compartida no debe abrir la ficha de una materia exclusiva de la malla anterior.
+    page.select_option("#arbol-raiz", "CMP 3005")
+    expect(page.locator('#arbol-malla [data-detalle-arbol="MAT 2004"]')).to_have_count(0)
+    page.fill("#buscar-malla", "MAC 1001")
+    expect(page.locator("#arbol-raiz")).to_have_value("MAC 1001")
+    nueva = page.locator('#arbol-malla [data-detalle-arbol="MAC 1001"]')
+    nueva.press("Enter")
+    expect(page.locator(".drawer #det-t")).to_contain_text("MAC 1001")
+    page.keyboard.press("Escape")
+    expect(nueva).to_be_focused()
+
+
 def recorrido(page, base, *, visita, capturas):
     errores, escrituras = [], []
     page.on("pageerror", lambda e: errores.append(str(e)))
@@ -94,6 +131,18 @@ def recorrido(page, base, *, visita, capturas):
     expect(detalle).to_be_focused()
     expect(raiz).to_have_value("ESL 0005")
 
+    # Si se oculta el botón que abrió la ficha, el foco debe quedar en la rama que se plegó.
+    nieta.press("Enter")
+    expect(page.locator(".drawer #det-t")).to_contain_text("ESL 0003")
+    expect(page.locator("#det-t")).to_be_focused()
+    activar()
+    expect(nieta).to_be_hidden()
+    expect(page.locator(".drawer")).to_be_hidden()
+    expect(rama).to_be_focused()
+    expect(rama).to_have_attribute("aria-expanded", "false")
+    rama.press("Enter")
+    expect(nieta).to_be_visible()
+
     buscar.fill("esl 0005")
     expect(opciones).to_have_count(1)
     expect(raiz).to_have_value("ESL 0005")
@@ -136,6 +185,8 @@ def recorrido(page, base, *, visita, capturas):
     buscar.clear()
     page.click('[data-f="todas"]')
     assert fichas.evaluate_all("xs => xs.map(x => [x.dataset.c, x.querySelector('.est').textContent])") == orden
+    if not visita:
+        comprobar_cambio_en_otra_pestana(page, base)
     assert not escrituras, escrituras
     assert not errores, errores
 
