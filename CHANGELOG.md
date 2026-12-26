@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## v4.0 · [Mi semestre](docs/entrega/release_v4.0.md)
+
+- La agenda privada incluye actividades, calendario, metas de nota y asistencia. El panel muestra el avance semanal y la próxima clase.
+- Se añadió la comparación voluntaria de horarios con amigos, el constructor por arrastre, el zoom y la navegación por teclado del grafo.
+- Hay una suscripción de fechas públicas independiente de las descargas personales de calendario.
+- La migración 0010 agrega control de revisión por cuenta y período. Se incluye la agenda en la transferencia voluntaria, la exportación y el borrado.
+
 ## v3.3 · [Gastón y las rutas académicas](docs/gaston_v33.md)
 
 - Simula una reprobación, un retiro o un aplazamiento y contrasta los semestres con la ruta inicial.

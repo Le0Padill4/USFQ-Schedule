@@ -7,7 +7,7 @@ Aplicaciones (CMP 3002, PAA) sobre el motor de Estructuras de Datos del mismo eq
 
 **[Abrir la aplicación](https://usfq-schedule.vercel.app/) · [Manual para estudiantes](docs/manual_v3.md) · [Instalación local](#instalación-y-ejecución-local)**
 
-Esta guía describe el código de **v3.3**. La disponibilidad en el sitio público depende de
+Esta guía describe el código de **v4.0**. La disponibilidad en el sitio público depende de
 la versión desplegada y del catálogo publicado. La [entrega académica v1.0](docs/entrega/release_v1.0.md)
 se conserva como referencia histórica.
 
@@ -26,20 +26,21 @@ se conserva como referencia histórica.
 4. Guarda opciones en **Mis horarios**. Compara dos o tres, revisa las restricciones
    pendientes y descarga las clases en formato `.ics`.
 
-## Qué incluye v3.0
+## Qué incluye v4.0
 
 | Pantalla | Funciones y límites |
 |---|---|
-| Panel | Avance por semestre, último horario y seis fechas del semestre regular 202620. El aviso se muestra al abrir el panel. El archivo de agenda incluye una alarma por fecha un día antes. |
+| [Mi semestre](docs/semestre_v4.md) | Agenda semanal, calendario mensual, alertas en iCalendar, asistencia y metas de nota por materia. |
+| Panel | Próxima clase, pendientes, avance por semestre, último horario y seis fechas del semestre regular 202620. El aviso se muestra al abrir el panel. El archivo de agenda incluye una alarma por fecha un día antes. |
 | Malla | Estados y motivos de bloqueo, equivalencias declaradas, exoneraciones, notas mínimas publicadas, procedencia, cobertura histórica por carrera y consulta del año de ingreso. Sin correspondencia documentada, la versión de la cohorte queda sin confirmar. |
 | Clases y NRC | Constructor manual, revisión de cruces, restricciones y componentes de teoría, ejercicio y laboratorio vinculados por «Agrupado con». |
 | Oferta y docentes | Búsqueda en el catálogo cargado, ficha y calendario por docente, campus, edificio, aula y cupos históricos. |
 | Generar | Materias obligatorias, prioritarias y opcionales, bloques de tiempo, NRC fijados o excluidos, preferencias, sustituciones y comparación de respaldos. Distingue búsquedas parciales de óptimos verificados. |
-| Mis horarios | Guardado, comparación, duplicación, edición en el constructor, impresión, calendario semanal y enlaces revocables. Los horarios de versiones anteriores quedan identificados como históricos. |
+| Mis horarios | Guardado, comparación [con amigos](docs/amigos_v4.md), simulaciones privadas, duplicación, edición en el constructor, impresión, calendario semanal y enlaces revocables. Los horarios de versiones anteriores quedan identificados como históricos. |
 | Mi plan | Proyección por semestre, escenarios guardados, grafo y ruta crítica, revisión de graduación, importación de aprobadas, simulador local de GPA, cambio y doble carrera, minors de Computación y Emprendimiento. |
 | Perfil | Ajustes académicos, códigos de recuperación de un solo uso, sesiones abiertas, cambio de contraseña, exportación privada, resumen opcional para MCP y eliminación de la cuenta. |
 | Reportar un problema y Admin | El estudiante revisa y envía cada reporte. La administración con rol autorizado consulta actividad agregada, reportes, cobertura y auditoría, valida importaciones y publica versiones del catálogo. |
-| Gastón | Asistente basado en reglas. Consulta el motor académico, explica pendientes y compara escenarios. Las consultas personales requieren sesión. |
+| Gastón | Asistente basado en reglas. Consulta el motor académico, explica pendientes y [compara rutas, cargas y aplazamientos](docs/gaston_v33.md). Las consultas personales requieren sesión. |
 
 La interfaz se adapta a móviles y escritorio, admite tema claro y oscuro y ofrece navegación
 principal en español e inglés. Los textos académicos permanecen en su idioma de origen.
@@ -50,13 +51,13 @@ de caché excluye las respuestas de la API. La generación y la consulta de dato
 
 - **Visita temporal.** Los cambios y horarios se mantienen en la pestaña hasta salir o
   recargarla. Las simulaciones envían al motor los datos académicos necesarios sin iniciar
-  sesión. La preferencia de avisos del panel es local al navegador.
+  sesión. Activa la [transferencia a una cuenta nueva](docs/conservar_visita_v31.md) antes de recargar si quieres conservar tus cambios y tu agenda.
 - **Cuenta.** El progreso, las preferencias guardadas, los escenarios y los horarios
   persisten en PostgreSQL. Genera y verifica los códigos de recuperación antes de perder
   el acceso. Eliminar la cuenta es irreversible y deja los reportes sin usuario asociado.
 - **Archivos y notas.** El CSV de aprobadas se lee en el navegador. Tras confirmar se envían
   carrera y códigos seleccionados. El simulador de GPA funciona en la vista y olvida las
-  notas al abandonarla. Introduce las calificaciones solo en ese formulario.
+  notas al abandonarla. Las notas que registres en Mi semestre con una cuenta sí se guardan y se incluyen en la exportación privada.
 - **Enlaces de lectura.** Al compartir un horario guardado, cualquiera con el enlace ve
   período, códigos, NRC, componentes, días y horas durante siete días. Se omiten nombre,
   docentes, aulas e historial. Crear otro enlace para ese horario invalida el anterior.

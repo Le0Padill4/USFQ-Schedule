@@ -1,5 +1,12 @@
 # Estado del proyecto
 
+## v4.0 · 26 de diciembre de 2026
+
+Las entregas [3.1](entrega/release_v3.1.md) y [3.3](entrega/release_v3.3.md) se integraron mediante
+los PR #83 y #84. La [4.0](entrega/release_v4.0.md) requiere 0010_semestre. Las revisiones
+aditivas preservan el catálogo de 66 mallas y 1.181 NRC del período histórico 202620.
+Revisa la [operación](despliegue.md) y los [límites del calendario y los cálculos](semestre_v4.md).
+
 ## v3.0 · 26 de diciembre de 2026
 
 El PR #81 incorporó la preparación del esquema privado y la infraestructura. La producción

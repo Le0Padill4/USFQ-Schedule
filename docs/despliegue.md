@@ -1,4 +1,4 @@
-# Despliegue y operación de USFQ Schedule v3.0
+# Despliegue y operación de USFQ Schedule v4.0
 
 El destino es [USFQ Schedule](https://usfq-schedule.vercel.app) en Vercel, con PostgreSQL administrado
 en Supabase. El frontend estático y la función Python comparten origen. El despliegue de código,
@@ -49,7 +49,7 @@ consulta de nuevo por petición. Los límites y las mediciones se detallan en
 
 ## Migraciones
 
-**La revisión objetivo es `0008_enlaces_actividad`.** Vercel no ejecuta Alembic. Aplica las revisiones
+**La revisión objetivo es `0010_semestre`.** Vercel no ejecuta Alembic. Aplica las revisiones
 autorizadas antes de promover el código que usa las tablas nuevas. Usa una conexión administrativa
 directa o el pooler en modo sesión, desde un entorno controlado. El rol de ejecución web sigue separado.
 
@@ -59,6 +59,8 @@ directa o el pooler en modo sesión, desde un entorno controlado. El rol de ejec
 | `0006_oferta_equivalente` | Agrega `catalog_snapshot.offer_digest` y su índice. El esquema mínimo de `/ready` comprueba esta capacidad |
 | `0007_plataforma` | Recuperación, planes, reportes, roles, auditoría y funciones administrativas. Las funciones fijan el esquema activo y `pg_temp`. Verifica los permisos específicos del esquema privado |
 | `0008_enlaces_actividad` | Crea `schedule_share` y `daily_activity` con RLS. Añade ocho índices sobre sesiones, horarios, secciones guardadas, perfil, auditoría, caducidad de enlaces e intentos |
+| `0009_simulaciones` | Marca simulaciones privadas con `schedule_simulation` y permite solo lectura e inserción al rol de la API |
+| `0010_semestre` | Crea `semester_workspace` por usuario y período con RLS, revisión y borrado en cascada |
 
 ### Preparación
 
@@ -92,18 +94,18 @@ alembic current
   Si parte de 0007, revisa las concesiones antes de avanzar. El SQL generado fuera de línea para 0007
   supone `public` y resulta inadecuado para esta instalación.
 - Con el rol de la API presente y la revisión previa comprobada, el objetivo explícito es
-  `alembic upgrade 0008_enlaces_actividad` en la conexión autorizada. El script concede acceso a las
-  dos tablas a los roles de API presentes al ejecutar la migración. Si un rol se creó después,
+  `alembic upgrade 0010_semestre` en la conexión autorizada. Las revisiones conceden acceso a las
+  nuevas tablas a los roles de API presentes al ejecutar la migración. Si un rol se creó después,
   comprueba y corrige sus permisos antes de la promoción.
 - Vuelve a consultar `alembic current`, la tabla de versión calificada por esquema, la presencia de
   las relaciones y la cobertura de RLS. Contrasta el resultado con la [migración](../persistence/migrations/versions/0008_enlaces_actividad.py).
-  Deben existir las dos tablas, ambas con RLS, y los ocho índices indicados.
+  Deben existir las cuatro tablas, todas con RLS, y los ocho índices indicados.
 
 ```sql
 SELECT c.relname, c.relrowsecurity
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'usfq_schedule_private'
-  AND c.relname IN ('schedule_share', 'daily_activity') AND c.relkind = 'r';
+  AND c.relname IN ('schedule_share', 'daily_activity', 'schedule_simulation', 'semester_workspace') AND c.relkind = 'r';
 
 SELECT indexname FROM pg_indexes
 WHERE schemaname = 'usfq_schedule_private' AND indexname IN
@@ -113,7 +115,7 @@ WHERE schemaname = 'usfq_schedule_private' AND indexname IN
 ORDER BY indexname;
 ```
 
-`/ready` puede devolver 200 sin la 0008. El campo `plataforma` detecta dos tablas de 0007,
+`/ready` puede devolver 200 sin las revisiones 0008 a 0010. El campo `plataforma` detecta dos tablas de 0007,
 con reintento de hasta 30 segundos tras una comprobación negativa. Los enlaces dependen de las dos
 operaciones de migración y los agregados de siete días dependen de `daily_activity`.
 La [API](api.md) documenta qué verificar en cada caso.

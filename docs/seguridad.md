@@ -1,4 +1,4 @@
-# Seguridad de USFQ Schedule v3.0
+# Seguridad de USFQ Schedule v4.0
 
 La revisión defensiva cubre controles del código, permisos previstos y pruebas reproducibles.
 El estado efectivo de Vercel y Supabase se comprueba por despliegue mediante la
@@ -178,3 +178,17 @@ documentos, datos de estudiantes y capturas que los incluyan.
 Escaneo de secretos en 276 revisiones (0 reales), `pip-audit` con 6 avisos de Starlette 0.50.0
 corregidos con FastAPI 0.135.4 y Starlette 1.10.0, rol `usfq_api` 3/3, MCP 14/14 contra PostgreSQL,
 integración 28/28 y aceptación 13/13. Detalle en el historial de Git de este archivo.
+
+## Privacidad de Mi semestre
+
+La migración 0010 protege `semester_workspace` con RLS y concede lectura, inserción y actualización
+solo al rol previsto de la aplicación. La API filtra por la identidad de la sesión en cada lectura y escritura.
+No se acepta un identificador de otra cuenta. La clave foránea elimina los registros al cerrar definitivamente
+la cuenta. El documento completo se devuelve únicamente en la agenda privada y la exportación del titular.
+Las respuestas privadas quedan fuera del service worker. Una escritura desactualizada devuelve 409.
+
+Los datos de una visita se mantienen en memoria. La copia a una cuenta nueva requiere consentimiento,
+verificación de la identidad y lectura posterior. El respaldo descargado incluye la agenda si existe.
+Los enlaces de amigos se validan en el navegador y se leen por POST sin cookies. Los enlaces y la
+suscripción pública de grado excluyen notas, asistencia y eventos personales. El archivo de pendientes
+contiene títulos, materias, fechas y avisos. El estudiante elige dónde guardarlo o importarlo.
