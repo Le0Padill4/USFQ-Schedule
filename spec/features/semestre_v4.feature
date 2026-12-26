@@ -34,3 +34,9 @@ Característica: Organizar el semestre con datos propios
     Cuando preparo una entrega en una visita
     Entonces veo el aviso de persistencia temporal
     Y al recargar la página se descarta el contenido de esa visita
+
+  Escenario: Seguir el calendario público desde otra aplicación
+    Dado el calendario de grado del período regular 202620
+    Cuando copio la URL para suscribirme desde otro calendario
+    Entonces recibo únicamente las seis fechas públicas de grado
+    Y no se incluyen mis tareas, materias, identificadores ni horarios

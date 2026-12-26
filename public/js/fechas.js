@@ -22,14 +22,24 @@ export function agenda(periodo) {
     <div class="row"><button class="btn btn-ghost" id="avisos-ics">Añadir al calendario (.ics)</button>
     <label class="check"><input type="checkbox" id="avisos-pagina" ${preferencia()?"checked":""}> Avisarme al abrir el panel</label></div>
     <p class="small muted">El archivo incluye una alarma un día antes. Tu calendario administra las alertas importadas.</p>
+    <details class="suscripcion"><summary>Suscribirme a las fechas de grado</summary>
+      <p>Se incluyen solo las seis fechas públicas del semestre regular. Tus horarios y actividades se mantienen privados.</p>
+      <label class="field">URL de suscripción para tu calendario
+        <input id="grado-url" readonly value="https://usfq-schedule.vercel.app/grado-202620.ics"></label>
+      <div class="row"><button class="btn btn-ghost btn-sm" type="button" id="copiar-grado">Copiar URL</button>
+        <a href="webcal://usfq-schedule.vercel.app/grado-202620.ics">Abrir en mi calendario</a></div>
+      <p class="small muted">Pega la URL en la opción de suscripción de tu calendario. La aplicación que uses decide
+        cuándo actualizarla. Si ya importaste el archivo, revisa posibles duplicados.</p>
+      <span id="grado-estado" role="status"></span>
+    </details>
     <p role="status" id="proxima-fecha"></p></section>`;
 }
 function fecha(dia) {
   return new Date(dia+"T12:00:00Z").toLocaleDateString("es-EC",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
 }
-export function recordatorios() {
+export function recordatorios(instante = new Date()) {
   const lineas = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//USFQ Schedule//Calendario 202620//ES"];
-  const ahora = new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+Z/,"Z");
+  const ahora = instante.toISOString().replace(/[-:]/g,"").replace(/\.\d+Z/,"Z");
   for (const [dia,nombre] of fechas) {
     const inicio = dia.replaceAll("-","");
     lineas.push("BEGIN:VEVENT","UID:grado-"+inicio+"@usfq-schedule.vercel.app","DTSTAMP:"+ahora,
@@ -41,6 +51,18 @@ export function recordatorios() {
 export function conectarAgenda(app) {
   const o = app.querySelector("#avisos-pagina");
   if (!o) return;
+  app.querySelector("#copiar-grado").addEventListener("click", async () => {
+    const campo = app.querySelector("#grado-url");
+    const estado = app.querySelector("#grado-estado");
+    try {
+      await navigator.clipboard.writeText(campo.value);
+      estado.textContent = "URL pública copiada.";
+    } catch {
+      campo.focus();
+      campo.select();
+      estado.textContent = "Copia la URL seleccionada.";
+    }
+  });
   const aviso = app.querySelector("#proxima-fecha");
   function pintar() {
     const hoy = new Date(Date.now()-5*3600000).toISOString().slice(0,10); // Quito, UTC−05

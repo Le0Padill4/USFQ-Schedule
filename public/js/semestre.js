@@ -404,7 +404,7 @@ export async function vistaSemestre(app, {periodo, eleg, visitante, api}) {
       return guardar({...datos, eventos}, () => pintar(`[data-hecho="${d.hecho}"]`));
     }
     if (b.id === "sm-exportar") {
-      try { descargar("agenda.ics", agendaIcs(filtrados())); }
+      try { descargar("agenda.ics", agendaIcs(filtrados(), new Date(), datos.revision)); }
       catch (e) { anotar(e.message); }
     }
   });

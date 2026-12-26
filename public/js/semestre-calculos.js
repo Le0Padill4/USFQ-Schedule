@@ -92,7 +92,8 @@ function plegar(texto) {
 }
 
 /** RFC 5545. Vencimientos puntuales UTC con UID estable. Ni notas ni metas ni asistencias. */
-export function agendaIcs(eventos, ahora = new Date()) {
+export function agendaIcs(eventos, ahora = new Date(), revision = 0) {
+  if (!Number.isSafeInteger(revision) || revision < 0) throw new Error("Versión de agenda no válida.");
   const lineas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//USFQ Schedule//Agenda//ES", "CALSCALE:GREGORIAN"];
   for (const e of eventos.filter(x => !x.hecho)) {
     if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(e.id) ||
@@ -101,7 +102,7 @@ export function agendaIcs(eventos, ahora = new Date()) {
       !Number.isFinite(+instante(e)) || fechaQuito(instante(e)) !== e.fecha)
       throw new Error("Revisa fecha, hora y recordatorio antes de exportar.");
     const titulo = escapar([e.materia, e.titulo].filter(Boolean).join(" · "));
-    lineas.push("BEGIN:VEVENT", "UID:" + e.id + "@agenda.usfq-schedule", "DTSTAMP:" + sello(ahora),
+    lineas.push("BEGIN:VEVENT", "UID:" + e.id + "@agenda.usfq-schedule", "DTSTAMP:" + sello(ahora), "SEQUENCE:" + Math.min(revision, 2147483647),
       "DTSTART:" + sello(instante(e)), "SUMMARY:" + titulo, "CLASS:PRIVATE", "TRANSP:TRANSPARENT");
     if (e.aviso) lineas.push("BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT" + e.aviso + "M",
       "DESCRIPTION:" + titulo, "END:VALARM");
