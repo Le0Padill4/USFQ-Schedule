@@ -43,8 +43,10 @@ export function nuevaVisita(pedir) {
     horarios: async () => [...horarios.values()].reverse(),
     guardarHorario: async (h) => {
       const detalle = await validar(h.periodo, h.nrcs);
-      if (!detalle.valido) throw new Error("Revisa los conflictos del horario.");
-      const item = { ...h, id: crypto.randomUUID(), creado: new Date().toISOString(), historico: false };
+      const simulacion = h.simulacion === true && detalle.problemas.length > 0 &&
+        detalle.problemas.every((p) => p.tipo === "sin_cupo");
+      if (!detalle.valido && !simulacion) throw new Error("Revisa los conflictos del horario.");
+      const item = { ...h, simulacion, id: crypto.randomUUID(), creado: new Date().toISOString(), historico: false };
       horarios.set(item.id, item);
       return item;
     },

@@ -160,6 +160,7 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
                                      {'uid': uid}).scalar_one_or_none()
             horarios = c.execute(text(
                 "SELECT h.id, h.name, h.origin, h.score, h.created_at, s.term_id, "
+                "EXISTS (SELECT 1 FROM schedule_simulation m WHERE m.schedule_id=h.id) AS simulated, "
                 "COALESCE(array_agg(o.nrc ORDER BY o.nrc) FILTER (WHERE o.nrc IS NOT NULL), CAST(ARRAY[] AS text[])) "
                 "AS nrcs FROM saved_schedule h JOIN catalog_snapshot s ON s.id=h.snapshot_id "
                 "LEFT JOIN saved_schedule_offering o ON o.schedule_id=h.id WHERE h.user_id=:uid "
@@ -192,7 +193,7 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
             'progreso': {'aprobadas': aprobadas, 'equivalencias': equivalencias},
             'preferencias': preferencias or {},
             'horarios': [{'nombre': h['name'], 'periodo': h['term_id'], 'nrcs': list(h['nrcs']),
-                          'origen': h['origin'], 'puntaje': h['score'], 'creado': h['created_at'].isoformat()}
+                          'origen': h['origin'], 'simulacion': h['simulated'], 'puntaje': h['score'], 'creado': h['created_at'].isoformat()}
                          for h in horarios],
             **extra,
         }

@@ -22,6 +22,7 @@ class Selection(Input):
     periodo: str = Field(min_length=1,max_length=40)
     nrcs: list[Annotated[str,Field(min_length=1,max_length=40)]] = Field(max_length=100)
 class SaveSelection(Selection):
+    simulacion: bool = Field(default=False, strict=True)
     nombre: str = Field(min_length=1,max_length=60)
     origen: Literal['manual','generado']
     puntaje: int | None = None
@@ -87,11 +88,23 @@ class _LimiteMemoria:
 def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=False,catalog_source,academic_term,read_only=False):
     router=APIRouter(prefix='/api/v1'); repo=CatalogRepository(engine)
     generation_slots=threading.BoundedSemaphore(2)
+    espera=threading.BoundedSemaphore(6)
+
+    def reservar_motor():
+        # No retener conexiones de PostgreSQL durante la espera ni ocupar todo el pool de hilos.
+        if not espera.acquire(blocking=False):
+            raise ApiFailure('SERVER_BUSY',429)
+        try:
+            if not generation_slots.acquire(timeout=0.75):
+                raise ApiFailure('SERVER_BUSY',429)
+        finally:
+            espera.release()
     memoria=_LimiteMemoria()
     @app.exception_handler(ApiFailure)
     async def api_failure(request,exc):
         from api.app import error
-        return error(exc.code,exc.status,details=exc.details)
+        return error(exc.code,exc.status,details=exc.details,
+                     headers={'Retry-After':'2'} if exc.code=='SERVER_BUSY' else None)
     @app.exception_handler(ErrorServicio)
     async def service_failure(request,exc):
         return JSONResponse({'error':exc.como_dict()},status_code=exc.estado_http)
@@ -212,7 +225,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
     def generar(body, request, uid, snap, p, passed, eq, prefs):
         values=dict(prefs); values.update(body.model_dump(exclude_unset=True))
         pref={k:values[k] for k in ('free_day','minimize_days','minimize_gaps','preferred_ranges','avoided_ranges') if values.get(k) is not None}
-        if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
+        reservar_motor()
         reloj=obs.Cronometro()
         try:
             result=service(snap).generar_horarios(snap['term_id'],p['career_code'],passed,requeridas=values.get('requeridas',[]),opcionales=values.get('opcionales',[]),fijados=values.get('fijados',[]),dias_bloqueados=values.get('dias_bloqueados',[]),preferencias=pref,profesores_preferidos=values.get('profesores_preferidos',[]),profesores_evitar=values.get('profesores_evitar',[]),creditos_min=values.get('creditos_min',12),creditos_max=values.get('creditos_max',16),k=values.get('k',10),metodo=values.get('metodo','branch_and_bound'),incluir_llenas=values.get('incluir_llenas',False),ingles_exonerado=p['english_exempt_level'],exoneracion_posgrado=p['postgrad_exemption'],equivalencias=eq,nivel=p['class_standing'],
@@ -238,6 +251,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         # Una sola consulta (sin N+1): los NRC de cada horario se agregan en PostgreSQL.
         with engine.connect() as c:
             rows=c.execute(text("SELECT h.id,h.name,h.origin,h.score,h.created_at,s.term_id, "
+                                "EXISTS(SELECT 1 FROM schedule_simulation m WHERE m.schedule_id=h.id) AS simulated, "
                                 # Histórico solo si su oferta ya no es la publicada: republicar las mallas con la
                                 # misma oferta (offer_digest igual) no vuelve históricos los horarios guardados.
                                 "(s.source<>:source OR (CAST(:term AS text) IS NOT NULL AND s.term_id<>:term) OR NOT EXISTS ("
@@ -250,7 +264,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
                                 "GROUP BY h.id,s.id ORDER BY h.created_at DESC"),
                            {'uid':uid,'source':catalog_source,'term':academic_term,'sid':schedule_id}).mappings().all()
             return [{'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':list(row['nrcs']),'origen':row['origin'],
-                     'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical']} for row in rows]
+                     'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical'],'simulacion':row['simulated']} for row in rows]
     @router.get('/me/schedules')
     def schedules(request:Request): return list_schedules(identity(request))
     @router.post('/me/schedules',status_code=201)
@@ -261,7 +275,10 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:term,0))'),{'term':body.periodo})
             snap=snapshot(body.periodo,connection=c); state=state_for(uid,snap,c,True)
             outcome=valid(service(snap),snap,state,body.nrcs)
-            if not outcome['valido']: raise ApiFailure('INVALID_SCHEDULE',422,outcome['problemas'])
+            simulado = body.simulacion and bool(outcome['problemas']) and all(
+                e['tipo']=='sin_cupo' for e in outcome['problemas'])
+            if not outcome['valido'] and not simulado:
+                raise ApiFailure('INVALID_SCHEDULE',422,outcome['problemas'])
             score=None
             if body.comprobante_puntaje is not None:
                 expected=score_proof(uid,snap,body.nrcs,body.puntaje)
@@ -269,6 +286,8 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
                 score=body.puntaje
             schedule_id=uuid.uuid4()
             c.execute(text('INSERT INTO saved_schedule(id,user_id,snapshot_id,name,origin,score) VALUES (:id,:uid,:sid,:name,:origin,:score)'),{'id':schedule_id,'uid':uid,'sid':snap['id'],'name':body.nombre.strip(),'origin':body.origen,'score':score})
+            if simulado:
+                c.execute(text('INSERT INTO schedule_simulation(schedule_id) VALUES (:id)'),{'id':schedule_id})
             for nrc in body.nrcs: c.execute(text('INSERT INTO saved_schedule_offering(schedule_id,snapshot_id,nrc) VALUES (:id,:sid,:nrc)'),{'id':schedule_id,'sid':snap['id'],'nrc':nrc})
         return list_schedules(uid,schedule_id)[0]
     @router.get('/me/schedules/{schedule_id}')
@@ -314,10 +333,10 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             try:
                 p,passed,eq,prefs=state_for(found[1]['user_id'],snap)
                 profile={'carrera':p['career_code'],'ingles_exonerado':p['english_exempt_level'],'exoneracion_posgrado':p['postgrad_exemption'],'nivel':p['class_standing'],'nickname':p['nickname']}
-                ctx=contexto_desde_perfil(profile,passed,eq,prefs,[h for h in list_schedules(found[1]['user_id']) if not h['historico'] and h['periodo']==snap['term_id']],snap['term_id'])
+                ctx=contexto_desde_perfil(profile,passed,eq,prefs,[h for h in list_schedules(found[1]['user_id']) if not h['historico'] and not h['simulacion'] and h['periodo']==snap['term_id']],snap['term_id'])
             except ApiFailure as exc:
                 if exc.code!='NO_CAREER': raise
-        if not generation_slots.acquire(blocking=False): raise ApiFailure('SERVER_BUSY',429)
+        reservar_motor()
         try:
             answer=Asistente(svc).responder(body.mensaje,ctx,body.conversacion)
             generation=(answer.get('datos') or {}).get('generacion')

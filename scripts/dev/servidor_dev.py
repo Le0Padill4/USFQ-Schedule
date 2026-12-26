@@ -334,11 +334,13 @@ class Api:
                 periodo = str(c.get("periodo", self.periodo_actual))
                 nrcs = [str(n) for n in c.get("nrcs", [])]
                 v = self._validar(u, periodo, nrcs)
-                if not v["valido"]:
+                simulado = c.get("simulacion") is True and bool(v["problemas"]) and all(
+                    problema["tipo"] == "sin_cupo" for problema in v["problemas"])
+                if not v["valido"] and not simulado:
                     raise ErrorApi(422, "INVALID_SCHEDULE", "el horario tiene problemas", {"problemas": v["problemas"]})
                 h = {"id": str(uuid.uuid4()), "nombre": nombre, "periodo": periodo, "nrcs": nrcs,
                      "origen": "generado" if c.get("origen") == "generado" else "manual",
-                     "puntaje": c.get("puntaje"), "creado": datetime.now(UTC).isoformat()}
+                     "puntaje": c.get("puntaje"), "simulacion": simulado, "creado": datetime.now(UTC).isoformat()}
                 u["horarios"][h["id"]] = h
                 return 201, h, None
         m = re.fullmatch(r"/api/v1/me/schedules/([0-9a-f-]+)", ruta)

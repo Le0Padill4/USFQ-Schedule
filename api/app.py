@@ -90,6 +90,7 @@ MESSAGES={
     'AMBIGUOUS_CURRICULUM':'La versión de malla es ambigua.', 'UNKNOWN_COURSE':'La materia no pertenece a la malla.',
     'UNKNOWN_TERM':'El período no existe.', 'CURRICULUM_MISMATCH':'La malla no coincide con el catálogo del período.',
     'NOT_FOUND':'El recurso no existe.', 'METHOD_NOT_ALLOWED':'El método no está permitido.',
+    'SIMULATION_ONLY':'Una simulación de cupo no se puede compartir.',
     'INVALID_SCHEDULE':'El horario tiene problemas.', 'SERVER_BUSY':'El servicio está ocupado. Intenta más tarde.',
     'CATALOG_NOT_READY':'El catálogo aún no está disponible.', 'DATABASE_NOT_READY':'La base de datos no está disponible.',
     'PREVIEW_READ_ONLY':'Este despliegue de prueba es de solo lectura: no guarda cuentas ni datos.',
