@@ -76,6 +76,10 @@ def probar(motor, base, carpeta):
         page.on("pageerror", lambda exc: errores.append(str(exc)))
         page.goto(base)
         expect(page.locator("#visitar")).to_be_visible()
+        page.wait_for_function("""() => {
+            const logo = document.querySelector('#asis-boton img');
+            return logo.complete && logo.naturalWidth > 0 && logo.currentSrc.includes('/assets/icons/gaston-');
+        }""")
         comprobar_controles(page, ["#btn-tema", "#btn-idioma", "#asis-boton", "#visitar", "#f-entrar button"])
         page.tap("#asis-boton")
         expect(page.locator("#asis-input")).to_be_focused()

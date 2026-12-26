@@ -35,6 +35,27 @@ class ManifiestoTest(unittest.TestCase):
         self.assertTrue({"any", "maskable"} <= propositos)
         self.assertIn((192, 192), [tuple(int(x) for x in i["sizes"].split("x")) for i in self.m["icons"]])
 
+    def test_iconos_del_inicio_y_de_pestana(self):
+        html = (PUBLICO / "index.html").read_text(encoding="utf-8")
+        sw = (PUBLICO / "sw.js").read_text(encoding="utf-8")
+        iconos = self.m["icons"]
+        self.assertTrue(all("gaston" in i["src"] for i in iconos))
+        for relacion, tamano in [("apple-touch-icon", 180), ("icon", 32), ("icon", 16)]:
+            patron = rf'<link rel="{relacion}"[^>]*sizes="{tamano}x{tamano}" href="([^"]+)"'
+            ruta = re.search(patron, html).group(1)
+            self.assertEqual(tamano_png(PUBLICO / ruta), (tamano, tamano))
+            self.assertIn(f'"{ruta}"', sw)
+            if tamano == 180:
+                self.assertEqual((PUBLICO / ruta).read_bytes(), (PUBLICO / "apple-touch-icon.png").read_bytes())
+        for archivo in [i["src"] for i in iconos] + ["apple-touch-icon.png", "favicon.ico"]:
+            self.assertIn(f'"{archivo}"', sw)
+        ico = (PUBLICO / "favicon.ico").read_bytes()
+        self.assertEqual(struct.unpack_from("<HHH", ico), (0, 1, 3))
+        for i, size in enumerate((16, 32, 48)):
+            w, h, largo, inicio = struct.unpack_from("<BB6xII", ico, 6 + 16 * i)
+            self.assertEqual((w, h), (size, size))
+            self.assertEqual(struct.unpack_from(">II", ico[inicio:inicio+largo], 16), (w, h))
+
     def test_index_enlaza_manifiesto_y_tema_antes_de_pintar(self):
         html = (PUBLICO / "index.html").read_text(encoding="utf-8")
         self.assertIn('<link rel="manifest" href="manifest.webmanifest">', html)

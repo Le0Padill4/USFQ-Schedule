@@ -1,0 +1,91 @@
+/* Vista alternativa de la malla. Los conectores siguen la altura real de cada rama. */
+.vista-malla, #arbol-malla { --acento: var(--link, var(--red-dark)); }
+.vista-malla {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px;
+  width: min(100%, 360px); padding: 4px; border-radius: 14px; background: var(--info-soft);
+}
+.vista-malla button, #arbol-malla button {
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left;
+  min-height: var(--touch); cursor: pointer; overflow-wrap: anywhere;
+}
+.vista-malla button {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: var(--fs-md); font-weight: 650; border-radius: 10px;
+}
+.vista-malla svg {
+  flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linejoin: round;
+}
+.vista-malla button[aria-pressed=true] { color: var(--acento); background: var(--paper); box-shadow: var(--shadow-1); }
+#arbol-malla { --sangria: 28px; margin-bottom: var(--s-5); }
+.arb-selector { width: min(100%, 640px); font-size: var(--fs-md); font-weight: 650; margin-bottom: var(--s-3); }
+.arb-selector select { width: 100%; min-height: var(--touch); font-size: 16px; font-weight: 400; }
+.arb-escena { display: grid; grid-template-columns: minmax(0, 640px) minmax(300px, 1fr); gap: var(--s-5); }
+.arb-escena h2 { font-size: 17px; margin: 0; }
+.arb-arbol h2 { margin: 18px 0 0; }
+.arb-ficha {
+  background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.arb-principal .arb-ficha { border-color: var(--acento); background: var(--red-soft); }
+#arbol-malla [data-detalle-arbol], .arb-info {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  width: 100%; padding: 12px 14px; border-radius: 13px;
+}
+.arb-codigo { font-weight: 750; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.arb-nombre { flex-basis: 100%; line-height: 1.3; font-weight: 550; }
+.arb-principal .arb-nombre { font-size: 18px; font-weight: 700; }
+.arb-estado {
+  margin-inline-start: auto; background: var(--info-soft); border-radius: 12px;
+  font-size: 12px; line-height: 1.4; font-weight: 650; padding: 3px 9px;
+}
+.arb-estado:is([data-estado=Aprobada], [data-estado=Exonerada]) { background: var(--ok-soft); color: var(--ok); }
+.arb-estado[data-estado=Disponible] { background: var(--red-soft); color: var(--acento); }
+.arb-estado[data-estado="Por verificar"] { background: var(--warn-soft); color: var(--warn); }
+.arb-aviso { padding: 0 14px 10px; margin: 0; font-size: var(--fs-sm); }
+#arbol-malla [data-rama], #arbol-malla [data-raiz] {
+  display: flex; gap: 8px; align-items: center; color: var(--acento);
+  width: 100%; font-size: var(--fs-md); padding: 8px 14px; border-top: 1px solid var(--line);
+}
+#arbol-malla [data-rama] { font-weight: 650; border-radius: 0 0 12px 12px; }
+#arbol-malla :is([data-rama], [data-raiz])::after {
+  content: ""; flex: none; margin-left: auto; width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+#arbol-malla [data-rama][aria-expanded=true]::after { transform: rotate(225deg); }
+#arbol-malla [data-raiz]::after { transform: rotate(-45deg); }
+.arb-siguientes { align-self: start; border: 1px solid var(--line); background: var(--paper); border-radius: 14px; }
+.arb-siguientes h2 { padding: 14px; }
+.arb-siguientes strong { flex: none; }
+.arb-lista { list-style: none; padding: 0 0 0 var(--sangria); margin: 0; }
+.arb-lista > li, .arb-rama { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.arb-lista > li { padding-top: 12px; }
+.arb-lista > li::before, .arb-rama::before {
+  content: ""; position: absolute; left: calc(var(--sangria) / -2); width: calc(var(--sangria) / 2);
+  border-left: 2px solid var(--line-strong);
+}
+.arb-lista > li:not(:last-child)::before { top: 0; bottom: 0; }
+.arb-rama::before { top: -12px; height: 42px; border-bottom: 2px solid var(--line-strong); border-radius: 0 0 0 10px; }
+.arb-rama:not(:last-child)::after {
+  content: ""; position: absolute; left: calc(var(--sangria) / -2); top: 0; bottom: -8px;
+  border-left: 2px solid var(--line-strong);
+}
+.arb-conjuncion { justify-self: start; font-size: 12px; font-weight: 750; color: var(--acento); background: var(--red-soft); padding: 4px 10px; border-radius: 20px; }
+.arb-opcion { font-size: var(--fs-sm); color: var(--muted); font-weight: 650; margin: 0; }
+.arb-profundo > .arb-lista { padding: 0; }
+.arb-profundo > .arb-lista > li::before, .arb-profundo > .arb-lista > li > .arb-rama::before,
+.arb-profundo > .arb-lista > li > .arb-rama::after { display: none; }
+.arb-profundo > .arb-lista > li > .arb-rama > .arb-ficha { border-left: 3px solid var(--line-strong); }
+@media (hover: hover) {
+  #arbol-malla :is([data-detalle-arbol]:hover .arb-nombre, [data-raiz]:hover, [data-rama]:hover) { text-decoration: underline; }
+}
+@media (max-width: 960px) {
+  .arb-escena { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .arb-selector { width: 100%; }
+}
+@media (max-width: 720px) {
+  .card:has(#buscar-malla) .row > div:first-child { width: 100%; min-width: 0; }
+  .vista-malla { width: 100%; margin-bottom: 12px; }
+  #arbol-malla { --sangria: 16px; }
+  #arbol-malla [data-detalle-arbol], .arb-info { padding: 10px 12px; }
+}

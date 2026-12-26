@@ -3,8 +3,9 @@
 // - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
 // - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
-const VERSION = "usfq-schedule-v4.0-movil";
+const VERSION = "usfq-schedule-v4.0-gaston-arbol";
 const ESTATICOS = [
+  "arbol.css", "js/arbol-datos.js", "js/arbol.js",
   "amigos.css", "js/amigos.js", "proxima-clase.css", "js/proxima-clase.js",
   "semestre.css", "js/semestre-calculos.js", "js/semestre.js",
   "movil-academico.css",
@@ -14,7 +15,10 @@ const ESTATICOS = [
   "./", "index.html", "styles.css", "app.css", "tema-oscuro.css", "config.js", "manifest.webmanifest",
   "js/tema.js", "js/app.js", "js/api.js", "js/ui.js", "js/ics.js", "js/asistente.js", "js/cuentas.js", "js/plan.js",
   "js/comparar.js", "js/admin.js", "js/i18n.js", "js/pwa.js", "js/errores.js",
-  "assets/logo-usfq.png", "assets/icons/icon-192.png", "assets/icons/icon-512.png",
+  "assets/logo-usfq.png", "favicon.ico", "apple-touch-icon.png",
+  "assets/icons/gaston-16.png", "assets/icons/gaston-32.png", "assets/icons/gaston-48.png",
+  "assets/icons/gaston-96.png", "assets/icons/gaston-180.png", "assets/icons/gaston-192.png",
+  "assets/icons/gaston-512.png", "assets/icons/gaston-maskable-512.png",
 ];
 
 self.addEventListener("install", (ev) => {
@@ -34,7 +38,7 @@ function esPublico(url, peticion) {
   if (url.search || url.origin !== self.location.origin || peticion.method !== "GET") return false;
   if (url.pathname.startsWith("/api/") || url.pathname === "/ready" || url.pathname === "/health") return false;
   if (peticion.headers.get("authorization")) return false;
-  return peticion.mode === "navigate" || /\.(?:html|css|js|png|svg|webmanifest|woff2?)$/.test(url.pathname);
+  return peticion.mode === "navigate" || /\.(?:html|css|js|png|ico|svg|webmanifest|woff2?)$/.test(url.pathname);
 }
 
 self.addEventListener("fetch", (ev) => {

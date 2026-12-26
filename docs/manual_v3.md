@@ -13,13 +13,15 @@ horarios y cupos antes de inscribirte.
 ## Desde el celular
 
 En la barra inferior, **Panel** muestra tu avance, la próxima clase y el resumen de la semana.
-Abre **Malla** para recorrer los semestres en vertical. En **Generar**, usa **Ajustes**
+En **Malla**, elige **Semestres** para recorrerlos en vertical o **Árbol** para
+consultar los requisitos de una materia. En **Generar**, usa **Ajustes**
 para llegar a las franjas de tiempo o **Ir al final** para revisar las opciones de generación.
 Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
 
 En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
 **Ver semana** recupera la cuadrícula. El menú **Más** incluye **Mi semestre**, **Mi plan** y **Perfil**.
-El botón de Gastón está en la cabecera. Puedes cerrar el chat con la cruz del diálogo o con Escape.
+Toca a Gastón con su libreta en la cabecera para abrir el chat. Puedes cerrarlo con
+la cruz del diálogo o con Escape.
 
 Si estás de visita, **Crear cuenta** inicia el proceso para conservar tu trabajo.
 Revisa el resumen antes de autorizar la copia. Salir o recargar borra la visita temporal.
@@ -85,6 +87,24 @@ automáticamente. En **Año de ingreso → Consultar versión**, el resultado **
 indica que falta un documento que asocie ese año con una versión de tu carrera.
 Ninguna de las 66 mallas verifica por sí sola esa relación. La consulta no cambia
 tu carrera ni tus aprobadas.
+
+### Seguir una cadena de prerrequisitos
+
+1. Abre **Malla → Árbol**. Busca por código o nombre y elige una **Materia a explorar**.
+   La búsqueda y el filtro por estado limitan las materias que puedes elegir como
+   punto de partida. Las ramas muestran también los requisitos que quedan fuera del filtro.
+2. Pulsa **Ver requisitos** para abrir el siguiente nivel de una rama.
+   **Ocultar requisitos** vuelve a plegarla. Toca el nombre de una materia de
+   tu malla para abrir su ficha y revisar tu avance.
+3. En **Es requisito u opción para**, elige otra materia para explorar sus requisitos.
+   Al seguir ese enlace se borra la búsqueda y vuelve el filtro **Todas**.
+
+**Y** une grupos obligatorios. **O** separa alternativas dentro de un grupo.
+Por ejemplo, si ves **A Y (B O C)**, necesitas A y al menos una de las otras dos.
+Aprobar A por sí sola puede dejar requisitos pendientes. Si aparece **Por verificar**
+o hay una nota mínima por confirmar, consulta a tu coordinación.
+
+Puedes volver a **Semestres** sin perder la búsqueda ni el filtro de estado.
 
 ### Importar aprobadas desde un archivo
 
@@ -197,7 +217,8 @@ de doble carrera ni fecha de graduación. Consulta los [criterios de cálculo](e
 
 ## 6. Preguntar a Gastón
 
-Abre la mascota flotante. Prueba «¿Qué me falta para graduarme?», «¿Qué materias
+En el celular, toca a Gastón en la cabecera. En la computadora, abre la mascota
+flotante. Prueba «¿Qué me falta para graduarme?», «¿Qué materias
 debo priorizar?» o «Compara mis horarios». Las preguntas personales requieren
 sesión. Gastón usa reglas, el catálogo y el progreso de la cuenta. Si hay varias
 carreras con el mismo nombre, indica el código. Revisa cada sugerencia antes de
@@ -223,8 +244,11 @@ Evita escribir credenciales, calificaciones o datos de otras personas en el chat
   **Reportar un problema**. Con una cuenta, revisa la descripción y pulsa **Enviar
   reporte**. Incluye el código de materia o NRC y el problema observado. Omite
   datos personales y enlaces privados. Consulta el estado en **Mis reportes**.
-- Si tu navegador ofrece **Instalar la app**, puedes abrir el planificador desde
-  la pantalla de inicio. La interfaz puede arrancar sin conexión. Vuelve a conectarte
+- Si aparece **Instalar la app** al pie de la página, pulsa el botón y sigue las
+  indicaciones del navegador. También puedes usar la opción del navegador para
+  añadir la página a la pantalla de inicio, si está disponible. Busca el ícono de
+  Gastón con su libreta. Si ya tenías un acceso directo, puede conservar el ícono anterior.
+- La interfaz puede arrancar sin conexión. Vuelve a conectarte
   para consultar la oferta, calcular horarios o guardar cambios. La caché de la
   aplicación excluye las respuestas de la API.
 

@@ -64,3 +64,10 @@ Característica: Interfaz multicarrera, consistente y accesible
     Dado que mi visita no tiene horarios guardados
     Cuando toco Horarios en la barra del celular
     Entonces puedo ir directamente al generador o al constructor manual sin elegir un horario inexistente
+
+  Escenario: Identificar el planificador en el inicio del teléfono
+    Dado que abrí el planificador en el navegador
+    Cuando consulto los iconos del documento y del manifiesto
+    Entonces veo a Gastón con libreta en los iconos del navegador, la instalación y el botón móvil del asistente
+    Y los PNG tienen las dimensiones anunciadas, además de una variante con margen para el recorte del sistema
+    Y la caché pública incluye los iconos, sin guardar datos de la cuenta

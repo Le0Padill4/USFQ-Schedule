@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## v4.0 · Gastón y el árbol de prerrequisitos
+
+- En **Malla → Árbol** puedes desplegar los requisitos de una materia por niveles, distinguir alternativas y ver qué otras materias la piden.
+- Las vistas **Semestres** y **Árbol** comparten la búsqueda y el filtro por estado. Las ramas conservan los requisitos que quedan fuera del filtro.
+- Gastón con su libreta identifica la pestaña del navegador, el acceso a la aplicación en la pantalla de inicio y el botón del asistente en el celular.
+
 ## v4.0 · Actualización móvil
 
 - La cabecera reserva espacio para Gastón y la barra inferior da acceso a cinco destinos.
