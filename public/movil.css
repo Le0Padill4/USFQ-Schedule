@@ -100,7 +100,8 @@
     width: calc(2 * var(--touch)); min-height: var(--touch); justify-content: center;
   }
   .gaston { align-items: center; }
-  .gaston-figura img { filter: none; }
+  .gaston-figura { padding: 3px; }
+  .gaston-figura img { filter: none; border-radius: var(--radius); }
   .gaston-globo { display: none; }
   .gaston-ocultar {
     position: static; width: var(--touch); height: var(--touch); border: none; box-shadow: none;

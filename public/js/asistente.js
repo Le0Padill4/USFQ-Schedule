@@ -66,6 +66,10 @@ function crear(tag, attrs = {}, texto) {
 
 function imagenGaston(clase, tam, alt = "") {
   const pic = crear("picture", { class: clase });
+  if (clase === "gaston-figura") {
+    pic.appendChild(crear("source", { media: "(max-width: 720px)", type: "image/png",
+      srcset: "assets/icons/gaston-96.png 2x, assets/icons/gaston-180.png 3x" }));
+  }
   pic.appendChild(crear("source", { srcset: IMG.reposo, type: "image/webp" }));
   pic.appendChild(crear("img", { src: IMG.reposoPng, alt, width: tam, height: tam, decoding: "async", draggable: "false" }));
   return pic;
@@ -135,7 +139,7 @@ export function montarAsistente() {
     raiz.dataset.estado = nuevo;
     const animar = ANIMADOS.has(nuevo) && !movimientoReducido();
     for (const img of imgs()) {
-      const fuente = img.parentElement.querySelector("source");
+      const fuente = img.parentElement.querySelector('source[type="image/webp"]');
       if (animar) { fuente.srcset = IMG.habla; img.src = IMG.habla; }
       else if (img.src.indexOf(IMG.reposoPng) === -1) { fuente.srcset = IMG.reposo; img.src = IMG.reposoPng; }
     }

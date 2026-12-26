@@ -2,7 +2,9 @@
 
 ## PWA (`public/manifest.webmanifest`, `public/sw.js`, `public/js/pwa.js`)
 
-- **Instalable:** manifiesto con nombre, colores e íconos 192/512 y *maskable* (logo USFQ con la franja roja).
+- **Instalable:** manifiesto con nombre, colores e íconos de Gastón con libreta de 192 y 512 px y una variante *maskable* de 512 px.
+  Se incluye un Apple Touch de 180 px, los PNG para pestañas, un ICO de 16, 32 y 48 px y rutas convencionales en la raíz.
+  En el celular el mismo dibujo abre el asistente. El personaje animado se conserva dentro del chat y en escritorio.
   El botón «Instalar la app» del pie solo aparece cuando el navegador lo ofrece (`beforeinstallprompt`).
 - **Privacidad:** el service worker **nunca** intercepta `/api/`, `/ready` ni `/health`. Tampoco intercepta
   peticiones que no sean GET, de otro origen, con `Authorization` o respuestas con `Set-Cookie`. Solo guarda
