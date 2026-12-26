@@ -57,3 +57,24 @@ Valida los datos académicos de USFQ Schedule con reglas deterministas. El scrip
 python .claude/skills/usfq-catalog-validator/scripts/evaluar.py --script   # fixtures con 25 defectos sembrados (6 multicarrera)
 python -m unittest tests.test_skill_validador
 ```
+
+## Revisión de carreras y cohortes
+
+La única extracción web admitida es la malla digital pública de la USFQ mediante `scripts/mallas/`.
+Usa caché, sin sesión, peticiones secuenciales y una pausa de al menos un segundo entre peticiones.
+Nunca extraigas de nuevo NRC, oferta, docentes, cupos, horas, aulas ni edificios. Las remisiones al catálogo
+en la tabla anterior se resuelven consultando los datos ya importados. Una discrepancia de la oferta se reporta.
+
+Ejecuta `python -m scripts.mallas.verificar --local` para comprobar los archivos del repositorio.
+Para cotejar una revisión ya descargada, sustituye `CORRIDA` por el nombre de su caché existente.
+
+```bash
+python -m scripts.mallas.verificar --sin-red --cache data/cache/CORRIDA \
+  --salida data/cache/CORRIDA/verificacion.json
+```
+
+Si el encargo incluye una revisión pública nueva, retira `--sin-red` y usa una carpeta nueva. Contrasta
+el informe con `--comparar` y revisa también los nombres, las reglas no interpretadas, los duplicados y
+la diferencia entre suma de créditos y total publicado. Mantén las versiones previas. Exige evidencia de la
+relación entre año de ingreso, carrera y versión antes de informar una cohorte. La fecha de extracción
+no determina el plan aplicable. Consulta `docs/catalogo_v3.md` y `persistence/catalog_import.py`.

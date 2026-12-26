@@ -93,6 +93,23 @@ def main():
             page.press("#asis-input", "Enter")
             expect(page.locator(".asis-asistente").last).to_contain_text("GPA")
             assert not peticiones
+            page.set_viewport_size({"width": 1440, "height": 950})
+            page.get_by_role("button", name="Simular GPA").click()
+            expect(page.locator("#gpa-form")).to_be_visible()
+            actual = page.locator('[data-periodo="actual"]').first
+            actual.locator("input").fill("3")
+            actual.locator("select").select_option("A")
+            futuro = page.locator('[data-periodo="futuro"]').first
+            futuro.locator("input").fill("3")
+            futuro.locator("select").select_option("C")
+            page.fill("#asis-input", "¿Cuál es mi GPA?")
+            page.press("#asis-input", "Enter")
+            expect(page.locator(".asis-asistente").last).to_contain_text("Proyectado 3,00")
+            if salida:
+                page.screenshot(path=str(salida / 'gpa-integracion.png'))
+            page.click("#limpiar-notas")
+            expect(page.locator(".asis-asistente", has_text="Proyectado 3,00")).to_have_count(0)
+            assert not peticiones
             page.fill("#asis-input", "Quiero una doble carrera con 1MAC")
             page.press("#asis-input", "Enter")
             expect(page.locator(".asis-asistente").last).to_contain_text("confirmación oficial")
