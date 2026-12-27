@@ -74,22 +74,3 @@
 @media (forced-colors: active) {
   .md-mallas button[aria-pressed=true] { border-color: Highlight; box-shadow: inset 0 0 0 2px Highlight; }
 }
-
-/* La comparación de dos avances deja menos espacio para las materias.
-   La lista nativa comparte el filtro de estado con los botones de escritorio. */
-#app .md-cabecera .md-filtro { display: none; }
-@media screen and (max-width: 720px) {
-  #app .md-cabecera.card:has(#estado-malla) .chips { display: none; }
-  #app .md-cabecera .md-filtro { display: flex; }
-  #app .md-cabecera .filtros:has(#estado-malla) {
-    display: grid; grid-template-columns: minmax(0, 1fr) clamp(138px, 43%, 190px);
-    gap: var(--s-2); margin-top: 0;
-  }
-  #app .md-cabecera #estado-malla { padding-inline: 6px; width: 100%; }
-  #app .malla .tile[aria-expanded=true] { background: var(--info-soft); }
-  #app .semcol #detalle .drawer {
-    margin: 0; padding: var(--s-3); border-top-width: 2px; border-radius: 0;
-    box-shadow: none;
-  }
-  #app .semcol #detalle .drawer p { margin-block: var(--s-2); font-size: var(--fs-md); }
-}

@@ -44,6 +44,37 @@ class PerfilDobleHTTP(unittest.TestCase):
         self.assertEqual(cli.patch(PERFIL, json={"carrera": "1CMP"}).status_code, 200)
         return cred
 
+    def test_horario_principal_privado_e_independiente_de_preferencias(self):
+        ruta = "/api/v1/me/primary-schedule"
+        preferencias = "/api/v1/me/preferences"
+        horarios = "/api/v1/me/schedules"
+        b = self.cliente()
+        self.assertEqual(b.get(ruta).status_code, 401)
+        self.registrar(b)
+        self.addCleanup(b.patch, PERFIL, json={"carrera": None})
+        self.assertEqual(self.a.get(ruta).json(), {"id": None})
+        creado = self.a.post(horarios, json={"periodo": self.periodo, "nombre": "Plan A",
+                                            "origen": "manual", "segunda_carrera": "1MAT",
+                                            "aprobadas_segunda": ["SYN 1100"], "nrcs": ["001","002","003","004"]})
+        self.assertEqual(creado.status_code, 201)
+        elegido = {"id": creado.json()["id"]}
+        self.assertEqual(self.a.put(ruta, json=elegido, headers={"X-CSRF-Token": ""}).status_code, 403)
+        self.assertEqual(b.put(ruta, json=elegido).status_code, 404)
+        self.assertEqual(b.put(ruta, json={}).status_code, 422)
+        self.assertEqual(self.a.put(ruta, json=elegido).json(), elegido)
+        self.assertEqual(b.get(ruta).json(), {"id": None})
+        anterior = self.a.get(preferencias).json()
+        self.assertNotIn("horario_principal", anterior)
+        self.assertEqual(self.a.put(preferencias, json=dict(anterior, minimize_days=True)).status_code, 200)
+        self.assertEqual(self.a.get(ruta).json(), elegido)
+        self.assertEqual(self.a.get("/api/v1/me/export").json()["preferencias"]["horario_principal"], elegido["id"])
+        self.assertEqual(self.a.put(ruta, json={"id": None}).json(), {"id": None})
+        self.assertTrue(self.a.get(preferencias).json()["minimize_days"])
+        self.assertEqual(self.a.put(ruta, json=elegido).json(), elegido)
+        self.assertEqual(self.a.delete(horarios + "/" + elegido["id"]).status_code, 204)
+        self.assertEqual(self.a.get(ruta).json(), {"id": None})
+        self.assertEqual(self.a.put(ruta, json=elegido).status_code, 404)
+
     def test_aislamiento_revision_exportacion_y_cascada(self):
         b = self.cliente()
         self.assertEqual(b.get(RUTA).status_code, 401)

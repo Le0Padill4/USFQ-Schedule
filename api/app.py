@@ -447,7 +447,7 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
         found=session(request)
         if not found: return error('NO_SESSION',401)
         with engine.connect() as c:
-            stored=c.execute(text('SELECT data FROM user_preference WHERE user_id=:uid'),{'uid':found[1]['user_id']}).scalar_one_or_none()
+            stored=c.execute(text("SELECT data - 'horario_principal' FROM user_preference WHERE user_id=:uid"),{'uid':found[1]['user_id']}).scalar_one_or_none()
         if stored and catalog_source == 'authorized':
             for field in teacher_preferences:
                 stored[field]=[name for name in stored.get(field,[]) if not TEACHER.fullmatch(name)]
@@ -471,7 +471,11 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                     historic=[name for name in previous.get(field,[]) if TEACHER.fullmatch(name)]
                     data[field]=[name for name in data[field] if not TEACHER.fullmatch(name)]
                     persisted[field]=data[field]+historic
-            c.execute(text('INSERT INTO user_preference(user_id,data) VALUES (:uid,CAST(:data AS jsonb)) ON CONFLICT (user_id) DO UPDATE SET data=EXCLUDED.data'),{'uid':found[1]['user_id'],'data':json.dumps(persisted)})
+            # Fusionar en PostgreSQL para que un cambio simultáneo del principal no se pierda.
+            c.execute(text("""
+                INSERT INTO user_preference(user_id,data) VALUES (:uid,CAST(:data AS jsonb))
+                ON CONFLICT (user_id) DO UPDATE SET data=user_preference.data || EXCLUDED.data
+            """), {'uid':found[1]['user_id'],'data':json.dumps(persisted)})
         return data
 
     @app.get('/health')

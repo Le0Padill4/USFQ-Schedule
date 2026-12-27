@@ -1,0 +1,59 @@
+/* Primer ingreso. La ficha de procedencia sigue disponible desde el título de la carrera. */
+:is(.inicio-ficha, #inicio-doble, .inicio-exonera) {
+  margin-block: var(--s-2);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding-inline: var(--s-3);
+}
+:is(.inicio-ficha, #inicio-doble, .inicio-exonera) > summary {
+  cursor: pointer; min-height: var(--touch); font-size: var(--fs-md);
+  font-weight: 650; display: flex; gap: var(--s-3); align-items: center;
+  justify-content: space-between; padding-block: var(--s-2); list-style: none;
+}
+:is(.inicio-ficha, #inicio-doble, .inicio-exonera) > summary::-webkit-details-marker { display: none; }
+:is(.inicio-ficha, #inicio-doble, .inicio-exonera) > summary::after {
+  content: ""; width: 7px; height: 7px; margin-inline: var(--s-1);
+  flex: none; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+:is(.inicio-ficha, #inicio-doble, .inicio-exonera)[open] > summary::after { transform: rotate(225deg); }
+#inicio-doble summary { color: var(--link, var(--red-dark)); }
+#f-apr :is(.inicio-nivel, details .field) {
+  display: grid; grid-template-columns: minmax(0, 1fr); margin-block: var(--s-3);
+  font-size: var(--fs-md); font-weight: 600;
+}
+#f-apr :is(select, input[type=search]) { min-width: 0; width: 100%; }
+#f-apr .form-error:not(:empty) { padding-block: var(--s-3); }
+#f-apr .inicio-exonera .check { display: flex; gap: var(--s-2); align-items: center; }
+@media screen and (max-width: 720px) {
+  :root[data-tema] #aviso-visita > .solo-movil > :is(strong, span) { color: var(--ink); }
+  .inicio-nota { margin-block: var(--s-2) var(--s-3); font-size: var(--fs-md); line-height: 1.4; }
+  #app .hero:has(#f-apr) .ficha-malla { border: 0; margin: 0; padding: var(--s-2) 0; }
+  #app .hero:has(#f-apr) .ficha-malla > div:first-child { display: none; }
+  #app .hero:has(#f-apr) .tag-red { margin-bottom: var(--s-2); }
+  .inicio-ficha > summary { font-size: var(--fs-md); }
+  #app .hero:has(#f-apr) .filtros { margin: var(--s-4) 0 var(--s-2); }
+  #f-apr .sticky-bottom { box-shadow: 0 -6px 12px var(--bg); }
+  #f-apr :is(input,select,summary,button) { scroll-margin-block: var(--s-3) calc(72px + var(--pie-movil)); }
+  #asis .gaston-figura img { animation: none; transform: none; filter: none; }
+  #asis .asis-cab {
+    position: relative; touch-action: pan-x pinch-zoom; padding-top: var(--s-3);
+  }
+  #asis .asis-cab::before {
+    content: ""; position: absolute; top: 5px; left: calc(50% - 18px);
+    width: 36px; height: 4px; border-radius: var(--radius-pill); background: var(--on-dark-muted);
+  }
+  #asis .asis-panel { animation: none; }
+  #asis .asis-panel[data-arrastre] { transition: none; }
+  #asis .asis-sugerencias { gap: var(--s-2); }
+  #asis .asis-faq summary { min-height: var(--touch); }
+  #asis .asis-cab button { min-width: var(--touch); min-height: var(--touch); }
+  #app :is(.btn, a, summary, .choice, .tile), #nav :is(a,button) { touch-action: manipulation; }
+  @media (prefers-reduced-motion: no-preference) {
+    #asis .asis-panel:not([data-arrastre]) { transition: transform .26s cubic-bezier(.32,.72,0,1); }
+    #nav :is(button,a), #app :is(.btn, .choice, summary) {
+      transition: background-color var(--dur-fast), color var(--dur-fast), filter var(--dur-fast);
+    }
+    #app :is(.inicio-ficha, #inicio-doble, .inicio-exonera) summary::after { transition: transform var(--dur-fast); }
+  }
+}

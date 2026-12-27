@@ -48,6 +48,7 @@ def main():
             expect(page.locator("#comparacion-generados h2")).to_have_text("Comparación")
             page.click("#comparar-generados")
             # La teoría MAT 1201 tiene múltiples pares válidos en la oferta sintética.
+            page.locator(".resultado").first.locator("[data-detalle-gen]").click()
             cambio = page.locator(".resultado").first.locator("tr", has_text="MAT 1201").locator("[data-sustituir]")
             nrc = cambio.get_attribute("data-sustituir")
             cambio.click()
@@ -63,6 +64,8 @@ def main():
                 assert set(teoria["vinculos"]) & set(ejercicio["vinculos"])
             expect(page.locator("#resultados")).to_contain_text("Simulación sin")
             assert page.evaluate("document.body.scrollWidth <= innerWidth")
+            page.locator(".resultado").first.locator("[data-detalle-gen]").click()
+            expect(page.locator(".resultado table").first).to_be_visible()
             assert page.locator(".resultado table").first.evaluate("t => t.scrollWidth <= t.clientWidth")
             if salida:
                 expect(page.locator(".toast")).to_have_count(0, timeout=10000)

@@ -135,6 +135,9 @@ def recorrido(page, base, *, visita, capturas):
     nieta.press("Enter")
     expect(page.locator(".drawer #det-t")).to_contain_text("ESL 0003")
     expect(page.locator("#det-t")).to_be_focused()
+    if page.locator("dialog[open] .drawer, dialog.drawer[open]").count():
+        page.click("dialog[open] [data-cerrar]")
+        expect(nieta).to_be_focused()
     activar()
     expect(nieta).to_be_hidden()
     expect(page.locator(".drawer")).to_be_hidden()

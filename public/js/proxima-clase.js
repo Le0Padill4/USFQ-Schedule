@@ -1,6 +1,7 @@
 // El panel calcula una referencia para un solo horario elegido, sin afirmar matrícula.
 import {DIAS, esc} from "./ui.js";
 import {fechas} from "./fechas.js";
+import {atajosPanel, conectarPrincipal, etapaHorario} from "./panel-movil.js";
 import {fechaQuito, sumarDias} from "./semestre-calculos.js";
 
 const regular = {
@@ -99,7 +100,7 @@ function contenido(h, breve) {
     <p class="small muted">${ayuda} Verifica feriados y cambios de aula.</p>`;
 }
 
-export async function montarProximaClase(caja, {horarios, periodo, api, ultimo}) {
+export async function montarProximaClase(caja, {horarios, periodo, api, principal, alMostrar}) {
   if (!caja) return;
   const lista = horariosElegibles(horarios, periodo);
   if (!lista.length) {
@@ -110,6 +111,7 @@ export async function montarProximaClase(caja, {horarios, periodo, api, ultimo})
     return;
   }
   const breve = !!caja.closest(".hoy-panel");
+  const personal = principal !== undefined;
   // En pantallas estrechas el prefijo taparía el final de «Generado #2».
   const numerar = !breve || new Set(lista.map(h => h.nombre)).size < lista.length;
   caja.innerHTML = `<section class="card pc-bloque" aria-labelledby="pc-titulo">
@@ -117,9 +119,14 @@ export async function montarProximaClase(caja, {horarios, periodo, api, ultimo})
       <label class="field"><span${breve ? ' class="sr-only"' : ""}>Horario guardado</span><select id="pc-horario">${lista.map((h,i) =>
         `<option value="${esc(h.id)}">${numerar ? (i+1) + ". " : ""}${esc(h.nombre)}</option>`).join("")}</select></label></div>
     <div class="pc-contenido" role="status"></div>
-    <div class="pc-pie"><span class="small muted">${breve ? "" : "Hora de Quito · "}Plan personal. No confirma inscripción.</span>
+    ${personal ? '<div class="principal-acciones" id="pc-acciones"></div>' : ""}
+    <div class="pc-pie">${personal ? '<div class="fijar-horario"></div>' :
+      `<span class="small muted">${breve ? "" : "Hora de Quito · "}Plan personal. No confirma inscripción.</span>`}
       <a class="small" id="pc-enlace">Ver horario</a></div></section>`;
   const selector = caja.querySelector("#pc-horario"), destino = caja.querySelector(".pc-contenido");
+  if (lista.some(h => h.id === principal?.id)) selector.value = principal.id;
+  const atajos = caja.querySelector("#pc-acciones"), fijar = caja.querySelector(".fijar-horario");
+  const titulo = caja.querySelector("#pc-titulo");
   let revision = 0, reloj;
   async function actualizar() {
     const n = ++revision;
@@ -128,13 +135,32 @@ export async function montarProximaClase(caja, {horarios, periodo, api, ultimo})
     caja.querySelector("#pc-enlace").href = "#/horarios?id=" + encodeURIComponent(id);
     destino.textContent = "Consultando el horario…";
     try {
-      const h = ultimo?.id === id && ultimo.detalle ? ultimo : await api.horario(id);
+      atajos?.replaceChildren();
+      fijar?.replaceChildren();
+      alMostrar?.(null);
+      const h = await api.horario(id);
+      if (n !== revision || !destino.isConnected) return;
       if (h.id !== id || h.periodo !== periodo) throw new Error("Horario desactualizado");
+      const valido = elegible(h) && h.detalle?.valido;
+      if (valido) {
+        alMostrar?.(h);
+        if (personal) conectarPrincipal(fijar, h, api, principal, selector);
+      }
+      let anterior;
       function mostrar() {
         if (n !== revision || !destino.isConnected) return;
-        const html = contenido(h, breve);
+        const etapa = personal && valido ? etapaHorario(h) : "clases";
+        if (etapa !== anterior) {
+          titulo.textContent = {preparar:"Prepara tu matrícula", clases:"Próxima clase", cierre:"Fin de semestre"}[etapa];
+          if (personal && valido) atajosPanel(atajos, h, periodo, etapa);
+          anterior = etapa;
+        }
+        const html = etapa === "preparar" ?
+          `<p class="small muted">${esc(h.detalle.creditos)} créditos · Oferta histórica. Revisa los cupos antes de inscribirte.</p>` :
+          etapa === "cierre" ? '<p class="small muted">Ya puedes revisar las materias que aprobaste en tu malla.</p>' :
+          contenido(h, breve);
         if (destino.innerHTML !== html) destino.innerHTML = html;
-        if (elegible(h) && h.detalle?.valido) reloj = setTimeout(mostrar, 60020 - Date.now() % 60000);
+        if (valido) reloj = setTimeout(mostrar, 60020 - Date.now() % 60000);
       }
       mostrar();
     } catch {

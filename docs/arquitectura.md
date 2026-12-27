@@ -1,9 +1,23 @@
-# Arquitectura de USFQ Schedule v4.0
+# Arquitectura de USFQ Schedule v4.5
 
 La aplicación sirve el frontend y FastAPI en el mismo origen HTTPS de Vercel. PostgreSQL en
 Supabase mantiene el catálogo versionado, las cuentas y los recursos persistentes. El MCP se
 ejecuta en un proceso local separado. El [manual](manual_v3.md) describe las funciones del estudiante
 y [la referencia REST](api.md) detalla qué datos cruzan cada interfaz.
+
+## Estado de la vista móvil
+
+Los módulos ES usan la misma API y el mismo motor académico en celular y escritorio.
+`generador-movil.js` conserva el formulario al cambiar de ruta. `malla-movil.js` separa el estado
+de lectura por carrera. Ambos descartan la memoria al salir de la sesión. `deslizar.js` comparte
+el gesto de cierre de la ficha y de Gastón. Se mantiene una alternativa por botón y por teclado.
+
+`panel-movil.js` consulta el horario principal de la cuenta. La API valida al propietario y guarda
+su UUID en `user_preference.data`. Al actualizar las preferencias del generador, PostgreSQL
+fusiona los campos en la fila y conserva esa elección. La lectura del motor excluye el UUID.
+La selección de una visita usa memoria temporal. Al crear una cuenta con copia, se busca el horario
+equivalente guardado en el servidor y se usa su nuevo UUID. La caché de la PWA continúa limitada
+a archivos estáticos públicos.
 
 ## Visión general
 

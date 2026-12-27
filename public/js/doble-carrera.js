@@ -73,12 +73,13 @@ function mostrarMaterias(caja, notas, eleg, {disponibles, sinOferta}, usos, filt
     </div>
     <p class="muted small" id="sin-materias-gen" role="status" hidden>No hay coincidencias. Prueba otro filtro.</p>
     <output id="cuenta-gen" aria-live="polite"><span id="contador-materias"></span></output>
-    <div class="tabla-materias">${disponibles.map(m => `<label class="check" data-origen="${m.origen}">
+    <div class="tabla-materias">${disponibles.map(m => `<div class="check" data-origen="${m.origen}">
       <select name="m:${esc(m.codigo)}" aria-label="Uso de ${esc(m.codigo)}"><option value="">—</option>
         <option value="req">Obligatoria</option><option value="opt">Opcional</option><option value="alta">Prioritaria</option></select>
+      <button type="button" data-elegir-materia="${esc(m.codigo)}"><span class="sr-only">Incluir </span>
       <span class="code">${esc(m.codigo)}</span><span>${esc(m.nombre)}
       ${segunda ? `<small class="origen-materia">${esc(etiquetas[m.origen])}</small>` : ""}</span>
-      <span class="cr">${esc(m.creditos)} cr. · sem. ${esc(m.semestre)}</span></label>`).join("")}</div>`);
+      <span class="cr">${esc(m.creditos)} cr. · sem. ${esc(m.semestre)}</span></button></div>`).join("")}</div>`);
   const filas = [...caja.querySelectorAll(".tabla-materias .check")];
   const buscador = caja.querySelector("#buscar-generador");
   const origen = caja.querySelector("#origen-materias");
@@ -103,9 +104,18 @@ function mostrarMaterias(caja, notas, eleg, {disponibles, sinOferta}, usos, filt
     }
   };
   const selects = filas.map(fila => fila.querySelector("select"));
-  selects.forEach((s, i) => { s.value = usos.get(disponibles[i].codigo) || ""; });
+  selects.forEach((s, i) => {
+    s.value = usos.get(disponibles[i].codigo) || "";
+    filas[i].querySelector("button").onclick = () => {
+      s.value = s.value ? "" : "req";
+      s.dispatchEvent(new Event("change", {bubbles:true}));
+    };
+  });
   const contar = () => {
-    selects.forEach((s, i) => usos.set(disponibles[i].codigo, s.value));
+    selects.forEach((s, i) => {
+      usos.set(disponibles[i].codigo, s.value);
+      filas[i].querySelector("button").setAttribute("aria-pressed", String(!!s.value));
+    });
     caja.querySelector("#contador-materias").textContent = resumenSeleccion(disponibles, usos);
   };
   caja.querySelector(".tabla-materias").addEventListener("change", contar);
@@ -182,9 +192,9 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
   const elegir = ver("segunda-carrera"), buscar = ver("buscar-segunda"), estado = ver("estado-doble");
   const detalle = ver("aprobadas-segunda"), reintentar = ver("reintentar-doble");
   let segunda = inicial?.segunda_carrera || "";
-  let doble = !!segunda, revision = 0, contexto = null, firma = null;
+  let doble = !!segunda || !!inicial?.doble, revision = 0, contexto = null, firma = null;
   const aprobadas = new Set(inicial?.aprobadas_segunda);
-  const filtros = {consulta:"", origen:"todas"};
+  const filtros = {consulta:"", origen:"todas", ...inicial?.filtros};
   const usos = new Map(inicial?.usos);
   const propios = new Set(eleg.materias.map(m => m.codigo));
   const opciones = opcionesCarrera(malla, carreras, "");
@@ -207,6 +217,7 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
   };
   buscar.oninput = listar;
   buscar.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); elegir.focus(); } };
+  buscar.value = inicial?.busqueda || "";
   listar();
 
   const desplegar = abierto => {
@@ -312,5 +323,9 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
   return {
     listo: actualizar(), contexto: () => contexto, firma: () => firma,
     usos: () => [...usos].filter(([, valor]) => valor),
+    seleccion: () => ({
+      doble, segunda_carrera:segunda, aprobadas_segunda:[...aprobadas],
+      filtros:{...filtros}, usos:[...usos].filter(([, valor]) => valor), busqueda:buscar.value,
+    }),
   };
 }

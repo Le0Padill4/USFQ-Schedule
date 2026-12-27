@@ -8,7 +8,7 @@ export function nuevaVisita(pedir) {
   const datos = { carrera: null, nivel: null, ingles_exonerado: 0, exoneracion_posgrado: false,
     nickname: "Visitante", onboarding_completo: false };
   let aprobadas = [], preferencias = {};
-  let segunda = null, revision = 0;
+  let segunda = null, revision = 0, principal = null;
   const historial = new Map();
   const pareja = codigo => JSON.stringify([datos.carrera, codigo]);
   const segundaCarrera = () => ({carrera:datos.carrera, segunda_carrera:segunda, revision,
@@ -35,6 +35,7 @@ export function nuevaVisita(pedir) {
         ...(segunda ? {perfil_doble:{carrera, ...contextoDoble(segundaCarrera())}} : {}),
         aprobadas: [...aprobadas], preferencias: structuredClone(preferencias),
         ...(semestres.size ? {semestres:structuredClone(Object.fromEntries(semestres))} : {}),
+        ...(principal ? {indicePrincipal:[...horarios.keys()].indexOf(principal)} : {}),
         horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion, ...otros }) =>
           ({ nombre: nombre.trim(), origen, periodo, nrcs: [...nrcs], ...contextoDoble(otros), ...(simulacion ? { simulacion: true } : {}) })),
       };
@@ -43,7 +44,7 @@ export function nuevaVisita(pedir) {
     perfil: async () => ({ ...datos }),
     guardarPerfil: async (cambios) => {
       if (cambios.carrera && cambios.carrera !== datos.carrera) {
-        aprobadas = []; horarios.clear();
+        aprobadas = []; horarios.clear(); principal = null;
         if (datos.carrera) revision++;
         segunda = null;
       }
@@ -110,6 +111,12 @@ export function nuevaVisita(pedir) {
       semestres.set(t, structuredClone({...datos, revision:datos.revision + 1}));
       return semestre(t);
     },
+    horarioPrincipal: async () => ({id: principal}),
+    fijarHorarioPrincipal: async id => {
+      if (id !== null && !horarios.has(id)) throw new Error("Este horario ya no está en la visita.");
+      principal = id;
+      return {id};
+    },
     horarios: async () => [...horarios.values()].reverse(),
     guardarHorario: async (h) => {
       const detalle = await validar(h.periodo, h.nrcs, h);
@@ -126,28 +133,38 @@ export function nuevaVisita(pedir) {
       if (!h) throw new Error("Este horario ya no está en la visita.");
       return { ...h, detalle: await validar(h.periodo, h.nrcs, h) };
     },
-    borrarHorario: async (id) => horarios.delete(id),
+    borrarHorario: async (id) => {
+      if (principal === id) principal = null;
+      return horarios.delete(id);
+    },
   };
 }
 
 // Los horarios guardados pueden tener el mismo nombre e incluso los mismos NRC.
 // Consumir una coincidencia por entrada mantiene la multiplicidad al reintentar.
 export function horariosPendientes(origen, guardados, admitirCupo = true) {
+  return emparejar(origen, guardados, admitirCupo).faltan;
+}
+
+function emparejar(origen, guardados, admitirCupo = true) {
   const firma = (h, simulacion) => JSON.stringify([
     h.periodo, h.nombre, h.origen, [...h.nrcs].map(String).sort(), simulacion,
     h.segunda_carrera || null, [...(h.aprobadas_segunda || [])].sort(),
   ]);
-  const disponibles = guardados.map((h) => firma(h, Boolean(h.simulacion)));
-  const consumir = (clave) => {
-    const indice = disponibles.indexOf(clave);
+  const disponibles = guardados.map(h => firma(h, Boolean(h.simulacion)));
+  const destinos = new Map();
+  const consumir = (h, simulacion) => {
+    const indice = disponibles.indexOf(firma(h, simulacion));
     if (indice < 0) return false;
-    disponibles.splice(indice, 1);
+    disponibles[indice] = null;
+    destinos.set(h, guardados[indice]);
     return true;
   };
   // Primero se reservan todas las coincidencias exactas. Si la oferta cambió,
   // la API puede guardar una simulación como horario normal al recuperar cupo.
-  const faltan = origen.filter((h) => !consumir(firma(h, Boolean(h.simulacion))));
-  return admitirCupo ? faltan.filter((h) => !h.simulacion || !consumir(firma(h, false))) : faltan;
+  const pendientes = origen.filter(h => !consumir(h, Boolean(h.simulacion)));
+  const faltan = admitirCupo ? pendientes.filter(h => !h.simulacion || !consumir(h, false)) : pendientes;
+  return {faltan, destinos};
 }
 
 function contiene(real, esperado) {
@@ -211,11 +228,19 @@ export async function copiarVisita(estado, enviar, omitir = false) {
         }
       }
     }
-    const restantes = await faltantes();
+    const {faltan:restantes, destinos} = emparejar(horarios, await leer("schedules"));
     if (horariosPendientes(restantes, estado.incompatibles, false).length) {
       throw new Error("Faltan horarios por confirmar. Vuelve a intentarlo.");
     }
     if (restantes.length && !omitir) throw new Error("Revisa los horarios que el catálogo actual no permite guardar.");
+    // Sólo se usa el UUID devuelto por la cuenta, nunca el temporal de la visita.
+    const elegido = destinos.get(horarios[estado.datos.indicePrincipal]);
+    if (elegido?.id) {
+      await enviar("PUT", "primary-schedule", {id:elegido.id});
+      if ((await leer("primary-schedule"))?.id !== elegido.id) {
+        throw new Error("No se pudo verificar tu horario principal.");
+      }
+    }
     return horarios.length - restantes.length;
   }
   return 0;

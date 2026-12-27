@@ -109,3 +109,34 @@ test("la visita conserva el contexto doble al validar, guardar y transferir sin 
   assert.equal(horariosPendientes(visita.copia().horarios, [horario, {...horario,...doble,aprobadas_segunda:[]}]).length, 1);
   assert.equal(horariosPendientes(visita.copia().horarios, [guardado]).length, 0);
 });
+
+test("la visita conserva la elección principal con el nuevo identificador privado", async () => {
+  const visita = nuevaVisita(async () => ({valido:true, problemas:[]}));
+  await visita.guardarPerfil({carrera:"1CMP"});
+  const h = await visita.guardarHorario(horario);
+  await visita.guardarHorario({...horario, nombre:"Otro horario"});
+  await visita.fijarHorarioPrincipal(h.id);
+  assert.deepEqual(await visita.horarioPrincipal(), {id:h.id});
+  const datos = visita.copia();
+  assert.equal(JSON.stringify(datos).includes(h.id), false);
+  const guardados = [];
+  let principal = null;
+  const enviar = async (metodo, recurso, valor) => {
+    if (recurso === "profile") return datos.perfil;
+    if (recurso === "passed-courses") return {aprobadas:[]};
+    if (recurso === "primary-schedule") {
+      if (metodo === "PUT") principal = valor;
+      return principal;
+    }
+    if (recurso === "schedules" && metodo === "POST") guardados.unshift({...valor, id:"nuevo-" + guardados.length});
+    return guardados;
+  };
+  const estado = {datos};
+  assert.equal(await copiarVisita(estado, enviar), 2);
+  assert.deepEqual(principal, {id:"nuevo-0"});
+  assert.equal(await copiarVisita(estado, enviar), 2);
+  assert.equal(guardados.length, 2);
+  await visita.borrarHorario(h.id);
+  assert.deepEqual(await visita.horarioPrincipal(), {id:null});
+  await assert.rejects(visita.fijarHorarioPrincipal(h.id));
+});

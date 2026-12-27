@@ -1,3 +1,4 @@
+import {deslizarPanel} from "./deslizar.js";
 import { instalarEstilos } from "./estilos-gaston.js";
 // Gastón, tu compañero académico: mascota flotante + ventana de conversación.
 // Las respuestas las calcula la API (base de conocimiento verificada + motor Python); aquí solo se
@@ -37,6 +38,22 @@ const FAQ_RESPALDO = ["¿Qué materias puedo tomar?", "¿Por qué está bloquead
   "¿Cómo evito cruces entre materias?", "¿Cómo guardo mi horario?", "¿Cómo actualizo mis materias aprobadas?",
   "¿Cómo funcionan las exoneraciones?", "¿Cómo puedo seleccionar profesores?", "¿Por qué no encuentro una materia?",
   "¿Qué significa que un horario sea óptimo o parcial?"];
+// Sugerencias públicas que el asistente ya sabe resolver. No iniciar una consulta
+// hasta que el estudiante pulse una opción. No enviar el estado de la vista.
+const preguntas = {
+  malla: ["¿Qué prerrequisitos me faltan?", "¿Cómo actualizo mis materias aprobadas?"],
+  generar: ["¿Cómo genero mi horario?", "¿Cómo evito cruces entre materias?"],
+  clases: ["¿Qué significa «Agrupado con»?", "¿Cómo funcionan los ejercicios y laboratorios?"],
+  horarios: ["¿Cómo guardo mi horario?", "¿Cómo funciona un NRC?"],
+  oferta: ["¿Cómo puedo seleccionar profesores?", "¿Cómo funciona un NRC?"],
+  perfil: ["¿Cómo actualizo mis materias aprobadas?", "¿Cómo funcionan las exoneraciones?"],
+  onboarding: ["¿Qué nivel de inglés me corresponde?", "¿Cómo funcionan las exoneraciones?"],
+};
+
+function ayudaEnPantalla(predeterminadas) {
+  return preguntas[location.hash.slice(2).split("?")[0]] || predeterminadas.slice(0, 2);
+}
+
 const GLOBOS = {
   hola: "¡Hola!",
   invitar: "¿Armamos tu horario?",
@@ -175,7 +192,7 @@ export function montarAsistente() {
   boton.addEventListener("pointerleave", () => { if (raiz.dataset.estado === "hover") estado("reposo"); });
   boton.addEventListener("focus", () => { if (!abierto && raiz.dataset.estado === "reposo") estado("hover"); });
   boton.addEventListener("blur", () => { if (raiz.dataset.estado === "hover") estado("reposo"); });
-  boton.addEventListener("click", () => (abierto ? cerrar() : abrir()));
+  boton.addEventListener("click", e => abierto ? cerrar() : abrir(e.detail > 0));
   ocultar.addEventListener("click", () => {
     raiz.classList.add("oculto"); globo.hidden = true; guardado.escribir("oculto", "1"); mostrar.focus();
   });
@@ -185,6 +202,8 @@ export function montarAsistente() {
 
   // En el teléfono el diálogo ocupa la pantalla. El escritorio permite usar la página en paralelo.
   const movil = window.matchMedia("(max-width: 720px), (max-height: 520px) and (pointer: coarse)");
+  const detenerGesto = deslizarPanel(panel, $(".asis-cab"), movil, () => cerrar(true));
+  movil.addEventListener("change", detenerGesto);
   function ajustarDialogo() {
     const modal = abierto && movil.matches;
     panel.setAttribute("aria-modal", String(modal));
@@ -200,7 +219,7 @@ export function montarAsistente() {
       (e.shiftKey ? ultimo : primero).focus();
     }
   });
-  function abrir() {
+  function abrir(tactil = false) {
     abierto = true;
     clearTimeout(temporizadorEspontaneo);
     globo.hidden = true;
@@ -214,13 +233,19 @@ export function montarAsistente() {
       estado("saludo");
       agregar("asistente", { texto: conSesion ? BIENVENIDA.sesion : BIENVENIDA.anonimo, fuentes: [], acciones: [] },
         () => estado("reposo"));
-      sugerir(conSesion ? SUGERENCIAS.sesion : SUGERENCIAS.anonimo);
       cargarFaq();
     }
+    if (!ocupado && !msgs.querySelector(".asis-usuario")) {
+      const sugerencias = conSesion ? SUGERENCIAS.sesion : SUGERENCIAS.anonimo;
+      sugerir(movil.matches ? ayudaEnPantalla(sugerencias) : sugerencias);
+    }
+    // Al tocar la mascota se ven primero las sugerencias, sin abrir el teclado virtual.
+    if (movil.matches && tactil) $("#asis-cerrar").focus({preventScroll:true});
     ajustarDialogo();
     if (!movil.matches) setTimeout(() => { if (abierto) input.focus(); }, 0);
   }
   function cerrar(minimizar = false) {
+    detenerGesto();
     abierto = false;
     ajustarDialogo();
     panel.hidden = true;
@@ -505,11 +530,11 @@ export function montarAsistente() {
   window.addEventListener("usfq:sesion", (e) => { conSesion = Boolean(e.detail?.activa); });
 
   // Saludo breve al cargar (una vez por sesión del navegador) y un único globo espontáneo más tarde.
-  if (guardado.sesion("saludo") !== "1") {
+  if (!movil.matches && guardado.sesion("saludo") !== "1") {
     guardado.sesion("saludo", "1");
     setTimeout(() => { if (!abierto) { estado("saludo", { duracion: 1600 }); decir(GLOBOS.hola, 3000); } }, 1200);
   }
-  programarEspontaneo();
+  if (!movil.matches) programarEspontaneo();
 
   return { abrir, cerrar, preguntar, limpiar };
 }
