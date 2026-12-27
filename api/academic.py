@@ -21,6 +21,10 @@ class Input(BaseModel):
     model_config=ConfigDict(extra='forbid')
 
 
+class PrimarySchedule(Input):
+    id: uuid.UUID | None
+
+
 class DualFields(Input):
     segunda_carrera: str | None = Field(default=None, pattern=r'^[0-9][A-Z0-9]{2,5}$')
     aprobadas_segunda: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
@@ -169,7 +173,7 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             if not p['career_code']: raise ApiFailure('NO_CAREER',409)
             passed=c.execute(text('SELECT course_code FROM user_passed_course WHERE user_id=:uid ORDER BY course_code'),{'uid':uid}).scalars().all()
             eq=dict(c.execute(text('SELECT course_code,description FROM user_equivalence WHERE user_id=:uid'),{'uid':uid}).all())
-            prefs=c.execute(text('SELECT data FROM user_preference WHERE user_id=:uid'),{'uid':uid}).scalar_one_or_none() or {}
+            prefs=c.execute(text("SELECT data - 'horario_principal' FROM user_preference WHERE user_id=:uid"),{'uid':uid}).scalar_one_or_none() or {}
             return dict(p),passed,eq,prefs
         if conn is not None: return read(conn)
         with engine.begin() as c: return read(c)
@@ -310,6 +314,32 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
             return [{'id':str(row['id']),'nombre':row['name'],'periodo':row['term_id'],'nrcs':list(row['nrcs']),'origen':row['origin'],
                      'puntaje':row['score'],'creado':row['created_at'].isoformat(),'historico':row['historical'],
                      'simulacion':row['simulated'],**contexto_horario_privado(row)} for row in rows]
+    @router.get('/me/primary-schedule')
+    def get_primary_schedule(request: Request):
+        uid = identity(request)
+        with engine.connect() as c:
+            return {"id": c.scalar(text("SELECT data->>'horario_principal' FROM user_preference WHERE user_id=:uid"),
+                                   {"uid": uid})}
+
+    @router.put('/me/primary-schedule')
+    def set_primary_schedule(body: PrimarySchedule, request: Request):
+        uid = identity(request, True)
+        with engine.begin() as c:
+            if body.id is None:
+                c.execute(text("UPDATE user_preference SET data=data - 'horario_principal' WHERE user_id=:uid"),
+                          {"uid": uid})
+            else:
+                # Bloquear el horario antes de la preferencia, en el mismo orden que al borrar.
+                if not c.scalar(text("SELECT 1 FROM saved_schedule WHERE id=:id AND user_id=:uid FOR KEY SHARE"),
+                                {"uid": uid, "id": body.id}):
+                    raise ApiFailure('NOT_FOUND', 404)
+                c.execute(text("""
+                    INSERT INTO user_preference(user_id,data)
+                    VALUES (:uid, jsonb_build_object('horario_principal', CAST(:id AS text)))
+                    ON CONFLICT (user_id) DO UPDATE SET data=user_preference.data || EXCLUDED.data
+                """), {"uid": uid, "id": str(body.id)})
+        return {"id": body.id}
+
     @router.get('/me/schedules')
     def schedules(request:Request): return list_schedules(identity(request))
     @router.post('/me/schedules',status_code=201)
@@ -380,7 +410,11 @@ def install_academic(app,engine,session,check_csrf,rate_secret,*,vercel_proxy=Fa
         with engine.begin() as c:
             c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:sid,3))'), {'sid':str(schedule_id)})
             deleted=c.execute(text('DELETE FROM saved_schedule WHERE id=:id AND user_id=:uid RETURNING id'),{'id':schedule_id,'uid':uid}).scalar_one_or_none()
-        if deleted is None: raise ApiFailure('NOT_FOUND',404)
+            if deleted is None:
+                raise ApiFailure('NOT_FOUND', 404)
+            c.execute(text("UPDATE user_preference SET data=data - 'horario_principal' "
+                           "WHERE user_id=:uid AND data->>'horario_principal'=:id"),
+                      {"uid": uid, "id": str(schedule_id)})
         return Response(status_code=204)
 
     @router.get('/assistant/faq')

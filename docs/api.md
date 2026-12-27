@@ -111,6 +111,17 @@ de la principal y revisión recién consultados. El cuerpo para elegir una segun
 
 ## Horarios
 
+### Preferencia de horario principal
+
+`GET /api/v1/me/primary-schedule` devuelve `{"id": null}` si no hay elección o el UUID privado del
+horario. `PUT` recibe únicamente `id`, que puede ser un UUID o un valor nulo para retirar la elección.
+Ambas rutas exigen sesión y el cambio requiere CSRF. Se devuelve 404 si el horario no existe o es
+ajeno, y 422 si el cuerpo es inválido. La elección es independiente de la validez del horario.
+El Panel comprueba vigencia y validez al mostrar las clases y excluye las simulaciones.
+Eliminar el horario borra la preferencia en la misma transacción.
+
+### Operaciones de horarios
+
 | Método | Ruta | Resultado |
 |---|---|---|
 | POST | `/schedules/eligibility` | Recibe `periodo`, `segunda_carrera` y opcionalmente `aprobadas_segunda`. Evalúa las dos mallas con el perfil de la sesión |

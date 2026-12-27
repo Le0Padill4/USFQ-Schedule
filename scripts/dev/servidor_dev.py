@@ -374,6 +374,20 @@ class Api:
             return 200, self.s.elegibilidad(perfil["carrera"], u["aprobadas"], perfil["ingles_exonerado"],
                                             perfil["exoneracion_posgrado"], u["equivalencias"],
                                             cuerpo["periodo"], **_doble(cuerpo)), None
+        if ruta == "/api/v1/me/primary-schedule" and metodo in {"GET", "PUT"}:
+            if metodo == "PUT":
+                if not isinstance(cuerpo, dict) or set(cuerpo) != {"id"}:
+                    raise ErrorApi(422, "INVALID_INPUT", "Revisa el horario seleccionado.")
+                elegido = cuerpo["id"]
+                if elegido is not None:
+                    try:
+                        elegido = str(uuid.UUID(str(elegido)))
+                    except ValueError:
+                        raise ErrorApi(422, "INVALID_INPUT", "Revisa el horario seleccionado.") from None
+                    if elegido not in u["horarios"]:
+                        raise ErrorApi(404, "NOT_FOUND", "No existe ese horario.")
+                u["principal"] = elegido
+            return 200, {"id": u.get("principal")}, None
         if ruta == "/api/v1/me/preferences":
             if metodo == "GET":
                 return 200, u["preferencias"], None
@@ -426,6 +440,8 @@ class Api:
                 return 200, dict(resumen, detalle=detalle), None
             if metodo == "DELETE":
                 del u["horarios"][h["id"]]
+                if u.get("principal") == h["id"]:
+                    u["principal"] = None
                 return 204, None, None
         if ruta == "/api/v1/schedules/validate" and metodo == "POST":
             c = cuerpo or {}
@@ -735,7 +751,9 @@ class Api:
                 "perfil": u["perfil"], "progreso": {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]},
                 "perfil_doble": perfil_doble.consultar(
                     u["perfil"]["carrera"], u.get("perfil_doble", perfil_doble.vacio()), exportar=True),
-                "preferencias": u["preferencias"], "semestres": u.get("semestres", {}),
+                "preferencias": {**u["preferencias"],
+                                 **({"horario_principal": u["principal"]} if u.get("principal") else {})},
+                "semestres": u.get("semestres", {}),
                 "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje",
                                                    "creado", "simulacion", "carrera", "segunda_carrera",
                                                    "aprobadas_segunda") if k in h}

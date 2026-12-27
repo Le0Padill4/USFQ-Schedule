@@ -9,6 +9,16 @@
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
 
+## Horario principal y navegación móvil
+
+`GET /api/v1/me/primary-schedule` devuelve `{"id": null}` o el UUID de un horario propio.
+`PUT` recibe la misma forma, requiere sesión y CSRF y rechaza con 404 un UUID inexistente
+o ajeno. Quitar la elección se expresa con un valor nulo. Al borrar el horario se retira
+también su selección. La preferencia privada `horario_principal` se incluye en la exportación.
+La API de preferencias del motor conserva su contrato y no modifica esta selección.
+En visita se mantiene en memoria. Los borradores y las posiciones solo viven en la pestaña.
+La salida de sesión los descarta.
+
 ## Segunda carrera del perfil
 
 `GET /api/v1/me/second-career` y `PUT /api/v1/me/second-career` usan la sesión actual. Devuelven
