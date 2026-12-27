@@ -23,7 +23,7 @@ y los modelos de entrada. Las respuestas usan JSON excepto las de estado 204. Lo
 | GET | `/ready` | 200 con `entorno`, `solo_lectura`, `periodo`, `snapshot`, `fuente` y `plataforma`. Devuelve 503 ante fallo de conexión, catálogo ausente o esquema mínimo incompatible |
 
 `plataforma` comprueba la presencia de `career_plan` y `admin_audit` de 0007. **Una respuesta 200 no
-acredita la revisión 0011** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
+acredita la revisión 0012** ni sus permisos. Verifica la versión en PostgreSQL y prueba enlaces y métricas
 según [despliegue](despliegue.md#migraciones).
 
 ## Autenticación
@@ -93,6 +93,21 @@ La proyección acepta `creditos_max` de 3 a 24, `cargas` por semestre, `fijadas`
 El CSV se procesa antes de enviar el PATCH. El GPA, la exploración del grafo y los escenarios
 de cambio, doble carrera y minor se calculan en el navegador con los datos disponibles en
 [Mi plan](estudios_v3.md). No hay un endpoint de calificaciones.
+
+### Segunda carrera del perfil
+
+`GET /me/second-career` devuelve `carrera`, `segunda_carrera` (puede ser null), `aprobadas_segunda`
+y `revision`. Para activar o editar usa `PUT /me/second-career` con sesión, CSRF y los valores
+de la principal y revisión recién consultados. El cuerpo para elegir una segunda carrera puede ser
+`{"carrera":"1CMP","segunda_carrera":"1MAC","revision":0}`.
+
+- Omitir `aprobadas_segunda` recupera el avance anterior de esa pareja. Enviar una lista sustituye
+  sus aprobadas exclusivas vigentes. Usar `[]` las quita. Solo se aceptan materias concretas de esa malla.
+- `segunda_carrera: null` desactiva la segunda. El historial privado se incluye en `perfil_doble` de
+  `GET /me/export` y se elimina con la cuenta. Cambiar la principal desactiva la combinación anterior.
+- Ante `409 SECOND_CAREER_CHANGED` hay que releer el estado. Si la tabla aún no existe, estas rutas
+  responden con 503. Las consultas de elegibilidad doble incluyen `progreso_segunda`, el informe
+  individual calculado con las coincidencias directas compatibles y las aprobadas adicionales.
 
 ## Horarios
 

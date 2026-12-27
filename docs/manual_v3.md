@@ -17,8 +17,12 @@ próximos exámenes que registraste. Las horas corresponden a Quito. Si guardast
 varios horarios, elige uno junto a **Próxima clase**. Pulsa **Abrir agenda** para
 añadir actividades o marcarlas como completadas.
 
+En **Más → Perfil → Mis carreras** toca la carrera que quieres revisar. Los datos de tu cuenta y las
+opciones de seguridad se abren por separado. En **Más** también puedes cambiar el idioma y el tema.
+El panel agrupa las herramientas, las materias con secciones, el avance por semestre y los horarios guardados.
+
 En **Malla**, elige **Semestres**, **Árbol** o **Mapa**. En **Generar**, usa **Ajustes**
-para llegar a las franjas de tiempo o **Ir al final** para revisar las opciones de generación.
+para llegar a las franjas de tiempo o **Revisar** para ir al botón de generación.
 Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
 
 En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
@@ -90,6 +94,24 @@ automáticamente. En **Año de ingreso → Consultar versión**, el resultado **
 indica que falta un documento que asocie ese año con una versión de tu carrera.
 Ninguna de las 66 mallas verifica por sí sola esa relación. La consulta no cambia
 tu carrera ni tus aprobadas.
+
+### Guardar una segunda carrera y ver las dos mallas
+
+1. Abre **Perfil → Mis carreras → Añadir segunda carrera**. Busca por nombre o código, elige una opción
+   compatible y pulsa **Guardar segunda carrera**. El cambio se conserva en la cuenta.
+2. En **Malla**, toca el código de una carrera para revisar sus créditos, materias aprobadas y porcentaje.
+   Puedes consultar **Semestres**, **Árbol** y **Mapa** en cada una. Los totales se calculan por separado.
+3. Desde la segunda malla toca una materia exclusiva y elige **Marcar como aprobada**. Para corregirla,
+   ábrela de nuevo y pulsa **Quitar de aprobadas**. Las materias comunes se editan desde la principal.
+   Solo se reflejan las aprobaciones directas compatibles. Una equivalencia o exoneración de la principal
+   no se traslada automáticamente.
+4. **Generar** abre la combinación guardada. Puedes probar otra carrera o cambiar aprobadas
+   adicionales para esa búsqueda. Para editar tu avance permanente vuelve a **Malla**.
+
+En **Perfil → Editar segunda carrera** puedes cambiarla o quitarla. El historial de esa pareja se
+recupera al volver a seleccionarla. Si cambias la carrera principal, la segunda se desactiva.
+Los horarios anteriores conservan su propia selección. Como visitante puedes probar las dos mallas.
+Al crear una cuenta con la opción de conservar la visita, se copia la pareja activa y su progreso.
 
 ### Seguir una cadena de prerrequisitos
 
@@ -189,8 +211,7 @@ el formulario. Guarda por separado los horarios que quieras conservar.
 4. Genera y guarda una opción. En **Mis horarios → Volver a generar** puedes partir de las materias
    disponibles de esa opción y guardar otra. **Una carrera** te devuelve al generador habitual.
 
-La segunda carrera y sus aprobadas adicionales quedan asociadas al horario privado. Tu perfil
-sigue igual. Como visitante, conserva la pestaña abierta o transfiere el horario al crear tu cuenta.
+El horario conserva las materias y aprobadas de la simulación. La búsqueda no cambia las carreras de tu perfil. Como visitante, conserva la pestaña abierta o transfiere el horario al crear tu cuenta.
 Si faltan secciones en el catálogo del período, revisa el apartado de habilitadas sin NRC.
 La combinación es orientativa. Confirma los requisitos y las autorizaciones con coordinación.
 

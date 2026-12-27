@@ -1,0 +1,95 @@
+/* Selector de malla y progreso individual. Los controles de ambas vistas se comparten. */
+.md-encabezado {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s-2);
+}
+.md-encabezado h1 { margin: 0; }
+.md-encabezado a {
+  display: flex; align-items: center; min-height: var(--touch); text-align: right;
+  color: var(--link, var(--red-dark)); font-size: var(--fs-md); font-weight: 600;
+}
+.md-mallas {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2);
+  margin-top: var(--s-2); max-width: 640px;
+}
+.md-mallas button {
+  display: grid; gap: var(--s-2); padding: var(--s-3); min-width: 0; cursor: pointer;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong);
+  font: inherit; text-align: left; border-radius: var(--radius); font-variant-numeric: tabular-nums;
+}
+.md-mallas button[aria-pressed=true] {
+  color: var(--link, var(--red-dark)); background: var(--red-soft); border-color: currentColor;
+}
+.md-codigo, .md-cifras {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px var(--s-1);
+}
+.md-codigo { font-size: var(--fs-base); line-height: 1.25; font-weight: 750; }
+.md-codigo span { font-size: var(--fs-md); }
+.md-cifras { font-size: var(--fs-sm); line-height: 1.3; color: var(--ink); }
+.md-barra {
+  appearance: none; display: block; width: 100%; height: 5px; border: 0;
+  border-radius: var(--radius-pill); background: var(--line-strong); color: var(--muted);
+}
+.md-mallas [aria-pressed=true] .md-barra { color: var(--link, var(--red-dark)); }
+.md-barra::-webkit-progress-bar { background: var(--line-strong); border-radius: var(--radius-pill); }
+.md-barra::-webkit-progress-value { background: currentColor; border-radius: var(--radius-pill); }
+.md-barra::-moz-progress-bar { background: currentColor; border-radius: var(--radius-pill); }
+.md-titulo { margin: var(--s-2) 0 var(--s-3); font-size: var(--fs-md); line-height: 1.35; font-weight: 600; }
+@media (hover: hover) {
+  .md-mallas button:hover { border-color: var(--link, var(--red-dark)); }
+}
+#app > [data-cobertura] { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+#app > [data-cobertura] > summary { cursor: pointer; }
+.md-datos, .md-comparar { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+.md-comparar { gap: var(--s-2); max-width: 38rem; }
+.md-datos .md-notas { padding-inline-start: var(--s-6); margin: 0; }
+#buscar-malla::placeholder { color: var(--muted); opacity: 1; }
+#app > [data-cobertura] > summary .tag { margin-inline-start: var(--s-1); }
+#app > [data-cobertura] > summary .tag, #app > [data-cobertura] > summary > span:first-child {
+  vertical-align: middle;
+}
+@media screen and (max-width: 720px) {
+  #app > .md-cabecera.card:has(#buscar-malla) { margin-bottom: var(--s-2); }
+  .md-encabezado a { font-size: var(--fs-sm); }
+  .md-mallas { margin-top: var(--s-1); }
+  .md-mallas button { padding: var(--s-2) var(--s-3); gap: 6px; border-radius: var(--radius); }
+  .md-cifras { font-size: var(--fs-xs); }
+  .md-titulo { font-size: var(--fs-sm); margin-bottom: var(--s-2); }
+  .md-cabecera .row .muted { display:none; }
+  .md-cabecera .vista-malla { margin: var(--s-1) 0 var(--s-2); }
+  #app > [data-cobertura] {
+    padding: 0; margin: 0; border: 0; border-radius: 0; background: none;
+  }
+  #app > [data-cobertura] > summary {
+    padding: var(--s-3) 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--muted);
+    text-wrap: initial;
+  }
+  #app > [data-cobertura] > summary::first-line { font-weight: 550; }
+  #app > [data-cobertura] > summary .tag { font-size: var(--fs-xs); padding: 2px 6px; }
+  #app > [data-cobertura] > div { margin-bottom: var(--s-4); }
+  #app > [data-cobertura] + .malla { margin-top: var(--s-1); }
+}
+@media screen and (max-width: 419px) {
+  .md-cifras { display: grid; }
+}
+@media (forced-colors: active) {
+  .md-mallas button[aria-pressed=true] { border-color: Highlight; box-shadow: inset 0 0 0 2px Highlight; }
+}
+
+/* La comparación de dos avances deja menos espacio para las materias.
+   La lista nativa comparte el filtro de estado con los botones de escritorio. */
+#app .md-cabecera .md-filtro { display: none; }
+@media screen and (max-width: 720px) {
+  #app .md-cabecera.card:has(#estado-malla) .chips { display: none; }
+  #app .md-cabecera .md-filtro { display: flex; }
+  #app .md-cabecera .filtros:has(#estado-malla) {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(138px, 43%, 190px);
+    gap: var(--s-2); margin-top: 0;
+  }
+  #app .md-cabecera #estado-malla { padding-inline: 6px; width: 100%; }
+  #app .malla .tile[aria-expanded=true] { background: var(--info-soft); }
+  #app .semcol #detalle .drawer {
+    margin: 0; padding: var(--s-3); border-top-width: 2px; border-radius: 0;
+    box-shadow: none;
+  }
+  #app .semcol #detalle .drawer p { margin-block: var(--s-2); font-size: var(--fs-md); }
+}

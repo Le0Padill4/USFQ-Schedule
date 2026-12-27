@@ -41,6 +41,7 @@ def prueba(b, base):
         page.click("#sm-exportar")
     assert "SEQUENCE:0" in descarga.value.path().read_text()
     page.click('nav a[href="#/generar"]')
+    page.click("#gen-ajustes")
     page.check("input[name=gaps]")
     page.click("#guardar-pref")
     page.uncheck("input[name=gaps]")

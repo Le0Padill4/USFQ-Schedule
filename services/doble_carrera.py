@@ -85,7 +85,7 @@ def combinar(primera: dict, segunda: dict, adicionales: list[str], conflictos: d
     total = sum(m["creditos"] for m in materias)
     aprobados = sum(m["creditos"] for m in materias if m["estado"] == "aprobada")
     return dict(primera, segunda_carrera=s, aprobadas_segunda=adicionales, version_segunda=segunda["version"],
-                materias=materias, conteo=conteo, avisos=avisos,
+                materias=materias, conteo=conteo, avisos=avisos, progreso_segunda=segunda,
                 creditos={"total": total, "aprobados": aprobados, "pendientes": total - aprobados},
                 reglas_desconocidas=[*primera["reglas_desconocidas"],
                                      "Doble carrera: confirma con coordinación las coincidencias, el nivel, "

@@ -65,11 +65,11 @@ function mostrarMaterias(caja, notas, eleg, {disponibles, sinOferta}, usos, filt
   }
   caja.insertAdjacentHTML("beforeend", `<div class="filtros-materias">
       <label class="field busqueda-gen"><span class="sr-only">Buscar materias disponibles</span>
-      <input type="search" autocomplete="off" id="buscar-generador" placeholder="Buscar por código o nombre"></label>
+      <input type="search" autocomplete="off" id="buscar-generador" placeholder="${segunda ? "Buscar" : "Buscar por código o nombre"}"></label>
       ${segunda ? `<label class="field"><span class="sr-only">Filtrar por carrera</span>
-        <select id="origen-materias"><option value="todas">Todas las materias</option>
-        <option value="principal">Solo ${esc(eleg.carrera)}</option><option value="segunda">Solo ${esc(segunda)}</option>
-        <option value="ambas">Ambas carreras</option></select></label>` : ""}
+        <select id="origen-materias"><option value="todas">Todas</option>
+        <option value="principal">${esc(eleg.carrera)}</option><option value="segunda">${esc(segunda)}</option>
+        <option value="ambas">Ambas</option></select></label>` : ""}
     </div>
     <p class="muted small" id="sin-materias-gen" role="status" hidden>No hay coincidencias. Prueba otro filtro.</p>
     <output id="cuenta-gen" aria-live="polite"><span id="contador-materias"></span></output>
@@ -145,7 +145,7 @@ function mostrarAprobadas(detalle, exclusivas, aprobadas, actualizar) {
 
 // Cada montaje conserva sus propios controles y solicitudes. Un cambio de malla o de
 // aprobadas retira los resultados inmediatamente, incluso si aún hay una petición en vuelo.
-export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo, inicial, invalidar}) {
+export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo, inicial, pareja, invalidar}) {
   const cabecera = f.parentElement.querySelector("#gen-carreras");
   const caja = f.querySelector("#gen-materias");
   const boton = f.querySelector("#btn-generar");
@@ -156,18 +156,27 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
       <button type="button" id="gen-doble">Doble carrera</button>
     </div></div>
     <div id="opciones-doble" hidden>
+      <div id="gen-resumen-pareja" hidden>
+        <span id="gen-codigos"></span>
+        <button type="button" id="gen-revisar" aria-controls="gen-editar-pareja" aria-expanded="false">Cambiar</button>
+      </div>
+      <div id="gen-editar-pareja">
       <div class="gen-selector">
         <label class="field">Buscar entre ${carreras.length} carreras
           <input type="search" autocomplete="off" id="buscar-segunda" placeholder="Nombre o código"></label>
         <label class="field">Segunda carrera<select id="segunda-carrera" aria-describedby="ayuda-segunda"></select></label>
       </div>
       <p class="small muted" id="ayuda-segunda" role="status"></p>
+      <a id="gen-ir-perfil" class="small" href="#/perfil?ver=segunda">Gestionar segunda carrera en Perfil</a>
+      </div>
       <p class="small" id="estado-doble" role="status"></p>
       <button type="button" class="btn btn-ghost" id="reintentar-doble" hidden>Reintentar consulta</button>
       <details id="aprobadas-segunda" hidden></details>
-      <p class="small muted">Cada código suma una vez. Para incluir clases de las dos carreras, marca al menos una obligatoria de cada una.
-        Esta simulación no cambia tu perfil. Confirma las equivalencias y la autorización con coordinación.</p>
-      <div id="avisos-doble"></div>
+      <details id="gen-notas"><summary>Información y avisos</summary>
+        <p class="small muted">Cada código suma una vez. Para incluir las dos carreras, marca una obligatoria exclusiva de cada una.
+          Los cambios de esta búsqueda no modifican tu perfil. Confirma equivalencias y autorización con coordinación.</p>
+        <div id="avisos-doble"></div>
+      </details>
     </div>`;
   const ver = id => cabecera.querySelector("#" + id);
   const elegir = ver("segunda-carrera"), buscar = ver("buscar-segunda"), estado = ver("estado-doble");
@@ -200,6 +209,15 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
   buscar.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); elegir.focus(); } };
   listar();
 
+  const desplegar = abierto => {
+    ver("gen-editar-pareja").hidden = !abierto;
+    ver("gen-revisar").setAttribute("aria-expanded", String(abierto));
+    ver("gen-revisar").textContent = abierto ? "Cerrar" : "Cambiar";
+  };
+  ver("gen-revisar").onclick = () => {
+    desplegar(ver("gen-editar-pareja").hidden);
+    if (!ver("gen-editar-pareja").hidden) buscar.focus();
+  };
   async function actualizar() {
     const turno = ++revision;
     const vigente = () => revision === turno && f.isConnected;
@@ -212,6 +230,10 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
     ver("gen-una").setAttribute("aria-pressed", String(!doble));
     ver("gen-doble").setAttribute("aria-pressed", String(doble));
     ver("opciones-doble").hidden = !doble;
+    ver("gen-resumen-pareja").hidden = !apta(segunda);
+    ver("gen-codigos").textContent = malla.carrera + " + " + segunda;
+    ver("gen-notas").hidden = !apta(segunda);
+    desplegar(!apta(segunda));
     if (doble && !apta(segunda)) {
       estado.textContent = segunda ? "No puedes combinar esta carrera con tu malla. Elige otra."
         : "Elige una segunda carrera para consultar las dos mallas.";
@@ -243,8 +265,11 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
       const comunes = disponibles.filter(m => m.origen === "ambas").length;
       const n = disponibles.filter(m => m.origen === "segunda").length;
       const titulo = opciones.find(c => c.id === segunda).titulo;
-      const resumen = `${malla.carrera} + ${segunda} · ${titulo}. Habilitadas con NRC: ${disponibles.length}. Compartidas: ${comunes}.`;
-      estado.textContent = resumen + (n ? "" : ` No hay materias exclusivas de ${segunda} habilitadas con NRC en este período.`);
+      const resumen = `${disponibles.length} disponibles · ${comunes} compartidas`;
+      ver("gen-notas").querySelector("summary").textContent = datos.avisos?.length || listas.sinOferta.length
+        ? "Ver avisos" : "Cómo funciona";
+      ver("gen-codigos").title = malla.titulo + " + " + titulo;
+      estado.textContent = resumen + (n ? "" : `. Sin materias exclusivas de ${segunda} disponibles con NRC en el período.`);
     }
     mostrarMaterias(caja, ver("avisos-doble"), datos, listas, usos, filtros);
     const omitidas = [...usos].filter(([codigo, valor]) => valor && !listas.disponibles.some(m => m.codigo === codigo));
@@ -263,6 +288,8 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
     if (modo === doble && id === segunda) return;
     if (id !== segunda) {
       aprobadas.clear();
+      if (id && id === pareja?.segunda_carrera) pareja.aprobadas_segunda.forEach(c => aprobadas.add(c));
+      ver("gen-notas").open = false;
       detalle.hidden = true;
       detalle.open = false;
       detalle.replaceChildren();
@@ -280,7 +307,7 @@ export function montarGenerador(f, {api, malla, eleg, carreras, oferta, periodo,
   elegir.onchange = () => cambiar(true, elegir.value);
   reintentar.onclick = actualizar;
   ver("gen-una").onclick = () => cambiar(false, "");
-  ver("gen-doble").onclick = () => cambiar(true, segunda);
+  ver("gen-doble").onclick = () => cambiar(true, segunda || pareja?.segunda_carrera || "");
 
   return {
     listo: actualizar(), contexto: () => contexto, firma: () => firma,

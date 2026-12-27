@@ -244,8 +244,10 @@ export function vistaPrivacidad(app) {
     <h2>Qué guardamos</h2>
     <ul>
       <li><strong>Cuenta:</strong> usuario, nickname y un hash Argon2 de tu contraseña (nunca la contraseña).</li>
-      <li><strong>Datos académicos que tú escribes:</strong> carrera, materias aprobadas, equivalencias declaradas,
-        nivel de inglés, preferencias, horarios guardados y planes de carrera.</li>
+      <li><strong>Datos académicos que tú escribes:</strong> carrera principal, segunda carrera opcional, materias aprobadas, equivalencias declaradas,
+        nivel de inglés, preferencias, horarios guardados y planes de carrera. Al quitar una segunda carrera,
+        se conserva en privado el historial de aprobadas de esa combinación para recuperarlo si la reactivas.
+        Se incluye en la exportación de la cuenta y se borra al eliminarla.</li>
       <li><strong>Mi semestre.</strong> Actividades, fechas, avisos, notas, ponderaciones, metas y asistencias
         que registres en tu cuenta. Puedes exportarlos y se borran al eliminar la cuenta.</li>
       <li><strong>Sesiones:</strong> un hash del identificador de sesión y su fecha de vencimiento (12 horas).</li>
@@ -260,7 +262,7 @@ export function vistaPrivacidad(app) {
       que confirmes. Las notas del simulador de GPA se calculan en esta página.</p>
     <p>Si creas un enlace, quien lo tenga podrá leer materias, componentes, NRC, días y horas durante
       siete días. Puedes revocarlo o sustituirlo desde Mis horarios. El servidor guarda una huella del enlace.
-      La comparación con un amigo ocurre en su navegador. La agenda y las calificaciones nunca forman parte del enlace.
+      La comparación con un amigo ocurre en su navegador. El enlace excluye tu perfil, las aprobadas adicionales, la agenda y las calificaciones.
       La suscripción al calendario incluye solo las fechas públicas de grado. Si importas tu archivo personal,
       las actividades que exportes se guardarán en el calendario que elijas.</p>
     <p>Contamos por día solicitudes, tiempos y errores sin asociar esos totales a cuentas. Para limitar

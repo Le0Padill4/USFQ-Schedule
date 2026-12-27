@@ -24,7 +24,7 @@ function pendientes(malla) {
   return notas;
 }
 
-export function coberturaMalla(malla, eleg, periodo) {
+export function coberturaMalla(malla, eleg, periodo, secundaria = false) {
   if (!malla || !eleg || malla.carrera !== eleg.carrera || malla.version !== eleg.version)
     return '<p class="notice">Actualiza la malla para comprobar la cobertura de esta versión.</p>';
   const reales = eleg.materias.filter((m) => !m.marcador);
@@ -33,19 +33,24 @@ export function coberturaMalla(malla, eleg, periodo) {
   const nrc = reales.reduce((suma, m) => suma + m.secciones_en_periodo, 0);
   const revisar = pendientes(malla);
   const notas = malla.materias.filter((m) => Object.keys(m.notas_minimas || {}).length);
-  return `<details class="ficha-malla blocked" style="grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere" data-cobertura="${esc(malla.carrera)}" data-periodo="${esc(periodo)}">
-    <summary>Oferta histórica · ${esc(malla.carrera)} · ${esc(periodo)}<br>
-      ${conDatos ? resumen(reales.length - sin.length, reales.length, nrc) : "Cobertura sin datos"}
+  return `<details class="ficha-malla blocked" data-cobertura="${esc(malla.carrera)}" data-periodo="${esc(periodo)}">
+    <summary><span>${secundaria ? "Oferta y versión de la malla" : "Herramientas y oferta histórica"}</span>
       ${revisar.length ? ` <span class="tag tag-aviso">Por verificar · ${revisar.length}</span>` : ""}</summary>
-    <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s-3)"><p class="small muted">Los NRC y cupos son históricos. Solo contamos las materias con código propio.
+    <div class="md-datos">
+      ${secundaria ? "" : `<div class="row herramientas-malla">
+        <a class="btn btn-ghost" href="#/plan?ver=grafo" aria-label="Explorar prerrequisitos y rutas">Explorar prerrequisitos y rutas</a>
+        <a class="btn btn-ghost" href="#/plan?ver=historial" aria-label="Importar aprobadas">Importar aprobadas</a></div>`}
+      <p><strong>Oferta histórica · ${esc(malla.carrera)} · ${esc(periodo)}</strong>
+      ${conDatos ? resumen(reales.length - sin.length, reales.length, nrc) : "Cobertura sin datos"}</p>
+      <p class="small muted">Los NRC y cupos son históricos. Solo contamos las materias con código propio.
       Que falte una sección aquí no significa que la universidad no la ofrezca.</p>
     ${sin.length ? `<details><summary>Materias sin secciones cargadas (${sin.length})</summary>
       <ul>${sin.map((m) => `<li>${esc(m.codigo)} · ${esc(m.nombre)}</li>`).join("")}</ul></details>` : ""}
-    ${revisar.length ? `<ul class="notice" style="padding-inline-start:var(--s-6);margin:0">${revisar.map((texto) => `<li>${esc(texto)}</li>`).join("")}</ul>` : ""}
+    ${revisar.length ? `<ul class="notice md-notas">${revisar.map((texto) => `<li>${esc(texto)}</li>`).join("")}</ul>` : ""}
     ${notas.length ? `<details><summary>Notas mínimas por verificar (${notas.length})</summary>
       <ul>${notas.map((m) => `<li>${esc(m.codigo)} · ${Object.entries(m.notas_minimas)
         .map(([codigo, nota]) => `${esc(codigo)} (${esc(nota)})`).join(", ")}</li>`).join("")}</ul></details>` : ""}
-    <div style="display:grid;gap:var(--s-2);max-width:38rem;grid-template-columns:minmax(0,1fr)"><button class="btn btn-ghost" type="button" data-comparar-carreras aria-label="Comparar carreras">Comparar carreras</button>
+    <div class="md-comparar"><button class="btn btn-ghost" type="button" data-comparar-carreras aria-label="Comparar carreras">Comparar carreras</button>
       <div data-selector></div><p data-resultado-cobertura role="status"></p></div>
     <form class="filtros">
       <label class="field">Año de ingreso<input type="text" inputmode="numeric" pattern="(19|20|21)[0-9]{2}"
