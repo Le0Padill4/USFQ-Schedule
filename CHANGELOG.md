@@ -1,5 +1,31 @@
 # Historial de cambios
 
+## v4.5 · Controles táctiles y Gastón
+
+- La ficha de materia se abre desde abajo en el celular. La ficha y el chat se pueden cerrar o minimizar desde la cabecera con un gesto o con sus botones.
+- Las sugerencias iniciales de Gastón dependen de la pantalla. Al tocarlo se puede leer antes de abrir el teclado. La navegación respeta la preferencia de movimiento reducido.
+- El primer ingreso permite elegir otra carrera compatible y el nivel en Banner. Se puede posponer la selección de aprobadas.
+
+## v4.4 · Horario principal
+
+- La estrella fija un horario por cuenta. Panel y Horarios priorizan la selección. Hay accesos al día de Quito, los NRC y la actualización del progreso según las fechas disponibles.
+- Se reutiliza la tabla de preferencias. El cambio no requiere migración.
+
+## v4.3 · Malla por semestres
+
+- Se recuerda el semestre, el filtro y la posición por carrera. La búsqueda incluye semestres cerrados.
+- Se pueden ocultar aprobadas, cambiar una aprobación directa con un toque y deshacer la última edición.
+
+## v4.2 · Generador móvil
+
+- Materias, Preferencias y Resultados separan la búsqueda en tres pasos. Una barra inferior mantiene la generación al alcance del pulgar.
+- Las propuestas resumen la carga y el horario. Se conservan las advertencias, el comparador y el detalle de NRC bajo demanda.
+
+## v4.1 · Continuidad entre pantallas
+
+- El generador conserva un borrador en memoria al consultar otras secciones. El Panel permite retomarlo y el generador permite reiniciarlo.
+- La selección de carrera y la revisión de aprobadas comienzan en el título del nuevo paso.
+
 ## v4.0 · Mis carreras y vista móvil
 
 - Guarda la segunda carrera en **Perfil**. En el panel y en **Malla** puedes ver el progreso de cada una y alternar entre ambas.

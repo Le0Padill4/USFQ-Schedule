@@ -1,5 +1,22 @@
 # Estado del proyecto
 
+## v4.1 a v4.5 · Uso desde el celular
+
+El [historial](../CHANGELOG.md) y el [manual](manual_v3.md#desde-el-celular) describen los cinco
+incrementos. Se distribuyen juntos con la caché pública `usfq-schedule-v4.5-movil`. La API privada
+de horario principal reutiliza la tabla de preferencias existente. El esquema sigue en
+`0012_perfil_doble`. No se requiere importar datos, cambiar permisos ni añadir servicios.
+
+Verificación local con datos de prueba antes de integrar
+
+- Pasaron 442 pruebas de Python, 13 comprobaciones HTTP contra el adaptador, 85 de integración
+  con PostgreSQL 16 y 67 de JavaScript. La cobertura de PAA fue del 82 % y Ruff pasó.
+- Los recorridos de primer ingreso, generador, malla y horario principal se probaron a tamaños
+  simulados en Chromium y WebKit. Las pruebas nuevas se ejecutan en el flujo de CI de la web.
+- En el control de accesibilidad local con FastAPI, Chromium y axe se revisaron 328 combinaciones.
+  No se detectaron infracciones ni desbordes y 246 combinaciones requieren alguna revisión manual.
+  Las pruebas no acreditan conformidad completa ni incluyen un dispositivo físico.
+
 ## Dos mallas en el perfil y simplificación móvil
 
 **Perfil → Mis carreras** guarda una segunda malla compatible. Panel y Malla presentan el avance

@@ -35,6 +35,7 @@ def recorrido(page, base, carpeta):
     page.tap("#btn-generar")
     primera = page.locator(".resultado").first
     expect(primera).to_be_visible(timeout=30000)
+    primera.locator("[data-detalle-gen]").tap()
     abrir = primera.locator("[data-matricula]")
     abrir.tap()
     ficha = page.locator("#matricula")

@@ -1,3 +1,6 @@
+import {movilMalla, memoriaMalla, estadoInicial, etiquetaMateria, grupoSemestre, aprobacionRapida,
+  conectarSemestres, avisoAprobacion, mostrarFicha} from "./malla-movil.js";
+import {iniciarPaso, elegirSegunda, prepararGuardado} from "./inicio-carrera.js";
 import { editarCarreras } from "./perfil-doble.js";
 import { cargarMallas, selectorMallas, contextoMateria } from "./malla-doble.js";
 import { mismoContexto, montarGenerador } from "./doble-carrera.js";
@@ -15,6 +18,8 @@ import { compararConAmigo } from "./amigos.js";
 import { montarProximaClase } from "./proxima-clase.js";
 import { vistaSemestre } from "./semestre.js";
 import { panelHoy, conectarHoy } from "./hoy.js";
+import { consultarHorarios, conectarPrincipal, portadaPrincipal } from "./panel-movil.js";
+import { hayBorrador, conectarPasos, conectarDetalle, recuperarBorrador } from "./generador-movil.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
 import { montarAsistente } from "./asistente.js";
 import { crearIcs, descargar } from "./ics.js";
@@ -204,6 +209,7 @@ function ir(ruta) {
 let revisionRuta = 0;
 let vistaPintada = null; // ruta cuya vista está completa en pantalla (null: cargando o error)
 async function enrutar() {
+  window.dispatchEvent(new Event("usfq:antes-vista"));
   const revision = ++revisionRuta;
   if (estadoCopia() && location.hash !== "#/registro") return ir("/registro");
   const ruta = location.hash.replace(/^#/, "") || "/panel";
@@ -241,6 +247,10 @@ async function enrutar() {
     await vista();
     if (!vigente()) return;
     vistaPintada = ruta;
+    if (matchMedia("(max-width: 720px) and (prefers-reduced-motion: no-preference)").matches) {
+      app.querySelector("h1")?.animate([{opacity: .6, transform: "translateY(4px)"}, {opacity: 1, transform: "none"}],
+        {duration: 160, easing: "ease-out"});
+    }
     app.focus({ preventScroll: true });
     if (rutaBase === "/panel") conectarAgenda(app);
   } catch (e) {
@@ -452,8 +462,11 @@ function vistaRegistro() {
 // ------------------------------------------------------------------ onboarding
 async function vistaOnboarding() {
   if (!E.perfil.carrera) return pasoCarrera();
-  E.progreso = await api.aprobadas();
-  return pasoAprobadas();
+  const revision = revisionRuta;
+  const [progreso, pareja] = await Promise.all([api.aprobadas(), api.segundaCarrera().catch(() => null)]);
+  if (revision !== revisionRuta) return;
+  E.progreso = progreso;
+  pasoAprobadas(pareja?.segunda_carrera);
 }
 
 function pasoCarrera() {
@@ -505,18 +518,20 @@ function pasoCarrera() {
   input.addEventListener("input", pintarLista);
   colegio.addEventListener("change", pintarLista);
   pintarLista();
+  iniciarPaso(app);
 }
 
 async function elegirCarrera(boton) {
-  boton.disabled = true;
+  const opciones = app.querySelectorAll("[data-carrera], #buscar-carrera, #colegio");
+  opciones.forEach(b => { b.disabled = true; });
   boton.setAttribute("aria-busy", "true");
   try {
     await api.guardarPerfil({ carrera: boton.dataset.carrera });
     await cargarPerfil();
     E.progreso = await api.aprobadas();
-    pasoAprobadas();
+    if (boton.isConnected) pasoAprobadas();
   } catch (e) {
-    boton.disabled = false;
+    opciones.forEach(b => { b.disabled = false; });
     boton.removeAttribute("aria-busy");
     toast(e.message, "error");
   }
@@ -552,24 +567,36 @@ const versionMalla = (v) => {
 const orden = (s) => (/^\d+$/.test(s) ? Number(s) : 99);
 const nombreSemestre = (s) => (/^\d+$/.test(s) ? `Semestre ${s}` : s === "V" ? "Verano" : s);
 
-function pasoAprobadas() {
+function pasoAprobadas(segundaActiva) {
   const marcadas = new Set(E.progreso.aprobadas);
   app.innerHTML = `<section class="card hero">
     <p class="tag tag-red">Paso 2 de 2</p>
     <h1>¿Qué materias ya aprobaste?</h1>
-    <p class="muted">Marca las de tu malla. Podrás editarlas después en «Malla».</p>
-    ${fichaMalla(E.malla, E.perfil.version_malla)}
+    <p class="muted inicio-nota">Puedes continuar ahora y completar tus aprobadas en Malla.</p>
+    <details class="inicio-ficha" ${matchMedia("(min-width: 721px)").matches ? "open" : ""}>
+      <summary>${esc(E.malla.carrera)} · ${esc(E.malla.titulo)}</summary>
+      ${fichaMalla(E.malla, E.perfil.version_malla)}
+    </details>
     <form id="f-apr">
-      <div class="row">
+      <details id="inicio-doble">
+        <summary>¿Estudias otra carrera?</summary>
+        <label class="field">Buscar por nombre o código
+          <input id="inicio-buscar" type="search" autocomplete="off" placeholder="Buscar otra carrera"></label>
+        <label class="field">Segunda carrera
+          <select id="inicio-segunda" name="segunda"></select></label>
+        <p class="small muted" role="status"></p>
+      </details>
+      <label class="field inicio-nivel">Tu semestre en Banner (opcional)
+        <select name="nivel"><option value="">No lo sé</option>${NIVELES.map((n) =>
+          `<option ${E.perfil.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+      <details class="inicio-exonera" ${E.perfil.ingles_exonerado || E.perfil.exoneracion_posgrado || matchMedia("(min-width: 721px)").matches ? "open" : ""}>
+        <summary>Exoneraciones de inglés y posgrado</summary>
         <label class="field">Inglés exonerado hasta el nivel
           <select name="ingles">${[0, 1, 2, 3, 4, 5, 6].map((n) =>
             `<option value="${n}" ${E.perfil.ingles_exonerado === n ? "selected" : ""}>${n === 0 ? "Ninguno" : "Nivel " + n}</option>`).join("")}</select></label>
-        <label class="field">Tu nivel en Banner (opcional)
-          <select name="nivel"><option value="">No lo sé</option>${NIVELES.map((n) =>
-            `<option ${E.perfil.nivel === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
         <label class="check"><input type="checkbox" name="posgrado" ${E.perfil.exoneracion_posgrado ? "checked" : ""}>
           Tengo exoneración de prerrequisito por posgrado</label>
-      </div>
+      </details>
       <div class="filtros">
         <label class="field crece">Buscar en tu malla
           <input type="search" id="buscar-apr" placeholder="Código o nombre de la materia" autocomplete="off"></label>
@@ -589,12 +616,25 @@ function pasoAprobadas() {
         <button class="btn btn-red" type="submit">Guardar y continuar</button>
       </div>
     </form></section>`;
-  app.querySelector("#cambiar-carrera").addEventListener("click", async () => {
-    await api.guardarPerfil({ carrera: null });
-    E.perfil.carrera = null;
-    pasoCarrera();
-  });
   const f = app.querySelector("#f-apr");
+  const cambiar = f.querySelector("#cambiar-carrera");
+  const guardar = f.querySelector("[type=submit]");
+  cambiar.addEventListener("click", async () => {
+    if (segundaActiva && !await confirmar("Cambiar la carrera principal desactiva la segunda. ¿Continuar?")) return;
+    cambiar.disabled = guardar.disabled = true;
+    try {
+      await api.guardarPerfil({ carrera: null });
+      if (!f.isConnected) return;
+      E.perfil.carrera = null;
+      pasoCarrera();
+    } catch (error) {
+      cambiar.disabled = guardar.disabled = false;
+      toast(error.message, "error");
+    }
+  });
+  iniciarPaso(app);
+  elegirSegunda(f, E.malla, E.carreras.carreras, segundaActiva);
+  const guardarSegunda = prepararGuardado(f, api, E.malla.carrera);
   const casillas = () => [...f.querySelectorAll("input[name=apr]")];
   const resumen = () => {
     const marc = casillas().filter((x) => x.checked);
@@ -632,9 +672,12 @@ function pasoAprobadas() {
   resumen();
   f.addEventListener("submit", async (ev) => {
     ev.preventDefault();
+    if (guardar.disabled) return;
     const d = new FormData(f);
-    f.querySelector("[type=submit]").disabled = true;
+    const activos = [...f.querySelectorAll(":enabled")];
+    activos.forEach(el => { el.disabled = true; });
     try {
+      await guardarSegunda(d.get("segunda"));
       await api.guardarAprobadas(d.getAll("apr"), E.progreso.equivalencias || {});
       await api.guardarPerfil({ ingles_exonerado: Number(d.get("ingles")), nivel: d.get("nivel") || null,
         exoneracion_posgrado: d.get("posgrado") === "on", onboarding_completo: true });
@@ -642,8 +685,10 @@ function pasoAprobadas() {
       toast(enVisita() ? "Progreso aplicado en esta pestaña" : "Progreso guardado");
       ir("/panel");
     } catch (e) {
-      f.querySelector(".form-error").textContent = e.message;
-      f.querySelector("[type=submit]").disabled = false;
+      const error = f.querySelector(".form-error");
+      error.textContent = e.message;
+      error.scrollIntoView({block: "center"});
+      activos.forEach(el => { el.disabled = false; });
     }
   });
 }
@@ -654,8 +699,8 @@ async function vistaPanel() {
   const revision = revisionRuta;
   await recargarElegibilidad();
   if (revision !== revisionRuta) return;
-  const [horarios, semestre, segunda] = await Promise.all([
-    api.horarios(), api.semestre(E.periodo).catch(() => null), avanceSegunda(E.eleg, E.periodo),
+  const [{horarios, principal}, semestre, segunda] = await Promise.all([
+    consultarHorarios(api), api.semestre(E.periodo).catch(() => null), avanceSegunda(E.eleg, E.periodo),
   ]);
   if (revision !== revisionRuta) return;
   const c = E.eleg.conteo;
@@ -688,7 +733,8 @@ async function vistaPanel() {
       <div class="panel-mallas">${resumen(E.eleg)}${segunda ? resumen(segunda) : ""}</div>
       ${segunda === null ? '<p class="small muted" role="status">No pudimos consultar tu segunda carrera. <a href="#/malla">Reintentar en Malla</a></p>' : ""}
       <div class="panel-acciones">
-        <a class="btn btn-red" href="#/generar"><span class="texto-amplio">Generar mis mejores horarios</span><span class="solo-movil">Generar horario</span>${icono("flecha")}</a>
+        <a class="btn btn-red" href="#/generar">${hayBorrador() ? "Continuar borrador" :
+          '<span class="texto-amplio">Generar mis mejores horarios</span><span class="solo-movil">Generar horario</span>'}${icono("flecha")}</a>
         ${desplegar("panel-herramientas", "Herramientas de carrera")}
         <div id="panel-herramientas" class="panel-contenido">
           <p class="small muted">${esc([E.eleg.carrera, versionMalla(E.perfil.version_malla), E.periodoNombre].filter(Boolean).join(" · "))}</p>
@@ -743,6 +789,9 @@ async function vistaPanel() {
       `<li>${esc(a.codigo)}: ${esc(a.mensaje)}</li>`).join("")}</ul></div>` : ""}
     <details class="card small"><summary>Reglas que no se pueden verificar</summary>
       <ul>${E.eleg.reglas_desconocidas.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></details>`;
+  // Una sola acción de generación. Antes de tener horario va al inicio de la tarjeta.
+  const inicio = app.querySelector(".hoy-inicio + .panel-v3");
+  if (inicio) inicio.prepend(inicio.querySelector(".panel-acciones .btn-red"));
   // Con la agenda vacía se conserva el acceso, sin desplazar la acción principal.
   if (semestre && !semestre.eventos.length) {
     app.querySelector(".hoy-panel").classList.add("panel-sin-eventos");
@@ -758,26 +807,18 @@ async function vistaPanel() {
   for (const boton of app.querySelectorAll(".panel-desplegar")) {
     boton.onclick = () => boton.setAttribute("aria-expanded", String(boton.getAttribute("aria-expanded") !== "true"));
   }
-  // El último horario del período, en un calendario compacto (si falla, el panel sigue igual).
-  const ultimo = [...horarios].filter((h) => h.periodo === E.periodo && !h.historico && !h.simulacion)
-    .sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
+  // La vista compacta y la próxima clase usan siempre la misma propuesta.
   const caja = app.querySelector("#ultimo-horario");
   conectarHoy(app, semestre);
   const proxima = app.querySelector("#proxima-clase");
-  let guardado;
-  if (ultimo && caja) {
-    try {
-      const h = await api.horario(ultimo.id);
-      guardado = h;
-      if (!app.contains(caja)) return;
-      caja.innerHTML = `<h3 class="small muted">Último horario de este período: ${esc(h.nombre)}</h3>
+  if (proxima) await montarProximaClase(proxima, {horarios, periodo:E.periodo, api, principal,
+    alMostrar(h) {
+      if (!h) return caja.replaceChildren();
+      caja.innerHTML = `<h3 class="small muted">Horario seleccionado · ${esc(h.nombre)}</h3>
         ${calendario(bloquesDeSecciones(h.detalle.secciones), { compacto: true })}`;
       accionesHorario(caja, h, E.periodo);
-    } catch {
-      caja.textContent = "No se pudo abrir el último horario.";
-    }
-  }
-  if (app.contains(proxima)) await montarProximaClase(proxima, {horarios, periodo:E.periodo, api, ultimo:guardado});
+    },
+  });
 }
 
 async function avanceSegunda(principal, periodo) {
@@ -821,31 +862,80 @@ async function vistaMalla() {
   let mallas = await cargarMallas(api, E);
   if (revision !== revisionRuta) return;
   const params = new URLSearchParams(location.hash.split("?")[1]);
-  let carrera = mallas.segunda && params.get("carrera") === mallas.segunda.malla.carrera
+  const memoria = memoriaMalla(E, mallas);
+  const solicitada = params.get("carrera") || (!params.has("f") && memoria.actual);
+  let carrera = mallas.segunda && solicitada === mallas.segunda.malla.carrera
     ? mallas.segunda.malla.carrera : mallas.principal.malla.carrera;
-  let consulta = "", filtro = params.get("f") || "todas", guardando = false;
-  let vista = { modo: "semestres", raiz: null, abiertas: new Set() };
+  const grupo = () => carrera === mallas.segunda?.malla.carrera ? mallas.segunda : mallas.principal;
+  const claveMalla = () => JSON.stringify([carrera, grupo().malla.version]);
+  const recordar = () => {
+    if (!movilMalla.matches || !app.querySelector("#buscar-malla")) return;
+    vista.y = window.scrollY;
+    memoria.actual = carrera;
+    memoria.porCarrera.set(claveMalla(), vista);
+  };
+  window.addEventListener("usfq:antes-vista", recordar, {once:true});
+  const recuperar = () => memoria.porCarrera.get(claveMalla())
+    || estadoInicial(semestres(grupo().eleg.materias), E.perfil.nivel);
+  let vista = recuperar(), guardando = false;
+  if (params.has("f")) {
+    vista = estadoInicial(semestres(grupo().eleg.materias), E.perfil.nivel);
+    vista.filtro = params.get("f") || "todas";
+  }
+  const restaurar = () => {
+    pintar(vista.filtro);
+    if (movilMalla.matches) window.scrollTo({top:vista.y, behavior:"instant"});
+  };
   const cambiarCarrera = (id, materia = null) => {
-    if (id === carrera) return;
+    if (id === carrera || guardando) return;
+    recordar();
     carrera = id;
-    consulta = "";
-    // No conservar ramas ni selecciones de un mapa que pertenece a otra malla.
-    vista = { modo: materia ? "semestres" : vista.modo, raiz: null, abiertas: new Set() };
+    const anterior = vista.modo;
+    vista = recuperar();
+    if (!memoria.porCarrera.has(claveMalla())) vista.modo = anterior;
+    if (materia) {
+      const curso = grupo().eleg.materias.find(m => m.codigo === materia);
+      Object.assign(vista, {consulta:"", filtro:"todas", modo:"semestres", ocultar:false});
+      if (curso) vista.semestres.add(String(curso.semestre));
+    }
     history.replaceState(history.state, "", "#/malla?carrera=" + encodeURIComponent(id));
-    pintar("todas");
-    if (materia) app.querySelector(`[data-c="${CSS.escape(materia)}"]`)?.click();
-    else app.querySelector("[data-malla-carrera][aria-pressed=true]").focus({preventScroll:true});
+    restaurar();
+    if (materia) {
+      const boton = app.querySelector(`[data-c="${CSS.escape(materia)}"]`);
+      boton?.scrollIntoView({block:"nearest"});
+      boton?.click();
+    } else app.querySelector("[data-malla-carrera][aria-pressed=true]").focus({preventScroll:true});
   };
 
-  const guardar = async (codigo, lista, equivalencias) => {
+  // Deshacer invierte solo el código que cambió, nunca repone una copia antigua del avance.
+  const alternar = (codigo, deshacer = false) => {
+    const {aprobadas, equivalencias} = contextoMateria(mallas, carrera, codigo);
+    if (aprobadas.has(codigo)) aprobadas.delete(codigo);
+    else aprobadas.add(codigo);
+    return guardar(codigo, [...aprobadas], equivalencias, deshacer);
+  };
+  const guardar = async (codigo, lista, equivalencias, deshacer = false) => {
     if (guardando || revision !== revisionRuta) return;
     const destino = carrera;
+    const directa = movilMalla.matches && !Object.hasOwn(equivalencias, codigo) &&
+      !Object.hasOwn(grupo().progreso.equivalencias || {}, codigo);
+    app.querySelector(".mm-aviso")?.remove();
+    app.querySelector("#malla-semestres")?.setAttribute("aria-busy", "true");
     guardando = true;
     try {
       if (destino === mallas.segunda?.malla.carrera) {
         await api.guardarSegunda({carrera:mallas.perfil.carrera, segunda_carrera:destino,
           revision:mallas.perfil.revision, aprobadas_segunda:lista});
         E.generados = null;
+      } else if (directa) {
+        const [actual, perfil] = await Promise.all([api.aprobadas(), api.perfil()]);
+        if (revision !== revisionRuta) return;
+        if (perfil.carrera !== destino) throw new Error("Tu carrera cambió. Vuelve a cargar la malla.");
+        if (Object.hasOwn(actual.equivalencias, codigo)) throw new Error("Revisa la equivalencia registrada.");
+        const nuevas = new Set(actual.aprobadas);
+        if (lista.includes(codigo)) nuevas.add(codigo);
+        else nuevas.delete(codigo);
+        await api.guardarAprobadas([...nuevas], actual.equivalencias);
       } else {
         await api.guardarAprobadas(lista, equivalencias);
       }
@@ -855,8 +945,13 @@ async function vistaMalla() {
       mallas = await cargarMallas(api, E);
       if (revision !== revisionRuta) return;
       if (carrera !== mallas.segunda?.malla.carrera) carrera = mallas.principal.malla.carrera;
-      toast("Progreso actualizado y elegibilidad recalculada");
-      pintar(filtro, carrera === destino ? codigo : null);
+      if (carrera !== destino) vista = recuperar();
+      const y = window.scrollY;
+      pintar(vista.filtro, carrera === destino ? codigo : null);
+      if (movilMalla.matches) window.scrollTo({top:y, behavior:"instant"});
+      if (directa && !deshacer && destino === carrera) {
+        avisoAprobacion(app, codigo, lista.includes(codigo), () => alternar(codigo, true));
+      } else toast(deshacer ? "Cambio deshecho" : "Progreso actualizado y elegibilidad recalculada");
     } catch (e) {
       if (revision !== revisionRuta) return;
       app.innerHTML = errorHtml(e, { reintentar: true });
@@ -867,10 +962,12 @@ async function vistaMalla() {
   };
 
   const pintar = (f, enfocar = null) => {
-    filtro = f;
+    vista.filtro = f;
+    if (f === "aprobada") vista.ocultar = false;
     const secundaria = carrera === mallas.segunda?.malla.carrera;
     const {malla, eleg} = secundaria ? mallas.segunda : mallas.principal;
-    const ms = eleg.materias.filter((m) => f === "todas" || m.estado === f);
+    const ms = eleg.materias.filter(m => (f === "todas" || m.estado === f) &&
+      (!vista.ocultar || m.estado !== "aprobada"));
     const estados = [["todas", "Todas"], ["aprobada", "Aprobadas"], ["habilitada", "Disponibles"],
       ["bloqueada", "Bloqueadas"]];
     const total = k => k === "todas" ? eleg.materias.length : eleg.conteo[k];
@@ -883,11 +980,10 @@ async function vistaMalla() {
         <div class="chips" role="group" aria-label="Filtrar por estado">${estados.map(([k, t]) => `<button type="button" class="chip ${f === k ? "on" : ""}" data-f="${k}"
           aria-pressed="${f === k}">${t} <span>${total(k)}</span></button>`).join("")}</div></div>
         <div class="filtros"><label class="field crece"><span class="texto-amplio">Buscar en la malla</span>
-          <input type="search" id="buscar-malla" aria-label="Buscar en la malla" placeholder="${mallas.segunda ? "Buscar" : "Buscar por código o nombre"}"
-            value="${esc(consulta)}" autocomplete="off"></label>
-          ${mallas.segunda ? `<label class="field md-filtro"><span class="sr-only">Filtrar por estado</span>
-            <select id="estado-malla">${estados.map(([k,t]) =>
-              `<option value="${k}" ${k === f ? "selected" : ""}>${t} (${total(k)})</option>`).join("")}</select></label>` : ""}
+          <input type="search" id="buscar-malla" aria-label="Buscar en la malla" placeholder="${mallas.segunda || movilMalla.matches ? "Buscar" : "Buscar por código o nombre"}"
+            value="${esc(vista.consulta)}" autocomplete="off"></label>
+          <label class="mm-ocultar"><input type="checkbox" id="ocultar-aprobadas" ${vista.ocultar ? "checked" : ""}>
+            Ocultar aprobadas</label>
         </div>
         <p class="small muted" id="conteo-malla" role="status" aria-live="polite"></p>
         <div class="leyenda small"><span class="lg aprobada"></span>Aprobada <span class="lg habilitada"></span>Disponible
@@ -896,21 +992,27 @@ async function vistaMalla() {
       <section id="arbol-malla" aria-label="Árbol de prerrequisitos" ${vista.modo === "arbol" ? "" : "hidden"}></section>
       <section id="mapa-malla" aria-label="Mapa de materias y conexiones" ${vista.modo === "mapa" ? "" : "hidden"}></section>
       ${coberturaMalla(malla, eleg, E.periodo, secundaria)}
-      <div class="malla" id="malla-semestres" ${vista.modo !== "semestres" ? "hidden" : ""}>${semestres(ms).map(([s, lista]) => `<div class="semcol"><h3>${esc(nombreSemestre(s))}</h3>
-        ${lista.map((m) => `<button class="tile ${m.estado} ${m.marcador ? "marcador" : ""}" data-c="${esc(m.codigo)}" aria-expanded="false" aria-controls="detalle">
+      <div class="malla" id="malla-semestres" ${vista.modo !== "semestres" ? "hidden" : ""}>${semestres(ms).map(([s, lista], i) =>
+        grupoSemestre(s, nombreSemestre(s), lista, i, m => `<div class="mm-fila">
+          <button class="tile ${m.estado} ${m.marcador ? "marcador" : ""}" data-c="${esc(m.codigo)}" aria-expanded="false" aria-controls="detalle">
           <span class="code">${esc(m.codigo)}</span><span class="nom">${esc(m.nombre)}</span>
-          <span class="est">${m.estado === "habilitada" ? "Disponible" : m.estado === "aprobada" ? (m.origen === "equivalencia" ? "Equivalencia" : "Aprobada") : m.estado === "bloqueada" ? "Bloqueada" : m.estado === "exonerada" ? "Exonerada" : "Desconocida"}</span></button>`).join("")}
-      </div>`).join("") || vacio("No hay materias con este filtro.")}</div>
+          <span class="est">${etiquetaMateria(m)}</span></button>
+          ${aprobacionRapida(contextoMateria(mallas, carrera, m.codigo))}</div>`)).join("") || vacio("No hay materias con este filtro.")}</div>
       <p class="estado-vacio" id="malla-vacia" hidden>Ninguna materia coincide con la búsqueda.</p>
       <div id="detalle"></div>`;
+    const abrirSemestres = conectarSemestres(app, vista);
+    app.querySelectorAll("[data-aprobacion]").forEach(b => {
+      b.onclick = () => alternar(b.dataset.aprobacion);
+    });
+    app.querySelector("#ocultar-aprobadas").onchange = e => {
+      vista.ocultar = e.target.checked;
+      pintar(f === "aprobada" ? "todas" : f);
+      app.querySelector("#ocultar-aprobadas").focus({preventScroll:true});
+    };
     app.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => {
       pintar(b.dataset.f);
       app.querySelector("[data-f][aria-pressed=true]").focus({preventScroll: true});
     }));
-    app.querySelector("#estado-malla")?.addEventListener("change", e => {
-      pintar(e.target.value);
-      app.querySelector("#estado-malla").focus({preventScroll:true});
-    });
     app.querySelectorAll("[data-malla-carrera]").forEach(b => {
       b.onclick = () => cambiarCarrera(b.dataset.mallaCarrera);
     });
@@ -947,23 +1049,24 @@ async function vistaMalla() {
       actualizar = montarArbol(arbol, malla, eleg, vista, abrirDetalle, codigo => {
         vista.raiz = codigo;
         vista.abiertas.clear();
-        consulta = "";
+        vista.consulta = "";
         pintar("todas");
         app.querySelector("#arbol-raiz").focus();
       });
     }
     const filtrar = () => {
-      consulta = buscar.value.trim();
+      vista.consulta = buscar.value.trim();
+      abrirSemestres();
       const visibles = [];
       app.querySelectorAll(".semcol").forEach((col) => {
         let n = 0;
         col.querySelectorAll("[data-c]").forEach((t) => {
-          t.hidden = !coincide(t.textContent, consulta);
-          if (!t.hidden) { n += 1; visibles.push(t.dataset.c); }
+          t.parentElement.hidden = !coincide(t.textContent, vista.consulta);
+          if (!t.parentElement.hidden) { n += 1; visibles.push(t.dataset.c); }
         });
         col.hidden = n === 0;
       });
-      app.querySelector("#conteo-malla").textContent = consulta ? `${visibles.length} materias coinciden` : "";
+      app.querySelector("#conteo-malla").textContent = vista.consulta ? `${visibles.length} materias coinciden` : "";
       app.querySelector("#malla-vacia").hidden = visibles.length > 0 || (!actualizar && !ms.length);
       detalle.replaceChildren();
       app.querySelector('.tile[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
@@ -974,25 +1077,14 @@ async function vistaMalla() {
     if (enfocar) {
       const atributo = vista.modo === "mapa" ? "data-nodo-mapa" : vista.modo === "arbol" ? "data-detalle-arbol" : "data-c";
       const boton = app.querySelector(`[${atributo}="${CSS.escape(enfocar)}"]`);
-      (boton?.getClientRects().length ? boton : buscar).focus();
+      const visible = boton?.getClientRects().length;
+      const destino = visible ? boton : (movilMalla.matches ? app.querySelector(".md-cabecera h1") : buscar);
+      if (destino.tagName === "H1") destino.tabIndex = -1;
+      destino.focus({preventScroll:movilMalla.matches});
     }
   };
-  pintar(filtro);
+  restaurar();
 }
-
-// En un celular la ficha va junto a la materia que se abrió. Al girar,
-// conserva el foco y las ediciones sin encajar la ficha en una columna estrecha.
-const movilMalla = window.matchMedia("(max-width: 720px)");
-function ubicarFicha() {
-  const origen = app.querySelector('.semcol .tile[aria-expanded="true"]');
-  if (!origen) return;
-  const ficha = app.querySelector("#detalle");
-  const foco = ficha.contains(document.activeElement) ? document.activeElement : null;
-  if (movilMalla.matches) origen.after(ficha);
-  else if (ficha.parentElement !== app) app.append(ficha);
-  foco?.focus();
-}
-movilMalla.addEventListener("change", ubicarFicha);
 
 function detalleMateria(codigo, contexto, origen, registrar, verPrincipal) {
   if (!contexto) return toast("La materia ya no está en tu malla. Actualiza la página para revisar tu carrera.");
@@ -1001,7 +1093,7 @@ function detalleMateria(codigo, contexto, origen, registrar, verPrincipal) {
   const box = app.querySelector("#detalle");
   box.innerHTML = `<div class="drawer card" role="region" aria-labelledby="det-t">
     <div class="row between"><h2 id="det-t" tabindex="-1">${esc(m.codigo)} · ${esc(m.nombre)}</h2><button class="btn btn-sm btn-ghost" data-cerrar>Cerrar</button></div>
-    <p><span class="tag ${m.estado === "bloqueada" ? "tag-red" : m.estado === "habilitada" ? "tag-black" : ""}">${esc(m.estado)}</span>
+    <p><span class="tag ${m.estado === "bloqueada" ? "tag-red" : m.estado === "habilitada" ? "tag-black" : ""}">${etiquetaMateria(m)}</span>
       ${m.creditos} créditos · ${esc(nombreSemestre(m.semestre))}${m.secciones_en_periodo ? ` · ${m.secciones_en_periodo} NRC en ${esc(E.periodoNombre)}` : ""}</p>
     ${m.secciones_en_periodo === 0 && !m.marcador ? `<p class="small muted">${SIN_SECCIONES}.</p>` : ""}
     <p><strong>Requisito:</strong> ${m.requisito ? esc(m.requisito) : ["no_interpretable","no_consultado"].includes(m.estado_requisito) ? "Por confirmar con coordinación" : "ninguno"}</p>
@@ -1015,22 +1107,21 @@ function detalleMateria(codigo, contexto, origen, registrar, verPrincipal) {
       ${aprobadas.has(codigo) ? `<button class="btn btn-ghost" data-quitar>Quitar de aprobadas</button>`
         : `<button class="btn" data-aprobar>Marcar como aprobada</button>`}
       ${secundaria || enVisita() ? "" : eq[codigo] ? `<button class="btn btn-ghost" data-quitar-eq>Quitar equivalencia</button>` : `
-      <form class="row" data-eq><input class="search" name="eq" placeholder="Equivalencia (p. ej. materia de otra universidad)" required>
+      <form class="row" data-eq><input class="search" name="eq" aria-label="Equivalencia" placeholder="Materia equivalente" required>
       <button class="btn btn-ghost">Registrar equivalencia</button></form>`}
     </div>`}</div>`;
   if (origen?.matches(".tile")) {
     app.querySelector('.tile[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
     origen.setAttribute("aria-expanded", "true");
-    ubicarFicha();
   }
   box.querySelector("[data-ver-principal]")?.addEventListener("click", verPrincipal);
   const cerrar = () => {
-    box.innerHTML = "";
+    box.querySelector("dialog")?.close();
+    box.replaceChildren();
     if (origen?.matches(".tile")) origen.setAttribute("aria-expanded", "false");
-    origen?.focus();
+    origen?.focus({preventScroll:movilMalla.matches});
   };
   box.querySelector("[data-cerrar]").addEventListener("click", cerrar);
-  box.querySelector(".drawer").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.preventDefault(); cerrar(); } });
   box.querySelector("[data-aprobar]")?.addEventListener("click", () => guardar([...aprobadas, codigo], eq));
   box.querySelector("[data-quitar]")?.addEventListener("click", () => guardar([...aprobadas].filter((c) => c !== codigo), eq));
   box.querySelector("[data-quitar-eq]")?.addEventListener("click", () => {
@@ -1040,8 +1131,7 @@ function detalleMateria(codigo, contexto, origen, registrar, verPrincipal) {
     ev.preventDefault();
     guardar([...aprobadas].filter((c) => c !== codigo), { ...eq, [codigo]: new FormData(ev.target).get("eq") });
   });
-  box.scrollIntoView({ block: "nearest" });
-  box.querySelector("#det-t").focus({ preventScroll: true });
+  mostrarFicha(box, cerrar);
 }
 
 // ------------------------------------------------------------------ clases y constructor manual
@@ -1084,8 +1174,6 @@ movilHorarios.addEventListener("change", e => {
 app.addEventListener("click", e => {
   const boton = e.target.closest("[data-salto-horario]");
   if (!boton) return;
-  const ajustes = app.querySelector("#gen-ajustes");
-  if (boton.id === "ir-ajustes" && ajustes?.getAttribute("aria-expanded") === "false") ajustes.click();
   const destino = document.getElementById(boton.dataset.saltoHorario);
   destino?.focus({ preventScroll: true });
   destino?.scrollIntoView({ block: "center" });
@@ -1501,9 +1589,12 @@ async function vistaGenerar() {
       '<a class="btn btn-ghost" href="#/generar">Iniciar otra búsqueda</a>';
     return;
   }
-  const anterior = !guardado && !params.get("segunda") && E.generados?.periodo === E.periodo &&
+  const reanudar = !guardado && !params.get("segunda");
+  const borrador = reanudar && recuperarBorrador(E, pareja);
+  const anterior = reanudar && E.generados?.periodo === E.periodo &&
     E.generados.revisionPerfil === pareja?.revision ? E.generados : null;
   const inicial = guardado ? {...contextoDoble(guardado), usos: guardado.detalle.secciones.map(s => [s.codigo, "req"])}
+    : borrador ? borrador.seleccion
     : anterior ? {...contextoDoble(anterior), usos: anterior.usosVista}
     : params.get("segunda") && params.get("segunda") !== pareja?.segunda_carrera
       ? {segunda_carrera: params.get("segunda")} : contextoDoble(pareja || {});
@@ -1516,30 +1607,29 @@ async function vistaGenerar() {
       Compara opciones compatibles con tu avance. Los cupos son históricos, sin información en tiempo real.</p>
     <p class="small">Una materia prioritaria suma tres veces los puntos de una opcional. Una obligatoria debe estar en cada resultado.</p>
     </div>
+    <div class="gen-pasos" role="group" aria-label="Pasos del generador" data-movil-horarios hidden>
+      <button type="button" id="ir-materias" data-paso-gen="materias">Materias</button>
+      <button type="button" id="ir-ajustes" data-paso-gen="preferencias">Preferencias</button>
+      <button type="button" id="ir-generar" data-paso-gen="resultados" disabled>Resultados</button>
+    </div>
     <div id="gen-carreras"></div>
     ${guardado ? `<p class="notice small" id="contexto-regeneracion">A partir de «${esc(guardado.nombre)}». Marcamos las materias disponibles como obligatorias.
       Puedes elegir otros NRC y guardar una nueva versión sin modificar el original.</p>` : ""}
     <form id="f-gen">
-      <div class="atajos-horario" data-movil-horarios hidden>
-        <button type="button" class="btn btn-ghost" data-salto-horario="titulo-materias">Materias</button>
-        <button type="button" class="btn btn-ghost" id="ir-ajustes" data-salto-horario="agregar-franja">Ajustes</button>
-        <button type="button" class="btn btn-red" id="ir-generar" data-salto-horario="btn-generar">Revisar</button>
-      </div>
       <h3 id="titulo-materias" tabindex="-1">Materias</h3>
       <div id="gen-materias"></div>
       <details class="gen-guia small"><summary>Cómo elegir materias</summary>
         <p>Usa Obligatoria para incluirla siempre. Prioritaria vale tres veces una Opcional. Las de cero créditos también ocupan tiempo.</p>
         <p>Si no marcas ninguna, se proponen hasta cinco de los primeros semestres con materias disponibles.</p>
       </details>
-      <button id="gen-ajustes" type="button" class="btn btn-ghost" data-movil-horarios hidden
-        aria-expanded="false" aria-controls="gen-bloques gen-preferencias guardar-pref">Ajustes del horario</button>
       <fieldset id="gen-bloques" class="field"><legend>Bloques personales</legend>
         <p class="small muted">Reserva tiempo sin clases. El motivo se queda aquí y los bloques solo se usan para esta búsqueda.</p>
         <div id="franjas-personales"></div>
         <div><button type="button" class="btn btn-sm btn-ghost" id="agregar-franja">Añadir bloque</button></div>
       </fieldset>
       <div class="grid-form" id="gen-preferencias">
-        <h3 data-movil-horarios hidden>Secciones y docentes</h3>
+        <div class="gen-grupo">
+        <button type="button" id="gen-docentes" data-grupo-gen data-movil-horarios hidden aria-expanded="false">NRC y docentes</button>
         <label class="field">Simular sin estos NRC<input name="excluidos" class="search" placeholder="Separados por comas" maxlength="300">
           <span class="small muted">Excluye hasta 30 secciones del período sin cambiar tus horarios guardados.</span></label>
         <label class="field">NRC fijados<input name="fijados" placeholder="p. ej. 4348, 4090" class="search"></label>
@@ -1549,6 +1639,7 @@ async function vistaGenerar() {
         <label class="field">Profesores a evitar<input name="evit" list="dl-prof" class="search" value="${esc((pref.profesores_evitar || []).join("; "))}" placeholder="Separados por ;"></label>
         <label class="field">Profesores a evitar: cómo usarlos<select name="modo_evit">${MODOS}</select>
           <span class="small muted">Obligatorio: nunca sus paralelos. Preferencia: restan puntos.</span></label>
+        </div>
         <h3 data-movil-horarios hidden>Disponibilidad</h3>
         <label class="field">Hora de entrada (desde)<input type="time" name="hora_entrada" step="300"></label>
         <label class="field">Hora de salida (hasta)<input type="time" name="hora_salida" step="300"></label>
@@ -1558,55 +1649,58 @@ async function vistaGenerar() {
           `<option value="${i}" ${pref.free_day === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
         <fieldset class="field"><legend>Días sin clases (obligatorio)</legend><div class="row">${DIAS.slice(0, 6).map((d, i) =>
           `<label class="small"><input type="checkbox" name="bloq" value="${i}" ${(pref.dias_bloqueados || []).includes(i) ? "checked" : ""}> ${DIAS_CORTOS[i]}</label>`).join("")}</div></fieldset>
+        <div class="gen-grupo">
+        <button type="button" id="gen-franjas" data-grupo-gen data-movil-horarios hidden aria-expanded="false">Franjas a preferir o evitar</button>
         <fieldset class="field"><legend>Horario preferido</legend>${Object.entries(FRANJAS).map(([k, f]) =>
           `<label class="small"><input type="checkbox" name="prefr" value="${k}" ${franjaMarcada(pref.preferred_ranges, f) ? "checked" : ""}> ${f[2]}</label>`).join("")}</fieldset>
         <fieldset class="field"><legend>Horario a evitar</legend>${Object.entries(FRANJAS).map(([k, f]) =>
           `<label class="small"><input type="checkbox" name="evitr" value="${k}" ${franjaMarcada(pref.avoided_ranges, f) ? "checked" : ""}> ${f[2]}</label>`).join("")}</fieldset>
+        </div>
         <fieldset class="field"><legend>Optimizar</legend>
           <label class="small"><input type="checkbox" name="gaps" ${pref.minimize_gaps ? "checked" : ""}> Menos huecos</label>
           <label class="small"><input type="checkbox" name="days" ${pref.minimize_days ? "checked" : ""}> Menos días de clase</label></fieldset>
         <h3 data-movil-horarios hidden>Carga y resultados</h3>
         <label class="field">Créditos mínimos<input type="number" name="cmin" min="12" max="16" value="${pref.creditos_min ?? 12}"></label>
         <label class="field">Créditos máximos<input type="number" name="cmax" min="12" max="16" value="${pref.creditos_max ?? 16}"></label>
+        <div class="gen-grupo">
+        <button type="button" id="gen-avanzado" data-grupo-gen data-movil-horarios hidden aria-expanded="false">Opciones avanzadas</button>
         <label class="field">Cantidad de horarios<input type="number" name="k" min="1" max="20" value="${pref.k ?? 5}"></label>
         <label class="field">Algoritmo<select name="metodo"><option value="branch_and_bound">Branch and bound</option>
           <option value="backtracking">Backtracking + heap Top-K</option></select></label>
         <fieldset class="field"><legend>Más opciones</legend>
           <label class="small"><input type="checkbox" name="diversidad"> Horarios variados (no solo los de mayor puntaje)</label>
           <label class="small"><input type="checkbox" name="incluir_llenas"> Incluir secciones sin cupo</label></fieldset>
+        </div>
       </div>
-      <div class="row"><button class="btn btn-red btn-grande" type="submit" id="btn-generar">Generar los mejores horarios</button>
-        <button class="btn btn-ghost" type="button" id="guardar-pref">Guardar como mis preferencias</button></div>
+      <div class="row gen-pie">
+        <div class="gen-barra">
+        <button id="gen-ajustes" type="button" class="btn btn-ghost" data-movil-horarios hidden>Preferencias</button>
+        <button class="btn btn-red btn-grande" type="submit" id="btn-generar"><span class="texto-amplio">Generar los mejores horarios</span><span class="solo-movil">Generar</span></button>
+        </div>
+        <button class="btn btn-ghost" type="button" id="guardar-pref">Guardar como mis preferencias</button>
+        <button class="btn btn-ghost" type="button" id="descartar-borrador">Reiniciar búsqueda</button>
+      </div>
     </form></section>
-    <section id="resultados"></section>`;
+    <section id="resultados" tabindex="-1" aria-label="Resultados"></section>`;
   const f = app.querySelector("#f-gen");
-  // Cuando el botón final ya está a la vista, los atajos dejan de flotar sobre el formulario.
-  const botonFinal = f.querySelector("#btn-generar");
-  const atajos = f.querySelector(".atajos-horario");
-  const observar = new IntersectionObserver(([entrada]) => {
-    atajos.classList.toggle("gen-al-final", entrada.isIntersecting || entrada.boundingClientRect.top < 0);
-  });
-  observar.observe(botonFinal);
-  window.addEventListener("hashchange", () => observar.disconnect(), {once:true});
-  const ajustes = f.querySelector("#gen-ajustes");
-  const abrirAjustes = mostrar => ajustes.setAttribute("aria-expanded", String(mostrar));
-  ajustes.onclick = () => abrirAjustes(ajustes.getAttribute("aria-expanded") !== "true");
-  f.addEventListener("invalid", () => abrirAjustes(true), true);
   prepararAtajos();
   let enCurso = null;
-  const doble = montarGenerador(f, {api, malla: E.malla, eleg: E.eleg, carreras: E.carreras.carreras,
-    oferta: conOferta, periodo: E.periodo, inicial, pareja,
-    invalidar() {
-      enCurso?.abort();
+  const invalidar = () => {
+    if (enCurso) {
+      enCurso.abort();
       enCurso = null;
-      E.generados = null;
-      app.querySelector("#resultados").replaceChildren();
-    },
-  });
+      f.querySelector("#btn-generar").disabled = false;
+    }
+    E.generados = null;
+    app.querySelector("#resultados").replaceChildren();
+    app.querySelector("#ir-generar").disabled = true;
+  };
+  const doble = montarGenerador(f, {api, malla: E.malla, eleg: E.eleg, carreras: E.carreras.carreras,
+    oferta: conOferta, periodo: E.periodo, inicial, pareja, invalidar});
   if (guardado?.simulacion) f.elements.incluir_llenas.checked = true;
   const franjas = f.querySelector("#franjas-personales");
   const agregar = f.querySelector("#agregar-franja");
-  agregar.addEventListener("click", () => {
+  const agregarBloque = () => {
     const fila = document.createElement("div");
     fila.className = "grid-form";
     fila.innerHTML = `<label class="field">Actividad<select data-tipo>
@@ -1619,11 +1713,17 @@ async function vistaGenerar() {
     const hasta = fila.querySelector("[data-fin]");
     fila.addEventListener("input", () => hasta.setCustomValidity(desde.value && hasta.value && desde.value >= hasta.value
       ? "El final del bloque debe ser posterior al inicio." : ""));
-    fila.querySelector("button").addEventListener("click", () => { fila.remove(); agregar.disabled = false; agregar.focus(); });
+    fila.querySelector("button").addEventListener("click", () => {
+      fila.remove(); agregar.disabled = false; agregar.focus();
+      franjas.dispatchEvent(new Event("change", {bubbles:true}));
+    });
     franjas.append(fila);
     agregar.disabled = franjas.children.length >= 28;
-    fila.querySelector("select").focus();
-  });
+    return fila;
+  };
+  agregar.addEventListener("click", () => agregarBloque().querySelector("select").focus());
+  const pasos = conectarPasos(f, {estado:E, pareja, doble, datos:borrador, agregarBloque,
+    movil:movilHorarios, reiniciar:() => ir("/generar"), invalidar});
   const leer = () => {
     const d = new FormData(f);
     const rango = (lista) => lista.flatMap((k) => [0, 1, 2, 3, 4].map((dia) => ({ dia, inicio: FRANJAS[k][0], fin: FRANJAS[k][1] })));
@@ -1676,6 +1776,10 @@ async function vistaGenerar() {
     }
   };
   E.aplicarSugerencia = (sug) => { aplicarCambios(sug.cambios); toast(`Aplicado: ${sug.descripcion}`); f.requestSubmit(); };
+  window.addEventListener("usfq:antes-vista", () => {
+    enCurso?.abort();
+    E.aplicarSugerencia = null;
+  }, {once:true});
   app.querySelector("#guardar-pref").addEventListener("click", async () => {
     try { await api.guardarPreferencias(leer().p); toast("Preferencias guardadas"); } catch (e) { toast(e.message, "error"); }
   });
@@ -1696,6 +1800,7 @@ async function vistaGenerar() {
     res.innerHTML = `<div class="card estado-carga" aria-busy="true" role="status"><span class="spinner" aria-hidden="true"></span>
       <span>Buscando horarios… <b id="transcurrido">0 s</b>. La búsqueda tiene un tiempo máximo; si lo alcanza, verás resultados parciales marcados como tales.</span>
       <button class="btn btn-sm btn-ghost" type="button" id="cancelar">Cancelar</button></div>`;
+    pasos.resultados();
     const reloj = setInterval(() => { const t = res.querySelector("#transcurrido"); if (t) t.textContent = `${Math.round((Date.now() - inicio) / 1000)} s`; }, 500);
     res.querySelector("#cancelar").addEventListener("click", () => control.abort());
     try {
@@ -1703,7 +1808,8 @@ async function vistaGenerar() {
       if (!f.isConnected || control !== enCurso) return;
       if (!mismoContexto(respuesta, solicitud)) throw new Error("La respuesta corresponde a otra combinación de carreras.");
       E.generados = {...respuesta, usosVista, firmaVista: doble.firma(), revisionPerfil:pareja?.revision};
-      pintarResultados(res);
+      pintarResultados(res, pasos);
+      pasos.enfocarResultados();
     } catch (e) {
       if (!f.isConnected || control !== enCurso) return;
       res.innerHTML = e.codigo === "CANCELLED"
@@ -1724,8 +1830,9 @@ async function vistaGenerar() {
   if (f.isConnected && anterior && doble.contexto() && mismoContexto(anterior, doble.contexto()) &&
       anterior.firmaVista === doble.firma()) {
     E.generados = anterior;
-    pintarResultados(app.querySelector("#resultados"));
+    pintarResultados(app.querySelector("#resultados"), pasos);
   }
+  if (f.isConnected) pasos.retomar();
 }
 
 function resumenTexto(r) {
@@ -1738,14 +1845,18 @@ function sinCupo(h) {
   return h.materias.some((m) => m.secciones.some((s) => s.llena));
 }
 
-function pintarResultados(res) {
+function pintarResultados(res, pasos) {
   const g = E.generados;
   const sinOpc = Object.entries(g.sin_opciones || {});
-  res.innerHTML = `<div class="card"><div class="row between"><h2>Resultados</h2>
+  const fecha = g.consultado && new Date(g.consultado).toLocaleDateString("es-EC", {timeZone:"America/Guayaquil"});
+  const cantidad = g.horarios.length === 1 ? "1 opción" : g.horarios.length + " opciones";
+  res.innerHTML = `<div class="card gen-informe"><div class="row between">
+      <h2><span class="texto-amplio">Resultados</span><span class="solo-movil">${cantidad}</span></h2>
       <span class="tag ${g.estado === "optimo" ? "tag-black" : "tag-red"}">${g.estado === "optimo" ? "Óptimos verificados" : "Resultados parciales"}</span></div>
     ${g.segunda_carrera ? `<p class="gen-pareja">Doble carrera · ${esc(E.perfil.carrera)} + ${esc(g.segunda_carrera)}</p>` : ""}
-    <p class="small muted">${esc(g.estado_descripcion)}${g.sugeridas ? " El motor eligió las materias porque no marcaste ninguna." : ""}</p>
-    <p class="small">${esc(g.aviso_oferta || "Los cupos son históricos.")} ${g.consultado ? "Consulta del catálogo · " + esc(g.consultado) : ""}</p>
+    <p class="small muted ${g.estado === "optimo" ? "texto-amplio" : ""}">${esc(g.estado_descripcion)}</p>
+    ${g.sugeridas ? '<p class="small muted">El motor eligió las materias porque no marcaste ninguna.</p>' : ""}
+    <p class="small">${esc(g.aviso_oferta || "Los cupos son históricos.")} ${fecha ? "Consulta del " + esc(fecha) : ""}</p>
     ${g.excluidos?.length ? `<p class="notice">Simulación sin los NRC ${esc(g.excluidos.join(", "))}.</p>` : ""}
     ${g.horarios.length > 1 ? `<button type="button" class="btn btn-ghost" id="comparar-generados"
       aria-expanded="false" aria-controls="comparacion-generados">Comparar principal y ${g.horarios.length > 2 ? "dos respaldos" : "respaldo"}</button>` : ""}
@@ -1765,11 +1876,15 @@ function pintarResultados(res) {
   <div id="comparacion-generados" hidden></div>
   ${g.horarios.map((h) => `<article class="card resultado">
     <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
-    <div class="row between"><h3>#${h.posicion} · ${h.puntaje} puntos · ${h.creditos} créditos</h3>
+    <div class="row between"><h3><span class="texto-amplio">#${h.posicion} · ${h.puntaje} puntos · </span>${h.creditos} créditos<span class="solo-movil"> · ${h.materias.length === 1 ? "1 materia" : h.materias.length + " materias"}</span></h3>
       <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">${sinCupo(h) ? "Guardar simulación" : "Guardar"}</button>
       ${g.segunda_carrera ? "" : `<button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button>`}</div></div>
     ${sinCupo(h) ? '<p class="notice">Simulación · Hay secciones sin cupo en el corte histórico. Confirma la disponibilidad con la universidad.</p>' : ""}
     <p class="small muted">${resumenTexto(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
+    <button type="button" class="btn btn-ghost" data-detalle-gen data-movil-horarios hidden
+      aria-expanded="false" aria-controls="gen-detalle-${h.posicion}">NRC y detalles</button>
+    <div id="gen-detalle-${h.posicion}" class="gen-detalle">
+    <p class="solo-movil small">${h.puntaje} puntos</p>
     <ul class="explica small">${h.explicacion.filter((t) => t.peso !== 0).map((t) =>
       `<li>${esc(TERMINOS[t.termino] || t.termino)}: ${t.valor} × ${t.peso} = <b>${t.puntos}</b></li>`).join("") || "<li>Sin preferencias activas: todos empatan.</li>"}
       ${h.profesores_preferidos.length ? `<li>Profesores preferidos: ${esc(h.profesores_preferidos.join(", "))}</li>` : ""}</ul>
@@ -1779,7 +1894,7 @@ function pintarResultados(res) {
         data-pos="${h.posicion}" aria-label="Sustituir NRC ${esc(s.nrc)}">Sustituir</button></td>
       <td>${horarioSeccion(s)}</td><td>${esc(docentesTexto(s))}</td><td>${esc(cuposTexto(s))}</td></tr>`)).join("")}
     </tbody></table>
-    ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}
+    ${calendario(bloquesDeSecciones(h.materias.flatMap((m) => m.secciones)), { compacto: true })}</div>
   </article>`).join("")}`;
   res.querySelectorAll("article.resultado").forEach((caja, i) => {
     const h = g.horarios[i];
@@ -1789,6 +1904,7 @@ function pintarResultados(res) {
       detalle: { valido: true, secciones: h.materias.flatMap(m => m.secciones),
         restricciones_sin_verificar: avisosDeOpcion(g.restricciones_sin_verificar, h.nrcs) },
     }, E.periodo);
+    conectarDetalle(caja);
   });
   prepararAtajos();
   res.querySelector("#comparar-generados")?.addEventListener("click", (e) => {
@@ -1815,8 +1931,8 @@ function pintarResultados(res) {
     f.elements.fijados.value = f.elements.fijados.value.split(/[\s,;]+/).filter((n) => h.nrcs.includes(n) && !excluidos.has(n)).join(", ");
     f.querySelectorAll('select[name^="m:"]').forEach((sel) => { sel.value = codigos.has(sel.name.slice(2)) ? "req" : ""; });
     f.querySelector(".tabla-materias")?.dispatchEvent(new Event("change"));
-    f.querySelector("#gen-ajustes").setAttribute("aria-expanded", "true");
-    f.elements.excluidos.focus();
+    pasos.sustituir();
+    f.elements.excluidos.dispatchEvent(new Event("change", {bubbles:true}));
     toast("Se mantendrán las materias de esta opción. Revisa las condiciones y pulsa Generar.");
   }));
   res.querySelectorAll("[data-sugerencia]").forEach((b) => b.addEventListener("click", () => {
@@ -1841,12 +1957,16 @@ function pintarResultados(res) {
 
 // ------------------------------------------------------------------ horarios guardados
 async function vistaHorarios() {
-  const lista = await api.horarios();
+  const revision = revisionRuta;
+  const {horarios:lista, principal} = await consultarHorarios(api);
+  if (revision !== revisionRuta) return;
   const params = new URLSearchParams(location.hash.split("?")[1] || "");
   const id = params.get("id");
   const comparar = (params.get("comparar") || "").split(",").filter((x) => lista.some((h) => h.id === x && !h.historico));
   const comparables = lista.filter((h) => !h.historico);
-  app.innerHTML = `<div class="grid-2 ${comparar.length >= 2 && !id ? "comparando" : ""}"><section class="card"><h1>Mis horarios</h1>
+  app.innerHTML = `<div class="grid-2 ${comparar.length >= 2 && !id ? "comparando" : ""}"><section class="card" id="mis-horarios"><h1>Mis horarios</h1>
+    <div id="portada-principal"></div>
+    <div id="otras-propuestas">
     ${lista.length ? `<ul class="lista">${lista.map((h) => `<li class="${h.id === id ? "on" : ""}">
       <div class="row">${h.historico ? "" : `<input type="checkbox" class="sel-comparar" value="${esc(h.id)}" aria-label="Comparar ${esc(h.nombre)}" ${comparar.includes(h.id) ? "checked" : ""}>`}
       <a href="#/horarios?id=${esc(h.id)}">${esc(h.nombre)}</a></div>
@@ -1859,7 +1979,7 @@ async function vistaHorarios() {
           <a class="btn btn-red" href="#/generar">Generar horario</a>
           <a class="btn btn-ghost" href="#/clases">Armar a mano</a>
         </div>`}
-    </section><section id="det">${id || comparar.length >= 2 ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
+    </div></section><section id="det">${id || comparar.length >= 2 ? cargando() : vacio("Elige un horario para verlo.")}</section></div>`;
   const marcados = () => [...app.querySelectorAll(".sel-comparar:checked")].map((x) => x.value);
   const actualizarBarra = () => {
     const n = marcados().length;
@@ -1875,20 +1995,34 @@ async function vistaHorarios() {
     try {
       const [horarios, pref] = await Promise.all([Promise.all(comparar.slice(0, 3).map((x) => api.horario(x))),
         api.preferencias().catch(() => ({}))]);
+      if (revision !== revisionRuta) return;
       app.querySelector("#det").innerHTML = comparacionHtml(horarios, pref);
       prepararAtajos();
     } catch (e) {
-      app.querySelector("#det").innerHTML = errorHtml(e);
+      if (revision === revisionRuta) app.querySelector("#det").innerHTML = errorHtml(e);
     }
     return;
   }
-  if (!id) return;
+  if (!id) {
+    const elegido = lista.find(h => h.id === principal?.id && h.periodo === E.periodo && !h.simulacion && !h.historico);
+    if (elegido) {
+      try {
+        const h = await api.horario(elegido.id);
+        if (revision === revisionRuta && h.id === elegido.id && h.periodo === E.periodo) portadaPrincipal(app, h);
+      } catch {
+        if (revision === revisionRuta) toast("No se pudo abrir el horario principal.", "error");
+      }
+    }
+    return;
+  }
   try {
     const h = await api.horario(id);
+    if (revision !== revisionRuta) return;
     const d = h.detalle;
     const compatible = h.periodo === E.periodo && (!h.segunda_carrera || h.carrera === E.perfil.carrera);
     app.querySelector("#det").innerHTML = `<div class="card"><div class="row between"><h2>${esc(h.nombre)}</h2>
       <button class="btn btn-sm btn-ghost" id="borrar">Eliminar</button></div>
+      <div class="fijar-horario no-print"></div>
       ${h.segunda_carrera ? `<p class="gen-pareja">Doble carrera · ${esc(h.carrera)} + ${esc(h.segunda_carrera)}</p>
         <p class="small muted no-print">Aprobadas adicionales de ${esc(h.segunda_carrera)} · ${esc(h.aprobadas_segunda?.join(", ") || "Ninguna")}</p>
         ${compatible || h.historico ? "" : '<p class="notice small">La carrera principal o el período cambiaron. Este horario solo se puede consultar.</p>'}` : ""}
@@ -1927,6 +2061,8 @@ async function vistaHorarios() {
         ${compatible && (d.valido || (h.segunda_carrera && h.simulacion)) ?
           `<button class="btn btn-sm btn-ghost" type="button" id="duplicar">Duplicar</button>` : ""}
       </div>`}</div>`;
+    if (compatible && !h.historico && !h.simulacion && d.valido)
+      conectarPrincipal(app.querySelector("#det .fijar-horario"), h, api, principal);
     if (!h.historico) accionesHorario(app.querySelector("#det .card"), h, E.periodo);
     if (!enVisita() && !h.historico && !h.simulacion && modo() !== "desarrollo") {
       const compartir = document.createElement("div");
@@ -1935,6 +2071,7 @@ async function vistaHorarios() {
       enlacesHorario(compartir, id);
     }
     if (!h.historico && !h.simulacion && modo() !== "desarrollo") compararConAmigo(app.querySelector("#det .card"), h);
+    if (movilHorarios.matches) app.querySelector("#det").scrollIntoView({block:"start", behavior:"instant"});
     prepararAtajos();
     app.querySelector("#imprimir")?.addEventListener("click", () => window.print());
     // Editar no modifica el guardado: carga sus NRC en el constructor para guardar una versión nueva.
@@ -1976,7 +2113,7 @@ async function vistaHorarios() {
       ir("/horarios");
     });
   } catch (e) {
-    app.querySelector("#det").innerHTML = errorHtml(e);
+    if (revision === revisionRuta) app.querySelector("#det").innerHTML = errorHtml(e);
   }
 }
 

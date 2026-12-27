@@ -7,7 +7,7 @@ Aplicaciones (CMP 3002, PAA) sobre el motor de Estructuras de Datos del mismo eq
 
 **[Abrir la aplicación](https://usfq-schedule.vercel.app/) · [Manual para estudiantes](docs/manual_v3.md) · [Instalación local](#instalación-y-ejecución-local)**
 
-Esta guía describe el código de **v4.0**. La disponibilidad en el sitio público depende de
+Esta guía describe el código de **v4.5**. La disponibilidad en el sitio público depende de
 la versión desplegada y del catálogo publicado. La [entrega académica v1.0](docs/entrega/release_v1.0.md)
 se conserva como referencia histórica.
 
@@ -26,12 +26,15 @@ se conserva como referencia histórica.
 4. Guarda opciones en **Mis horarios**. Compara dos o tres, revisa las restricciones
    pendientes y descarga las clases en formato `.ics`.
 
-## Qué incluye v4.0
+## Qué incluye v4.5
+
+La [guía móvil](docs/manual_v3.md#desde-el-celular) explica cómo continuar un borrador, consultar dos
+mallas por semestre y fijar el horario principal. Consulta los [cambios de 4.1 a 4.5](CHANGELOG.md).
 
 | Pantalla | Funciones y límites |
 |---|---|
 | [Mi semestre](docs/semestre_v4.md) | Agenda semanal, calendario mensual, alertas en iCalendar, asistencia y metas de nota por materia. |
-| Panel | Próxima clase, pendientes, avance por semestre, último horario y seis fechas del semestre regular 202620. El aviso se muestra al abrir el panel. El archivo de agenda incluye una alarma por fecha un día antes. |
+| Panel | Próxima clase, pendientes, avance por semestre, horario principal y seis fechas del semestre regular 202620. El aviso se muestra al abrir el panel. El archivo de agenda incluye una alarma por fecha un día antes. |
 | Malla | Estados y motivos de bloqueo, equivalencias declaradas, exoneraciones, notas mínimas publicadas, procedencia, cobertura histórica por carrera y consulta del año de ingreso. Sin correspondencia documentada, la versión de la cohorte queda sin confirmar. |
 | Clases y NRC | Constructor manual, revisión de cruces, restricciones y componentes de teoría, ejercicio y laboratorio vinculados por «Agrupado con». |
 | Oferta y docentes | Búsqueda en el catálogo cargado, ficha y calendario por docente, campus, edificio, aula y cupos históricos. |

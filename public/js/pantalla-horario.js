@@ -104,12 +104,13 @@ function cuadrante(semana, colores) {
     <div class="ph-horas" aria-hidden="true">${escala}</div>${columnas.join("")}</div>`;
 }
 
-function agenda(semana, colores, dia) {
-  const bloques = semana.bloques.filter(b => b.dia === dia);
+function agenda(semana, colores, dia, fechaElegida) {
+  const bloques = semana.bloques.filter(b => b.dia === dia &&
+    (!fechaElegida || !b.rango || (b.rango.desde <= fechaElegida && fechaElegida <= b.rango.hasta)));
   const fecha = d => d.split("-").reverse().join("/");
   return `<div class="ph-elegir" role="group" aria-label="Día de la semana">${DIAS.map((nombre,i) =>
     `<button data-ph-dia="${i}" aria-pressed="${i === dia}" aria-label="${nombre.slice(0,3)} · ${nombre}">${nombre.slice(0,3)}</button>`).join("")}</div>
-    <div class="ph-agenda"><h3 tabindex="-1">${DIAS[dia]}</h3>
+    <div class="ph-agenda"><h3 tabindex="-1">${DIAS[dia]}${fechaElegida ? " · " + fecha(fechaElegida) : ""}</h3>
     ${bloques.length ? bloques.map(b => {
       const s = b.seccion;
       return `<article tabindex="-1" class="ph-reunion" data-tono="${colores.get(s.codigo)}" data-ph-codigo="${esc(s.codigo)}">
@@ -164,9 +165,12 @@ export function abrirHorarioCompleto(secciones, opciones = {}) {
   const botonColores = dialogo.querySelector("[data-ph-colores]");
   const marca = document.createElement("span");
   marca.setAttribute("aria-hidden", "true");
-  let modo = "semana", pintar = false, temporizador;
-  const hoy = relojQuito(semana).dia;
-  let dia = semana.bloques.some(b => b.dia === hoy) ? hoy : semana.bloques[0]?.dia ?? hoy;
+  let modo = opciones.hoy || opciones.porDia ? "dia" : "semana", pintar = false, temporizador;
+  const ahora = new Date(), hoy = relojQuito(semana, ahora).dia;
+  // Solo «Ver hoy» limita los bloques a una fecha civil. Los controles de día
+  // y semana siguen permitiendo consultar el patrón completo.
+  let fechaElegida = opciones.hoy ? fechaQuito(ahora) : null;
+  let dia = fechaElegida || semana.bloques.some(b => b.dia === hoy) ? hoy : semana.bloques[0]?.dia ?? hoy;
 
   function actualizarReloj() {
     clearTimeout(temporizador);
@@ -189,7 +193,7 @@ export function abrirHorarioCompleto(secciones, opciones = {}) {
     const sinHora = semana.sinHora.length ? `<p class="ph-aviso">Sin horario publicado · ${semana.sinHora.map(s =>
       esc(s.codigo) + " (NRC " + esc(s.nrc) + ")").join(", ")}</p>` : "";
     caja.innerHTML = !colores.size ? sinHora || '<p class="ph-aviso">Sin secciones para mostrar.</p>' :
-      pintar ? paleta(colores) : (modo === "semana" ? cuadrante(semana,colores) : agenda(semana,colores,dia)) + sinHora;
+      pintar ? paleta(colores) : (modo === "semana" ? cuadrante(semana,colores) : agenda(semana,colores,dia,fechaElegida)) + sinHora;
     caja.scrollTo(0,0);
     actualizarReloj();
   }
@@ -200,6 +204,7 @@ export function abrirHorarioCompleto(secciones, opciones = {}) {
     const datos = boton.dataset;
     if ("phSalir" in datos) return dialogo.close();
     pintar = "phColores" in datos && !pintar;
+    if (datos.phVista || "phDia" in datos || "phClase" in datos) fechaElegida = null;
     if (datos.phVista) modo = datos.phVista;
     if ("phDia" in datos || "phClase" in datos) {
       dia = Number(datos.phDia ?? datos.phClase);

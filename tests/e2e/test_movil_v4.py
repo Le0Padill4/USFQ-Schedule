@@ -82,6 +82,10 @@ def probar(motor, base, carpeta):
         }""")
         comprobar_controles(page, ["#btn-tema", "#btn-idioma", "#asis-boton", "#visitar", "#f-entrar button"])
         page.tap("#asis-boton")
+        # El toque inicial deja ver las sugerencias sin activar el teclado en pantalla.
+        expect(page.locator("#asis-cerrar")).to_be_focused()
+        page.keyboard.press("Escape")
+        page.locator("#asis-boton").press("Enter")
         expect(page.locator("#asis-input")).to_be_focused()
         expect(page.locator("#asis-panel")).to_have_attribute("aria-modal", "true")
         page.locator("#asis-enviar").press("Tab")

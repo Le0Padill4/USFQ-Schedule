@@ -1,4 +1,4 @@
-# Manual para estudiantes · USFQ Schedule v4.0
+# Manual para estudiantes · USFQ Schedule v4.5
 
 Usa el planificador para saber qué materias podrías tomar, probar horarios y preparar
 preguntas para tu coordinación. La aplicación es independiente de la USFQ. No realiza
@@ -14,21 +14,42 @@ horarios y cupos antes de inscribirte.
 
 En la barra inferior, **Panel** reúne tu próxima clase, los pendientes de hoy y los
 próximos exámenes que registraste. Las horas corresponden a Quito. Si guardaste
-varios horarios, elige uno junto a **Próxima clase**. Pulsa **Abrir agenda** para
-añadir actividades o marcarlas como completadas.
+varios horarios, elige uno y toca la estrella **Fijar como principal**. Puedes cambiarlo desde
+el Panel o desde el detalle en **Horarios**. El selector permite consultar otras opciones sin
+cambiar la elección. La estrella activa permite quitarla.
+
+El Panel ofrece **Generar horario** cuando empiezas. Si hay fechas suficientes, antes de las
+clases destaca los NRC para preparar la matrícula, durante el semestre permite abrir **Ver hoy**
+y al terminar propone **Actualizar aprobadas**. Confirma las fechas de inscripción en la universidad.
+La agenda personal está en **Más → Mi semestre**.
 
 En **Más → Perfil → Mis carreras** toca la carrera que quieres revisar. Los datos de tu cuenta y las
 opciones de seguridad se abren por separado. En **Más** también puedes cambiar el idioma y el tema.
 El panel agrupa las herramientas, las materias con secciones, el avance por semestre y los horarios guardados.
 
-En **Malla**, elige **Semestres**, **Árbol** o **Mapa**. En **Generar**, usa **Ajustes**
-para llegar a las franjas de tiempo o **Revisar** para ir al botón de generación.
+En **Malla**, toca un semestre para desplegarlo. Al empezar se abre el nivel declarado en Banner
+o el primer semestre pendiente. Puedes ver solo las **Disponibles** u **Ocultar aprobadas**.
+El círculo junto a una materia marca o quita su aprobación directa. **Deshacer** revierte el cambio.
+Toca el nombre para consultar requisitos, equivalencias y secciones. Desliza la cabecera de la ficha
+hacia abajo o usa el botón para cerrarla. Al alternar de carrera se recuerda la vista de cada una.
+
+En **Generar → Materias**, toca el nombre para incluir una materia. Ajusta la prioridad si la
+quieres opcional o prioritaria. En **Preferencias** puedes ajustar horas, docentes y créditos.
+Toca **Generar** desde cualquiera de los dos pasos. En **Resultados**, abre **Ver horario** o
+**NRC y detalles** para consultar la explicación, las secciones y las acciones de cada opción.
+
+Puedes ir a Malla y regresar por **Panel → Continuar borrador**. En esta pestaña se conservan la
+selección, los filtros, los ajustes y el punto de lectura. **Preferencias → Reiniciar búsqueda**
+descarta el borrador tras confirmar. Recargar, salir o cambiar la combinación de carreras del perfil
+también puede descartarlo. Usa **Guardar** para conservar una propuesta en tu cuenta.
+
 Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
 
 En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
 **Ver semana** recupera la cuadrícula. El menú **Más** incluye **Mi semestre**, **Mi plan** y **Perfil**.
-Toca a Gastón en la cabecera para abrir el chat. Puedes cerrarlo con
-la cruz del diálogo o con Escape.
+Toca a Gastón en la cabecera para ver sugerencias relacionadas con la pantalla. Solo se envía la
+pregunta que elijas. Puedes minimizar el chat deslizando su cabecera hacia abajo o con el botón
+de minimizar. También puedes cerrarlo con la cruz o con Escape.
 
 Si estás de visita, **Crear cuenta** inicia el proceso para conservar tu trabajo.
 Revisa el resumen antes de autorizar la copia. Salir o recargar borra la visita temporal.
@@ -61,9 +82,10 @@ por correo.
 1. En **¿Cuál es tu carrera?**, busca por nombre, colegio o código. Comprueba el
    código incluso si reconoces el nombre. Existen carreras con títulos parecidos.
    Revisa el enlace de la malla y su procedencia.
-2. En **¿Qué materias ya aprobaste?**, marca solo las aprobadas. Si marcas un semestre,
-   revisa las excepciones. Declara el nivel exonerado de inglés, tu nivel en Banner si
-   lo conoces y cualquier exoneración aplicable. Podrás corregirlos en **Perfil**.
+2. En **¿Qué materias ya aprobaste?**, abre **¿Estudias otra carrera?** si quieres elegir
+   una segunda malla compatible. Indica tu semestre en Banner si lo conoces. Revisa
+   **Exoneraciones de inglés y posgrado** si corresponde. Marca solo las materias aprobadas
+   de la carrera principal. Puedes completar ambas mallas después de **Guardar y continuar**.
 3. Consulta en **Panel** el avance por semestre, la oferta disponible para tu progreso
    y el último horario guardado. Para volver a la selección inicial, abre
    **Perfil → Revisar materias aprobadas**.
@@ -188,7 +210,7 @@ Para pedir propuestas en **Generar** sigue estos pasos.
 4. Define las horas, días y docentes. Un criterio obligatorio descarta las opciones
    que lo incumplen. Una preferencia modifica el puntaje. Puedes minimizar huecos
    o días de clase. **Incluir secciones sin cupo** sirve para simular.
-5. Pulsa **Generar los mejores horarios**. Compara la opción principal con hasta dos
+5. Pulsa **Generar** en el celular o **Generar los mejores horarios** en escritorio. Compara la opción principal con hasta dos
    respaldos. **Horarios variados** favorece alternativas distintas. **Sustituir**
    vuelve a cargar las materias como obligatorias y excluye el NRC elegido. Revisa
    los criterios y genera de nuevo.

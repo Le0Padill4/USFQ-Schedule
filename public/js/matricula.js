@@ -59,7 +59,7 @@ export function accionesHorario(caja, h, periodo) {
   (caja.querySelector("table.nrc, .cal") || caja.lastElementChild).before(acciones);
 }
 
-function abrirMatricula(h, origen) {
+export function abrirMatricula(h, origen) {
   const grupos = agruparNrc(h.detalle.secciones);
   const todos = grupos.flatMap(g => g.secciones.map(s => s.nrc));
   const avisos = h.detalle.restricciones_sin_verificar || [];

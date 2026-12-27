@@ -58,7 +58,10 @@ def verificar(page, base, carpeta):
     capturar("bloques", "#f-gen > fieldset")
     page.locator("#franjas-personales button").click()
     capturar("dias", 'fieldset:has([name="bloq"])')
-    page.locator("#ir-generar").press("Enter")
+    expect(page.locator("#ir-generar")).to_be_disabled()
+    page.locator("#gen-ajustes").focus()
+    webkit_mac = sys.platform == "darwin" and page.context.browser.browser_type.name == "webkit"
+    page.keyboard.press("Alt+Tab" if webkit_mac else "Tab")
     expect(page.locator("#btn-generar")).to_be_focused()
     page.set_viewport_size({"width": 768, "height": 920})
     expect(page.locator("#ir-generar")).to_be_hidden()
@@ -67,6 +70,11 @@ def verificar(page, base, carpeta):
     page.click("#btn-generar")
     expect(page.locator(".resultado").nth(1)).to_be_visible(timeout=30000)
     capturar("resultados", ".resultado")
+    page.locator("#ir-materias").press("Enter")
+    expect(page.locator("#buscar-generador")).to_be_visible()
+    page.locator("#ir-generar").press("Enter")
+    expect(page.locator("#resultados")).to_be_focused()
+    page.locator(".resultado [data-detalle-gen]").first.press("Enter")
     semana = page.locator(".resultado .cal").first
     capturar("semana", ".resultado .cal .week")
     semana.get_by_role("button", name="Ver por día").click()

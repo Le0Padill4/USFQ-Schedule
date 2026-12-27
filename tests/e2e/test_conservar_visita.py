@@ -49,6 +49,11 @@ def prueba(b, base):
     page.fill("input[name=cmax]", "12")
     page.click("#guardar-pref")
     expect(page.locator("#toasts")).to_contain_text("Revisa el rango de créditos")
+    # Descarta el borrador inválido. Las preferencias guardadas sí pasan a la cuenta.
+    page.click("#descartar-borrador")
+    page.click(".modal [data-si]")
+    expect(page.locator("[name=cmin]")).to_have_value("12")
+    expect(page.locator("[name=gaps]")).to_be_checked()
     page.click('nav a[href="#/panel"]')
     expect(page.locator(".panel-v3")).to_be_visible()
     guardar(page)

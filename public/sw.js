@@ -3,8 +3,10 @@
 // - Solo guarda recursos públicos y estáticos del mismo origen (HTML, CSS, JS, íconos y logo).
 // - Red primero: con conexión siempre se usa la versión desplegada; la caché solo responde sin conexión.
 // - Actualización controlada: la versión nueva espera hasta que el usuario pulse «Actualizar».
-const VERSION = "usfq-schedule-v4.0-perfil-doble";
+const VERSION = "usfq-schedule-v4.5-movil";
 const ESTATICOS = [
+  "uso-movil.css", "js/inicio-carrera.js", "js/deslizar.js", "panel-movil.css", "js/panel-movil.js",
+  "malla-movil.css", "js/malla-movil.js", "generador-movil.css", "js/generador-movil.js",
   "panel-ligero.css", "malla-doble.css", "js/malla-doble.js", "perfil-doble.css", "js/perfil-doble.js",
   "doble-carrera.css", "js/doble-carrera.js",
   "mapa.css", "js/mapa.js", "hoy.css", "js/hoy.js", "matricula.css", "js/matricula.js",

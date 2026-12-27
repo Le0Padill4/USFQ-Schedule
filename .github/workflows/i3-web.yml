@@ -40,6 +40,13 @@ jobs:
           export AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
           python tests/e2e/test_perfil_doble.py /tmp/capturas
           python tests/e2e/test_panel_ligero.py /tmp/capturas
+      - name: Navegación, generador, mallas, horario principal y gestos móviles
+        run: |
+          export AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          python tests/e2e/test_uso_movil.py /tmp/capturas
+          python tests/e2e/test_generador_movil.py /tmp/capturas
+          python tests/e2e/test_malla_movil.py /tmp/capturas
+          python tests/e2e/test_panel_movil.py /tmp/capturas
       - name: Árbol de prerrequisitos y vistas móviles de carrera, oferta, generador y comparación
         run: |
           node --test tests/arbol.mjs tests/mapa.mjs tests/matricula.mjs tests/pantalla-horario.mjs tests/hoy.mjs
