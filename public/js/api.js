@@ -89,6 +89,8 @@ const cuenta = {
   guardarAprobadas: (aprobadas, equivalencias = {}) =>
     pedir("PUT", "/api/v1/me/passed-courses", { aprobadas, equivalencias }),
   elegibilidad: (term) => pedir("GET", "/api/v1/me/eligibility" + q({ term })),
+  segundaCarrera: () => pedir("GET", "/api/v1/me/second-career"),
+  guardarSegunda: (datos) => pedir("PUT", "/api/v1/me/second-career", datos),
   elegibilidadDoble: (periodo, segunda_carrera, aprobadas_segunda = []) =>
     pedir("POST", "/api/v1/schedules/eligibility", {periodo, segunda_carrera, aprobadas_segunda}),
   preferencias: () => pedir("GET", "/api/v1/me/preferences"),

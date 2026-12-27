@@ -1,5 +1,21 @@
 # Estado del proyecto
 
+## Dos mallas en el perfil y simplificación móvil
+
+**Perfil → Mis carreras** guarda una segunda malla compatible. Panel y Malla presentan el avance
+de cada una. El generador abre la pareja guardada y permite hacer simulaciones independientes.
+La revisión aditiva `0012_perfil_doble` guarda la pareja activa, una revisión y el historial privado
+de aprobadas exclusivas. Véanse la [guía](manual_v3.md#guardar-una-segunda-carrera-y-ver-las-dos-mallas)
+y el [procedimiento de despliegue](despliegue.md).
+
+Verificación local previa al PR, con datos sintéticos y el catálogo de desarrollo.
+
+- `python scripts/run_unittest_ci.py` bajo coverage pasó 442 pruebas con un 83 % en el alcance de PAA.
+- `python -m unittest discover -s integration_tests -v` pasó 84 pruebas con PostgreSQL 17.
+- `node --test tests/*.mjs` pasó 66 pruebas. `python -m ruff check .` pasó.
+- `python tests/e2e/test_perfil_doble.py /tmp/capturas` recorrió perfil, recarga, avance de ambas mallas, transferencia de visita y generador. Chromium y WebKit cubrieron el recorrido en dimensiones simuladas. Se agregó `test_panel_ligero.py` para el panel y los accesos móviles.
+- `test_accesibilidad_v3.py` con axe y FastAPI local revisó 320 combinaciones sin infracciones detectadas ni desbordes. En 240 hubo elementos que la herramienta dejó para revisión humana. No acredita conformidad completa ni una prueba en teléfono físico.
+
 ## Horarios de doble carrera
 
 El [generador de dos carreras](manual_v3.md#armar-un-horario-de-doble-carrera) admite visitas

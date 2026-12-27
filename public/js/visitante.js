@@ -1,4 +1,4 @@
-// La segunda carrera y sus aprobadas pertenecen al horario, no al perfil.
+// Copia mínima para un horario. Nunca arrastra la revisión ni la identidad del perfil.
 export function contextoDoble({segunda_carrera, aprobadas_segunda = []} = {}) {
   return segunda_carrera ? {segunda_carrera, aprobadas_segunda: [...aprobadas_segunda]} : {};
 }
@@ -8,6 +8,11 @@ export function nuevaVisita(pedir) {
   const datos = { carrera: null, nivel: null, ingles_exonerado: 0, exoneracion_posgrado: false,
     nickname: "Visitante", onboarding_completo: false };
   let aprobadas = [], preferencias = {};
+  let segunda = null, revision = 0;
+  const historial = new Map();
+  const pareja = codigo => JSON.stringify([datos.carrera, codigo]);
+  const segundaCarrera = () => ({carrera:datos.carrera, segunda_carrera:segunda, revision,
+    aprobadas_segunda: segunda ? [...historial.get(pareja(segunda))] : []});
   const horarios = new Map(), semestres = new Map();
   const semestre = (t) => structuredClone(semestres.get(t) ?? {revision:0, eventos:[], asistencias:[], metas:[]});
   const simular = (operacion, extra = {}, signal) => {
@@ -27,6 +32,7 @@ export function nuevaVisita(pedir) {
       const { carrera, nivel, ingles_exonerado, exoneracion_posgrado } = datos;
       return {
         perfil: { carrera, nivel, ingles_exonerado, exoneracion_posgrado, onboarding_completo: true },
+        ...(segunda ? {perfil_doble:{carrera, ...contextoDoble(segundaCarrera())}} : {}),
         aprobadas: [...aprobadas], preferencias: structuredClone(preferencias),
         ...(semestres.size ? {semestres:structuredClone(Object.fromEntries(semestres))} : {}),
         horarios: [...horarios.values()].map(({ nombre, origen, periodo, nrcs, simulacion, ...otros }) =>
@@ -38,6 +44,8 @@ export function nuevaVisita(pedir) {
     guardarPerfil: async (cambios) => {
       if (cambios.carrera && cambios.carrera !== datos.carrera) {
         aprobadas = []; horarios.clear();
+        if (datos.carrera) revision++;
+        segunda = null;
       }
       Object.assign(datos, cambios);
       return { ...datos };
@@ -49,6 +57,29 @@ export function nuevaVisita(pedir) {
       const antes = aprobadas.length;
       progresar([...aprobadas, ...materias]);
       return { agregadas: aprobadas.length - antes };
+    },
+    segundaCarrera: async () => segundaCarrera(),
+    guardarSegunda: async (cambio) => {
+      const vigente = () => {
+        if (!datos.carrera || cambio.carrera !== datos.carrera || cambio.revision !== revision) {
+          throw new Error("El perfil cambió. Vuelve a abrirlo antes de guardar.");
+        }
+      };
+      vigente();
+      const id = cambio.segunda_carrera;
+      if (id !== null) {
+        if (!id || id === datos.carrera) throw new Error("Elige otra segunda carrera.");
+        const codigos = cambio.aprobadas_segunda ?? historial.get(pareja(id)) ?? [];
+        const estado = await simular("eligibility", {segunda_carrera:id, aprobadas_segunda:[...codigos]});
+        vigente();
+        if (estado.carrera !== datos.carrera || estado.segunda_carrera !== id) {
+          throw new Error("No se pudo confirmar la combinación.");
+        }
+        historial.set(pareja(id), [...estado.aprobadas_segunda]);
+      }
+      segunda = id;
+      revision++;
+      return segundaCarrera();
     },
     elegibilidad: () => simular("eligibility"),
     elegibilidadDoble: (_periodo, segunda_carrera, aprobadas_segunda = []) =>
@@ -142,6 +173,17 @@ export async function copiarVisita(estado, enviar, omitir = false) {
   }
   const progreso = await leer("passed-courses");
   if (aprobadas.some((c) => !progreso.aprobadas.includes(c))) throw new Error("Faltan materias por confirmar.");
+  if (estado.datos.perfil_doble) {
+    const par = estado.datos.perfil_doble;
+    const actual = await leer("second-career");
+    // No sobrescribir una edición posterior si la respuesta del primer PUT se perdió.
+    if (!actual.revision && actual.carrera === par.carrera && !actual.segunda_carrera) {
+      await enviar("PUT", "second-career", {...par, revision:actual.revision});
+    }
+    if (!contiene(await leer("second-career"), par)) {
+      throw new Error("La segunda carrera cambió. Comprueba el progreso de la cuenta antes de continuar.");
+    }
+  }
   if (Object.keys(preferencias).length) {
     if (!estado.preferenciasListas) {
       await enviar("PUT", "preferences", preferencias);

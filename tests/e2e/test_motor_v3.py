@@ -28,6 +28,7 @@ def main():
             page.click('nav a[href="#/generar"]')
             for c in ("ESP 1001", "CMP 1001", "MAT 1201", "ECN 1001", "MAT 1401"):
                 page.select_option(f"select[name='m:{c}']", "req")
+            page.click("#ir-ajustes")
             page.click("#agregar-franja")
             page.select_option("[data-tipo]", "Transporte")
             page.select_option("[data-dia]", "6")

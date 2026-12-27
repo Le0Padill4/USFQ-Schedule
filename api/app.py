@@ -81,6 +81,7 @@ class Preferences(BaseModel):
     k: int = Field(default=10,ge=1,le=50)
 
 MESSAGES={
+    'SECOND_CAREER_CHANGED':'Tu perfil cambió. Recarga para revisar la última versión.',
     'SEMESTER_CHANGED':'El semestre cambió en otra pestaña. Recarga para ver la última versión.',
     'INVALID_INPUT':'Revisa los datos ingresados.', 'MESSAGE_TOO_LONG':'El mensaje es demasiado largo.',
     'ORIGIN':'El origen de la solicitud no está autorizado.', 'CSRF':'La solicitud no pudo verificarse; actualiza la página.',
@@ -339,6 +340,9 @@ def create_app(engine, allowed_origin, rate_secret, *, vercel_proxy=False,
                         ignored=c.execute(text('DELETE FROM user_passed_course p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
                         removed_equiv=c.execute(text('DELETE FROM user_equivalence p WHERE p.user_id=:uid AND NOT EXISTS (SELECT 1 FROM curriculum_course cc WHERE cc.snapshot_id=:curriculum AND cc.career_code=:career AND cc.code=p.course_code) AND NOT EXISTS (SELECT 1 FROM requirement_alternative a WHERE a.snapshot_id=:curriculum AND a.career_code=:career AND a.code=p.course_code) RETURNING course_code'),{'uid':uid,'curriculum':record['curriculum_id'],'career':career}).scalars().all()
                         ignored=sorted(set(ignored).union(removed_equiv))
+                if selected_career != current_career:
+                    from api.perfil_doble import desactivar
+                    desactivar(c,uid)
             elif 'version_malla' in values: return error('INVALID_INPUT',400)
             mapping={'nickname':'nickname','ingles_exonerado':'english_exempt_level','exoneracion_posgrado':'postgrad_exemption','nivel':'class_standing','onboarding_completo':'onboarding_completed'}
             for key,column in mapping.items():

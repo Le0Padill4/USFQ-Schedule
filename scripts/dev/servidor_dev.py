@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ))
 
+from api import perfil_doble  # noqa: E402
 from services import ErrorServicio, ServicioAcademico  # noqa: E402
 from services.asistente.asistente import Asistente, contexto_desde_perfil, preguntas_frecuentes  # noqa: E402
 from services.plan_carrera import planificar  # noqa: E402
@@ -277,6 +278,19 @@ class Api:
                 raise ErrorApi(409, "SEMESTER_CHANGED", "El semestre cambió en otra pestaña.")
             registros[t] = dict(cuerpo, revision=actual["revision"] + 1)
             return 200, registros[t], None
+        if ruta == "/api/v1/me/second-career" and metodo in {"GET", "PUT"}:
+            if metodo == "PUT":
+                self._limitar("perfil_doble:" + u["usuario"], 60)
+            with self.db.bloqueo:
+                actual = u.get("perfil_doble", perfil_doble.vacio())
+                if metodo == "PUT":
+                    try:
+                        perfil_doble.validar(cuerpo)
+                        actual = perfil_doble.actualizar(perfil["carrera"], actual, cuerpo, self.s)
+                    except ErrorServicio as exc:
+                        raise ErrorApi(exc.estado_http, exc.codigo, exc.mensaje) from None
+                    u["perfil_doble"] = actual
+                return 200, perfil_doble.consultar(perfil["carrera"], actual, self.s), None
         if ruta == "/api/v1/me/profile":
             if metodo == "GET":
                 return 200, perfil, None
@@ -295,10 +309,14 @@ class Api:
                     codigos = {x["codigo"] for x in malla["materias"]}
                     # Igual que la API real: lo que no aplica a la nueva malla se conserva como historial.
                     ignoradas = sorted({c for c in [*u["aprobadas"], *u["equivalencias"]] if c not in codigos})
-                for k in ("nickname", "carrera", "version_malla", "ingles_exonerado", "exoneracion_posgrado",
-                          "nivel", "onboarding_completo"):
-                    if k in cambios:
-                        perfil[k] = cambios[k]
+                with self.db.bloqueo:
+                    if cambios.get("carrera", perfil["carrera"]) != perfil["carrera"] and "perfil_doble" in u:
+                        u["perfil_doble"]["segunda_carrera"] = None
+                        u["perfil_doble"]["revision"] += 1
+                    for k in ("nickname", "carrera", "version_malla", "ingles_exonerado", "exoneracion_posgrado",
+                              "nivel", "onboarding_completo"):
+                        if k in cambios:
+                            perfil[k] = cambios[k]
                 if not isinstance(perfil["ingles_exonerado"], int) or not 0 <= perfil["ingles_exonerado"] <= 7:
                     raise ErrorApi(400, "INVALID_PROFILE", "ingles_exonerado debe estar entre 0 y 7")
                 return 200, dict(perfil, ignoradas=ignoradas), None
@@ -715,6 +733,8 @@ class Api:
             return 200, {
                 "formato": "usfq-schedule-exportacion@1", "cuenta": {"usuario": u["usuario"]},
                 "perfil": u["perfil"], "progreso": {"aprobadas": u["aprobadas"], "equivalencias": u["equivalencias"]},
+                "perfil_doble": perfil_doble.consultar(
+                    u["perfil"]["carrera"], u.get("perfil_doble", perfil_doble.vacio()), exportar=True),
                 "preferencias": u["preferencias"], "semestres": u.get("semestres", {}),
                 "horarios": [{k: h[k] for k in ("nombre", "periodo", "nrcs", "origen", "puntaje",
                                                    "creado", "simulacion", "carrera", "segunda_carrera",

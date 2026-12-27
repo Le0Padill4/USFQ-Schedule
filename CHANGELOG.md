@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## v4.0 · Mis carreras y vista móvil
+
+- Guarda la segunda carrera en **Perfil**. En el panel y en **Malla** puedes ver el progreso de cada una y alternar entre ambas.
+- **Generar** empieza con la pareja y el avance guardados. Las simulaciones se mantienen independientes.
+- En el celular, los ajustes, informes y datos de cuenta se despliegan cuando los necesitas. Toca una materia para abrir su ficha en el mismo lugar.
+- La migración `0012_perfil_doble` agrega el historial privado por pareja con revisión para evitar sobreescribir cambios.
+
 ## v4.0 · Horarios de doble carrera
 
 - **Generar → Doble carrera** combina materias de dos mallas en un horario. Puedes filtrar por carrera, ver coincidencias y declarar aprobadas adicionales sin cambiar tu perfil.

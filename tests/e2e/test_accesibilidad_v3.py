@@ -111,7 +111,10 @@ def auditar(page, base: str, registros: list, alta_admin=None):
     expect(page.locator("#personalizar-gaston")).to_be_focused()
     page.keyboard.press("Escape")
     expect(page.locator("#asis-boton")).to_be_focused()
-    abrir("perfil", "#f-clave")
+    abrir("perfil", "#perfil-cuenta")
+    if not page.locator("#f-clave").is_visible():
+        page.click("#perfil-cuenta > summary")
+    expect(page.locator("#f-clave")).to_be_visible()
     page.click(".seguridad summary")
     expect(page.locator("#exportar-progreso-mcp")).to_be_visible()
     medir("perfil")

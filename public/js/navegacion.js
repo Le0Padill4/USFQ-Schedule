@@ -29,7 +29,32 @@ function cerrarDesdeFuera(evento) {
   const boton = document.querySelector('#nav-mas[aria-expanded="true"]');
   if (boton && !boton.closest("nav").contains(evento.target)) boton.setAttribute("aria-expanded", "false");
 }
+
+// Se mueven los controles originales, con sus listeners y el tema/idioma actuales.
+// Al salir desaparece «Más» y los dos botones vuelven a la cabecera.
+let ubicarPreferencias;
+function preferenciasAdaptables(nav) {
+  const controles = document.querySelector(".preferencias-ui");
+  const usuario = document.getElementById("user-chip");
+  const movil = matchMedia("screen and (max-width: 720px)");
+  function ubicar() {
+    const menu = movil.matches && nav.querySelector("#nav-extra");
+    const foco = document.activeElement;
+    if (menu && !menu.contains(controles)) {
+      menu.append(controles);
+      if (controles.contains(foco)) nav.querySelector("#nav-mas").focus({preventScroll:true});
+    } else if (!menu && controles.parentNode !== usuario.parentNode) {
+      usuario.before(controles);
+      if (controles.contains(foco)) foco.focus({preventScroll:true});
+    }
+  }
+  movil.addEventListener("change", ubicar);
+  window.addEventListener("usfq:sesion", ubicar);
+  return ubicar;
+}
+
 export function pintarNavegacion(nav, enlaces, ruta) {
+  ubicarPreferencias ??= preferenciasAdaptables(nav);
   document.addEventListener("pointerdown", cerrarDesdeFuera, true);
   document.addEventListener("focusin", cerrarDesdeFuera, true);
   const actual = ruta.split("?")[0];
@@ -45,22 +70,26 @@ export function pintarNavegacion(nav, enlaces, ruta) {
     '<button type="button" id="nav-mas" aria-expanded="false" aria-controls="nav-extra"' +
     (otros.some(([r]) => r === actual) ? ' class="actual"' : '') + '>' + icono("mas") + texto + '</button>' +
     '<div id="nav-extra">' + otros.map(enlace).join("") + '</div>';
+  ubicarPreferencias();
   const boton = nav.querySelector("#nav-mas");
   const abierto = () => boton.getAttribute("aria-expanded") === "true";
   boton.onclick = () => {
     boton.setAttribute("aria-expanded", String(!abierto()));
-    if (abierto()) nav.querySelector("#nav-extra a")?.focus();
+    if (abierto()) {
+      nav.querySelector("#nav-extra").scrollTop = 0;
+      nav.querySelector("#nav-extra a")?.focus({preventScroll:true});
+    }
   };
   nav.onkeydown = (e) => {
     if (abierto() && e.key === "Escape") {
       boton.setAttribute("aria-expanded", "false");
-      boton.focus();
+      boton.focus({preventScroll:true});
     }
   };
   nav.onclick = (e) => {
     if (e.target.closest("a") && abierto()) {
       boton.setAttribute("aria-expanded", "false");
-      boton.focus();
+      boton.focus({preventScroll:true});
     }
   };
 }

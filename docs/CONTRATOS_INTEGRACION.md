@@ -9,6 +9,18 @@
 >
 > El motor de dominio (`domain/`) conserva las firmas acordadas en Estructuras de Datos que se describen abajo; PAA no las modificó. El resto de este documento es la propuesta v0.3 de Estructuras de Datos y se conserva como historial.
 
+## Segunda carrera del perfil
+
+`GET /api/v1/me/second-career` y `PUT /api/v1/me/second-career` usan la sesión actual. Devuelven
+`{carrera, segunda_carrera, aprobadas_segunda, revision}`. PUT exige CSRF, la principal esperada,
+el código de la segunda o null y la última revisión. Sin la lista opcional de aprobadas de la segunda
+se recupera el avance de esa pareja. Una edición obsoleta devuelve 409. Cambiar la principal desactiva
+la segunda. El avance se conserva por pareja y no modifica los horarios guardados.
+
+En la elegibilidad doble, `progreso_segunda` es el informe individual de la segunda malla con sus
+créditos, materias y restricciones. Las aprobaciones directas comunes compatibles se reflejan desde
+la principal. Se declaran aparte únicamente las materias concretas exclusivas de la segunda malla.
+
 ## Horario de doble carrera
 
 El campo opcional `segunda_carrera` y la lista opcional `aprobadas_segunda` se admiten en generación, validación y guardado. Para conocer las materias de ambas mallas se usa `POST /api/v1/schedules/eligibility` con período y esos campos (en visita, `POST /api/v1/visitor/eligibility` con los campos al mismo nivel que `perfil`). Sin segunda carrera se mantiene el contrato normal.

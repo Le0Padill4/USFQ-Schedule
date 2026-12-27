@@ -177,6 +177,10 @@ def install_cuentas(app, engine, *, session, check_csrf, hasher, dummy, error, t
             semestres = {t: dict(d, revision=v) for t, v, d in c.execute(text(
                 'SELECT term_id, revision, data FROM semester_workspace WHERE user_id=:uid'), {'uid': uid})}
             extra = {'semestres': semestres}
+            from api import perfil_doble
+            if perfil_doble.disponible(c):
+                carrera, doble = perfil_doble.leer(c, uid)
+                extra['perfil_doble'] = perfil_doble.consultar(carrera, doble, exportar=True)
             if funciones.plataforma():
                 extra['planes'] = [dict(nombre=p['name'], carrera=p['career_code'], datos=p['data'],
                                         creado=p['created_at'].isoformat(), actualizado=p['updated_at'].isoformat())

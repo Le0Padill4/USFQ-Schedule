@@ -32,9 +32,14 @@ jobs:
           python tests/e2e/test_conservar_visita.py
       - name: Horario de doble carrera con y sin cuenta, guardado y accesibilidad
         run: |
-          node --test tests/doble-carrera.mjs
+          node --test tests/doble-carrera.mjs tests/malla-doble.mjs tests/perfil-doble.mjs
           npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-save axe-core@4.14.1
           AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" python tests/e2e/test_horario_doble.py /tmp/capturas
+      - name: Perfil de doble carrera, progreso independiente y panel móvil
+        run: |
+          export AXE_CORE_JS="$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          python tests/e2e/test_perfil_doble.py /tmp/capturas
+          python tests/e2e/test_panel_ligero.py /tmp/capturas
       - name: Árbol de prerrequisitos y vistas móviles de carrera, oferta, generador y comparación
         run: |
           node --test tests/arbol.mjs tests/mapa.mjs tests/matricula.mjs tests/pantalla-horario.mjs tests/hoy.mjs

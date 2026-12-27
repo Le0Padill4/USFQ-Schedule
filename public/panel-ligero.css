@@ -1,0 +1,102 @@
+/* Acceso directo a cada malla. El número y la barra provienen del mismo informe. */
+.panel-mallas {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s-4); margin-block: var(--s-3) var(--s-4);
+}
+.panel-malla {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  gap: var(--s-1) var(--s-2); text-decoration: none; border-radius: var(--radius-sm);
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.panel-malla .icono-movil { display: block; justify-self: end; width: 18px; }
+.panel-carrera { color: var(--ink); font-weight: 650; line-height: 1.35; }
+.panel-malla:is(:hover,:focus-visible) .panel-carrera { text-decoration: underline; text-underline-offset: 3px; }
+.panel-creditos { color: var(--muted); font-size: var(--fs-md); }
+.panel-malla strong { justify-self: end; font-size: var(--fs-md); }
+.panel-barra {
+  grid-column: 1/-1; display: block; border-radius: var(--radius-pill);
+  overflow: hidden; height: 6px; background: var(--line); margin-top: var(--s-1);
+}
+.panel-barra span { display: block; height: 100%; background: var(--red); border-radius: inherit; }
+.panel-acciones { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--s-3); align-items: center; }
+.panel-acciones > .btn-red { grid-area: 3 / 1; }
+#panel-herramientas { display: contents; }
+#panel-herramientas > :not(.row), #panel-guardados { grid-column: 1/-1; }
+#panel-herramientas p { margin: 0; }
+#panel-herramientas .row { grid-area: 3 / 2; }
+
+@media screen and (max-width: 720px) {
+  /* En una primera visita solo hace falta una acción. Si hay tareas o clases sí aparecen. */
+  .hoy-cabecera:has(.panel-agenda) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: var(--s-2);
+  }
+  .panel-agenda {
+    grid-area: 1 / 2 / 3; gap: var(--s-1); align-self: center;
+    min-height: var(--touch); font-weight: 650; font-size: var(--fs-md); text-decoration: none;
+  }
+  .panel-agenda svg { width: 18px; }
+  .panel-sin-eventos .hoy-agenda, .hoy-inicio.panel-sin-eventos,
+  .hoy-panel:has(+ .panel-v3) .hoy-sin-clase { display: none; }
+
+  .panel-v3 { display: block; }
+  .panel-v3 > .hoy-avance { font-size: var(--fs-lg); }
+  .panel-mallas { grid-template-columns: minmax(0,1fr); }
+  .panel-malla { gap: var(--s-1) var(--s-3); }
+  .panel-carrera { font-size: 15px; }
+  .panel-acciones { display: block; }
+  .panel-acciones > .btn-red { width: 100%; margin-bottom: var(--s-1); }
+  #panel-herramientas { display: block; }
+  #panel-herramientas > .stats { margin-block: var(--s-2) var(--s-3); }
+  .panel-grid { gap: 0; border-radius: var(--radio-movil); border: 1px solid var(--line); background: var(--paper); }
+  .panel-grid .card { border: 0; box-shadow: none; padding-top: 0; }
+  .panel-grid #t-avance, .panel-grid #panel-guardados h2 { display: none; }
+  .panel-grid #t-periodo { font-size: var(--fs-md); }
+  #panel-guardados .row > a.small {
+    display: inline-flex; align-items: center; min-height: var(--touch); font-size: var(--fs-md);
+  }
+  .panel-desplegar {
+    border: 0; background: transparent; width: 100%; justify-content: space-between;
+    gap: var(--s-3); color: var(--ink); font: inherit; font-size: var(--fs-md); font-weight: 600;
+    padding: var(--s-2) 0; min-height: 48px; cursor: pointer; text-align: start;
+    touch-action: manipulation;
+  }
+  .panel-desplegar::after {
+    content: ""; width: 7px; height: 7px; margin: 0 var(--s-1) var(--s-1) 0;
+    border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .panel-grid .panel-desplegar { padding-inline: var(--margen); }
+  .panel-grid .panel-desplegar:not(:first-child) { border-top: 1px solid var(--line); }
+  .panel-desplegar:focus-visible { outline: var(--focus); outline-color: var(--acento); outline-offset: -3px; }
+  .panel-desplegar:is([aria-expanded=true],:active) { color: var(--acento); }
+  .panel-desplegar[aria-expanded=true]::after { margin-block: var(--s-1) 0; transform: rotate(225deg); }
+  #app .panel-desplegar[aria-expanded=false] + .panel-contenido { display: none; }
+
+  .panel-grid + .agenda > .row:first-child { margin: 0; align-items: center; }
+  .panel-grid + .agenda > .row:first-child a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .panel-grid + .agenda h2 { margin: 0; width: auto; font-size: 17px; }
+  .panel-grid + .agenda p { margin-block: var(--s-1); }
+  .panel-grid + .agenda .check, .panel-grid + .agenda summary, .panel-v3 ~ details > summary {
+    min-height: var(--touch); padding-block: var(--s-3);
+  }
+  .panel-grid + .agenda ul { margin-top: 0; }
+
+  /* Solo el destino activo lleva el acento. Los demás quedan agrupados por uso. */
+  #nav-mas[aria-expanded=true] + #nav-extra {
+    width: min(304px, calc(100vw - 2 * var(--margen)));
+    right: max(env(safe-area-inset-right), var(--margen));
+  }
+  #nav-extra a:not([aria-current]) svg { color: var(--muted); }
+  #nav-extra a[href="#/perfil"] { margin-top: var(--s-2); position: relative; }
+  #nav-extra a[href="#/perfil"]::before {
+    content: ""; position: absolute; top: calc(-1 * var(--s-1));
+    inset-inline: var(--s-2); border-top: 1px solid var(--line);
+  }
+  .topbar:has(#nav-extra) .brand-text { display: flex; }
+  #nav-extra .preferencias-ui { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
+  #nav-extra .preferencias-ui .btn {
+    display: flex; width: auto; max-width: none; align-items: center; justify-content: center;
+    gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--radius);
+    color: var(--ink); background: var(--bg); min-width: var(--touch); white-space: normal;
+  }
+  #nav-extra .preferencias-ui .texto-amplio { display: inline; }
+}

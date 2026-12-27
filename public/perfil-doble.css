@@ -1,0 +1,55 @@
+/* Carreras y ajustes. El acceso a las mallas precede a la edición del perfil. */
+.perfil-vista { max-width: 960px; margin-inline: auto; overflow-wrap: anywhere; }
+.perfil-vista > h1 { margin: 0 0 var(--s-4); }
+.perfil-vista > .card { margin-bottom: var(--s-3); }
+#perfil-carreras h2 { font-size: 18px; margin: 0 0 var(--s-2); }
+#perfil-carreras :is(button, select, input) { min-height: 44px; font-size: 16px; min-width: 0; max-width: 100%; }
+#perfil-carreras :is(select, input) { width: 100%; color: var(--ink); background-color: var(--paper); }
+.perfil-malla {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--s-3);
+  padding: 12px 0; color: var(--ink); line-height: 1.35; text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.perfil-malla > span { display: grid; gap: 3px; }
+.perfil-malla small { font-size: 13px; color: var(--muted); font-weight: 550; }
+.perfil-malla strong { font-size: 16px; font-weight: 630; text-wrap: pretty; }
+.perfil-vista .icono-movil { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.perfil-malla .icono-movil, .perfil-malla:hover strong, .perfil-malla:focus-visible strong { color: var(--link, var(--red-dark)); }
+#editar-segunda {
+  display: flex; align-items: center; justify-content: start; gap: 8px; background: transparent;
+  margin: 6px 0 -6px; padding: 0; border: none; cursor: pointer; font: inherit;
+  font-weight: 650; color: var(--link, var(--red-dark)); text-align: left;
+}
+#editar-segunda span { font-size: 23px; font-weight: 400; }
+#editar-segunda:hover { text-decoration: underline; }
+#editor-segunda { max-width: 560px; }
+#editor-segunda p { margin-block: var(--s-2); }
+.perfil-botones { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+#quitar-segunda { margin-top: 12px; }
+.perfil-vista .perfil-seccion { padding-block: 4px; }
+.perfil-seccion > summary {
+  display: flex; align-items: center; min-height: 50px; line-height: 1.35; gap: 10px;
+  cursor: pointer; font-weight: 630; list-style: none; font-size: 16px; color: var(--ink);
+}
+.perfil-seccion > summary::-webkit-details-marker { display: none; }
+.perfil-seccion > summary::after {
+  content: ""; margin: 0 5px 3px auto; width: 8px; height: 8px; flex-shrink: 0;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
+}
+.perfil-seccion[open] > summary::after { transform: rotate(225deg); margin-block: 4px 0; }
+.perfil-seccion > :not(summary) { padding-bottom: 14px; }
+.perfil-seccion #t-seguridad { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.perfil-seccion #seguridad { margin-top: 4px; }
+.perfil-vista #perfil-gaston { margin-top: 0; }
+@media screen and (max-width:720px) {
+  .perfil-vista > h1 { font-size: 25px; margin-bottom: 12px; }
+  .perfil-vista > .card { padding-inline: var(--s-4); border-radius: 16px; }
+  .perfil-vista #perfil-carreras { padding-block: var(--s-4); }
+  .perfil-vista #perfil-gaston { width: 100%; min-height: 46px; }
+  #editor-segunda .btn { flex: auto; }
+  .perfil-vista .seguridad { gap: var(--s-3); }
+  .perfil-vista .seguridad .card { background-color: var(--bg); border: 0; padding: var(--s-3); }
+  .perfil-vista .seguridad .card :is(input, button) { min-height: 44px; }
+  .perfil-vista #f-perfil .field :is(select,input) { width: 100%; min-width: 0; font-size: 16px; }
+}
+.perfil-seccion:not([open]) > :not(summary) { display: none; }
