@@ -18,6 +18,7 @@ const iconos = {
   "/malla": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   "/generar": "M12 2l2.8 7.2L22 12l-7.2 2.8L12 22l-2.8-7.2L2 12l7.2-2.8z",
   "/horarios": "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 17h2",
+  avance: "M4 19v-5m5 5V9m5 10v-8m5 8V4",
   mas: "M4 7h16M4 12h16M4 17h16",
 };
 export function icono(r) {

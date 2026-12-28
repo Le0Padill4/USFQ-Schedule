@@ -97,6 +97,8 @@ def verificar(p, base, capturas):
     expect(primera).to_be_visible(timeout=30000)
     expect(p.locator(".resultado")).to_have_count(len(horarios))
     expect(primera.locator("table")).to_be_hidden()
+    expect(primera.locator(".mini-semana")).to_be_visible()
+    expect(primera.locator(".mini-dia")).to_have_count(7)
     expect(primera.locator("[data-guardar]")).to_be_visible()
     expect(primera.locator("[data-ampliar-horario]")).to_be_visible()
     p.wait_for_function("""() => document.querySelector('.resultado [data-guardar]').getBoundingClientRect().bottom
@@ -105,6 +107,7 @@ def verificar(p, base, capturas):
     comprobar("resultados")
     primera.locator("[data-detalle-gen]").tap()
     expect(primera.locator("table")).to_be_visible()
+    expect(primera.locator(".mini-semana")).to_be_hidden()
     expect(primera.locator("[data-sustituir]").first).to_be_visible()
     ir("malla", "#buscar-malla")
     ir("generar", ".resultado")

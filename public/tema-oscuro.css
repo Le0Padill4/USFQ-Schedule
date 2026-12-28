@@ -1,5 +1,5 @@
 /* Modo oscuro: solo se activa con :root[data-tema="oscuro"], que pone js/tema.js antes de pintar (según la
-   elección guardada o prefers-color-scheme). Mantiene la identidad: barra negra, rojo USFQ en botones y acentos.
+   elección guardada o prefers-color-scheme). Usa la superficie del tema en la barra y rojo USFQ en los botones.
    Los pares de contraste se prueban en tests/test_b5_diseno.py (PARES_OSCURO). */
 :root[data-tema="oscuro"] {
   color-scheme: dark;
@@ -19,6 +19,9 @@
   --info: #ececf0;
   --info-soft: #26262c;
   --link: #ff8fa0;
+  --sombra-hoja: 0 2px 6px rgb(0 0 0 / 22%);
+  --sombra-control: 0 1px 4px rgb(0 0 0 / 40%);
+  --reflejo: inset 0 1px 0 rgb(255 255 255 / 10%);
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .35);
 }
 

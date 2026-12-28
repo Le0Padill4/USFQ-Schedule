@@ -18,6 +18,7 @@ import { compararConAmigo } from "./amigos.js";
 import { montarProximaClase } from "./proxima-clase.js";
 import { vistaSemestre } from "./semestre.js";
 import { panelHoy, conectarHoy } from "./hoy.js";
+import { miniSemana, prepararSemana } from "./pantalla-horario.js";
 import { consultarHorarios, conectarPrincipal, portadaPrincipal } from "./panel-movil.js";
 import { hayBorrador, conectarPasos, conectarDetalle, recuperarBorrador } from "./generador-movil.js";
 import { api, configurada, modo, enVisita, iniciarVisita, conservarVisita, estadoCopia, datosVisita, volverAVisita } from "./api.js";
@@ -713,14 +714,22 @@ async function vistaPanel() {
     return `<a class="panel-malla" href="#/malla?carrera=${encodeURIComponent(codigo)}">
       <span class="panel-carrera">${esc(titulo)}</span>${icono("flecha")}
       <span class="panel-creditos"><b>${esc(codigo)}</b> · ${esc(creditos)}</span>
-      <strong>${porcentaje}%</strong>
-      <span class="panel-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+      <span class="panel-anillo" role="progressbar" aria-valuemin="0" aria-valuemax="100"
         aria-valuenow="${porcentaje}" aria-label="Avance de ${esc(codigo)}" aria-valuetext="${esc(creditos)}">
-        <span style="width:${porcentaje}%"></span>
+        <svg viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke-width="4.5">
+          <circle cx="26" cy="26" r="23" stroke="var(--line)"/>
+          ${porcentaje > 0 ? `<circle cx="26" cy="26" r="23" stroke="currentColor" pathLength="100"
+            transform="rotate(-90 26 26)" stroke-dasharray="${porcentaje} 100" stroke-linecap="round"/>` : ""}
+        </svg>
+        <strong>${porcentaje}%</strong>
       </span></a>`;
   };
+  const simbolos = {
+    "panel-herramientas": "/plan", "panel-periodo": "/clases", "panel-semestres": "avance",
+    "panel-guardados": "/horarios", "panel-fechas": "/semestre",
+  };
   const desplegar = (id, nombre) => `<button type="button" class="solo-movil panel-desplegar"
-    aria-controls="${id}" aria-expanded="false">${esc(nombre)}</button>`;
+    aria-controls="${id}" aria-expanded="false">${icono(simbolos[id])}<span>${esc(nombre)}</span></button>`;
   const conNrc = E.eleg.materias.filter((m) => m.estado === "habilitada" && !m.marcador && m.secciones_en_periodo > 0)
     .sort((a, b) => orden(a.semestre) - orden(b.semestre));
   const avance = semestres(E.eleg.materias).map(([s, ms]) => [s,
@@ -1835,6 +1844,16 @@ async function vistaGenerar() {
   if (f.isConnected) pasos.retomar();
 }
 
+function resumenOpcion(r) {
+  if (!r) return "";
+  const nombres = r.dias_libres.map(d => DIAS[d].toLowerCase()).join(", ");
+  const clase = r.dias.length === 1 ? "1 día" : r.dias.length + " días";
+  const libres = nombres ? nombres + (r.dias_libres.length === 1 ? " libre" : " libres") : "sin días libres entre semana";
+  return `<strong>${esc(r.primera_hora)} – ${esc(r.ultima_hora)}</strong>
+    <span>${clase}<span class="texto-amplio"> de clase</span> · ${libres}</span>
+    <span>${esc(r.huecos_minutos)} min de huecos</span>`;
+}
+
 function resumenTexto(r) {
   if (!r) return "";
   const libres = r.dias_libres.length ? `libre: ${r.dias_libres.map((d) => DIAS[d]).join(", ")}` : "sin días libres entre semana";
@@ -1847,6 +1866,12 @@ function sinCupo(h) {
 
 function pintarResultados(res, pasos) {
   const g = E.generados;
+  // Igual escala horaria para la propuesta principal y todos sus respaldos.
+  const semanas = g.horarios.map(h => prepararSemana(h.materias.flatMap(m => m.secciones), g.periodo));
+  const completas = semanas.filter(s => s.bloques.length && !s.sinHora.length);
+  const eje = completas.length ? {
+    desde: Math.min(...completas.map(s => s.desde)), hasta: Math.max(...completas.map(s => s.hasta)),
+  } : {};
   const sinOpc = Object.entries(g.sin_opciones || {});
   const fecha = g.consultado && new Date(g.consultado).toLocaleDateString("es-EC", {timeZone:"America/Guayaquil"});
   const cantidad = g.horarios.length === 1 ? "1 opción" : g.horarios.length + " opciones";
@@ -1874,13 +1899,14 @@ function pintarResultados(res, pasos) {
         : `<p class="small muted">Ningún cambio de una sola condición alcanza${g.sugerencias_completas ? "" : " (se probaron solo algunas por tiempo)"}: prueba con menos materias obligatorias o más días.</p>`}`}
   </div>
   <div id="comparacion-generados" hidden></div>
-  ${g.horarios.map((h) => `<article class="card resultado">
+  ${g.horarios.map((h, indice) => `<article class="card resultado">
     <span class="tag ${h.posicion === 1 ? "tag-black" : ""}">${h.posicion === 1 ? "Principal" : "Respaldo " + (h.posicion - 1)}</span>
     <div class="row between"><h3><span class="texto-amplio">#${h.posicion} · ${h.puntaje} puntos · </span>${h.creditos} créditos<span class="solo-movil"> · ${h.materias.length === 1 ? "1 materia" : h.materias.length + " materias"}</span></h3>
       <div class="row"><button class="btn btn-sm btn-red" data-guardar="${h.posicion}">${sinCupo(h) ? "Guardar simulación" : "Guardar"}</button>
       ${g.segunda_carrera ? "" : `<button class="btn btn-sm btn-ghost" data-abrir="${h.posicion}">Editar a mano</button>`}</div></div>
     ${sinCupo(h) ? '<p class="notice">Simulación · Hay secciones sin cupo en el corte histórico. Confirma la disponibilidad con la universidad.</p>' : ""}
-    <p class="small muted">${resumenTexto(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
+    <div class="resumen-opcion"><p class="small muted">${resumenOpcion(h.resumen)}${h.posicion_por_puntaje && h.posicion_por_puntaje !== h.posicion ? ` · #${h.posicion_por_puntaje} por puntaje` : ""}</p>
+    ${miniSemana(semanas[indice], eje)}</div>
     <button type="button" class="btn btn-ghost" data-detalle-gen data-movil-horarios hidden
       aria-expanded="false" aria-controls="gen-detalle-${h.posicion}">NRC y detalles</button>
     <div id="gen-detalle-${h.posicion}" class="gen-detalle">

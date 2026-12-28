@@ -1,6 +1,6 @@
 // Una preferencia de la cuenta, nunca un identificador guardado en el navegador.
 import {esc, toast} from "./ui.js";
-import {abrirHorarioCompleto, prepararSemana} from "./pantalla-horario.js";
+import {abrirHorarioCompleto, prepararSemana, miniSemana} from "./pantalla-horario.js";
 import {fechas} from "./fechas.js";
 import {fechaQuito} from "./semestre-calculos.js";
 import {abrirMatricula, permiteMatricula} from "./matricula.js";
@@ -95,12 +95,18 @@ export function portadaPrincipal(app, h) {
   portada.innerHTML = `<div class="resumen-principal">
       <span>${estrella} Principal</span><h2>${esc(h.nombre)}</h2>
       <p class="small muted">${esc(h.periodo)} · ${h.detalle.creditos} créditos · ${h.nrcs.length} NRC</p>
+      ${miniSemana(prepararSemana(h.detalle.secciones, h.periodo), {porDia:true})}
       <div class="principal-acciones">
         <button class="btn btn-red" type="button" data-ver-hoy></button>
         <a class="btn btn-ghost" href="#/horarios?id=${encodeURIComponent(h.id)}">Ver detalle</a>
       </div></div>
     <button class="panel-desplegar solo-movil" type="button" aria-expanded="false" aria-controls="otras-propuestas">Ver todos y comparar</button>`;
   verPorDia(portada.querySelector("[data-ver-hoy]"), h, etapaHorario(h));
+  for (const boton of portada.querySelectorAll("[data-mini-dia]")) {
+    boton.onclick = () => abrirHorarioCompleto(h.detalle.secciones, {
+      titulo:h.nombre, periodo:h.periodo, origen:boton, porDia:true, dia:Number(boton.dataset.miniDia),
+    });
+  }
   const desplegar = portada.querySelector("button[aria-controls]");
   desplegar.onclick = () => {
     const abrir = desplegar.getAttribute("aria-expanded") !== "true";

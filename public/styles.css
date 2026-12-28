@@ -33,6 +33,10 @@
   --focus: 3px solid var(--red);
   --touch: 44px;
   /* Movimiento */
+  --sombra-hoja: 0 1px 2px rgb(10 15 24 / 5%), 0 5px 16px -6px rgb(10 15 24 / 10%);
+  --sombra-control: 0 1px 2px rgb(10 15 24 / 9%), 0 3px 7px rgb(10 15 24 / 7%);
+  --reflejo: inset 0 1px 0 rgb(255 255 255 / 22%);
+  --resorte: cubic-bezier(.22, 1.13, .36, 1);
   --dur-fast: .15s; --dur: .25s;
   font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--ink);
