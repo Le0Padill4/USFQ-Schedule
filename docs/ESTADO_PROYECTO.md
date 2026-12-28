@@ -1,5 +1,18 @@
 # Estado del proyecto
 
+## v4.5 · Diseño de la agenda
+
+La revisión visual usa la caché pública `usfq-schedule-v4.5-agenda`. Conserva el motor y la API.
+Las miniaturas aplican la escala del grupo de propuestas y los accesos diarios respetan el patrón
+semanal del horario principal. Se documentan en el [manual](manual_v3.md) y el [sistema de diseño](sistema_diseno.md).
+
+Pruebas locales con datos sintéticos antes de integrar
+
+- Pasaron los recorridos de navegación, horarios y progreso con Chromium y WebKit de Playwright 1.63.
+- En la auditoría con FastAPI, PostgreSQL 16 y Chromium, 328 combinaciones de vistas, anchos y temas
+  terminaron sin hallazgos automáticos ni desbordes. Quedaron comprobaciones manuales en 248.
+  Los tamaños de pantalla son simulados.
+
 ## v4.1 a v4.5 · Uso desde el celular
 
 El [historial](../CHANGELOG.md) y el [manual](manual_v3.md#desde-el-celular) describen los cinco

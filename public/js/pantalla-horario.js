@@ -171,6 +171,7 @@ export function abrirHorarioCompleto(secciones, opciones = {}) {
   // y semana siguen permitiendo consultar el patrón completo.
   let fechaElegida = opciones.hoy ? fechaQuito(ahora) : null;
   let dia = fechaElegida || semana.bloques.some(b => b.dia === hoy) ? hoy : semana.bloques[0]?.dia ?? hoy;
+  if (!fechaElegida && Number.isInteger(opciones.dia) && DIAS[opciones.dia]) dia = opciones.dia;
 
   function actualizarReloj() {
     clearTimeout(temporizador);
@@ -239,4 +240,29 @@ export function abrirHorarioCompleto(secciones, opciones = {}) {
   document.body.append(dialogo);
   mostrar();
   dialogo.showModal();
+}
+
+// El patrón ocupa el mismo eje horario en cada día. Sin información completa
+// una columna vacía podría sugerir que el estudiante tiene el día libre.
+export function miniSemana(semana, {desde = semana.desde, hasta = semana.hasta, porDia = false} = {}) {
+  const {bloques, sinHora} = semana;
+  if (sinHora.length || !bloques.length) return "";
+  const dias = DIAS.map((_, d) => bloques.filter(b => b.dia === d));
+  const etiquetas = dias.map((bs, d) => bs.length
+    ? DIAS[d] + " " + bs.map(b => b.inicio + "–" + b.fin).join(", ") : "");
+  const escala = min => (100 * min / (hasta - desde)).toFixed(3) + "%";
+  const columnas = dias.map((bs, d) => {
+    const contenido = `<span class="mini-horas">${bs.map(b =>
+      `<i style="top:${escala(b.ini - desde)};height:${escala(b.finMin - b.ini)}"></i>`).join("")}</span>
+      ${porDia ? DIAS[d].slice(0,3) : DIAS_CORTOS[d]}`;
+    if (!porDia) return `<span class="mini-dia">${contenido}</span>`;
+    const nombre = etiquetas[d] || DIAS[d] + " sin clases programadas";
+    return `<button type="button" class="mini-dia" data-mini-dia="${d}"
+      aria-label="${DIAS[d].slice(0,3)} · ${esc(nombre)} · Ver día" title="Ver ${DIAS[d].toLowerCase()}">${contenido}</button>`;
+  });
+  const etiqueta = porDia ? "Abrir un día del horario" : "Patrón semanal de clases. " + etiquetas.filter(Boolean).join(". ");
+  return `<div class="mini-semana" role="${porDia ? "group" : "img"}" aria-label="${esc(etiqueta)}">
+    <span class="mini-eje" aria-hidden="true"><span>${dos(desde / 60)}:00</span><span>${dos(hasta / 60)}:00</span></span>
+    ${columnas.join("")}
+  </div>`;
 }

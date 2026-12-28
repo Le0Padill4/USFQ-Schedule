@@ -6,7 +6,7 @@ La web sigue sin framework ni paso de compilación. El sistema de diseño son **
 
 | Grupo | Tokens | Uso |
 |---|---|---|
-| Marca | `--red` `#c8102e`, `--red-dark` `#9e0b23`, `--red-soft` `#fbe9ec`, `--black` `#111111` | Acción principal, enlaces, barra superior, avisos |
+| Marca | `--red` `#c8102e`, `--red-dark` `#9e0b23`, `--red-soft` `#fbe9ec`, `--black` `#111111` | Acción principal, enlaces, selección, avisos |
 | Neutros | `--ink`, `--muted` `#5f5f66`, `--line`, `--line-strong`, `--paper`, `--bg`, `--on-dark`, `--on-dark-muted` | Texto, bordes y fondos |
 | Estados | `--ok`/`--ok-soft`, `--warn`/`--warn-soft`, `--error`/`--error-soft`, `--info`/`--info-soft` | Éxito, advertencia, error, información |
 | Espaciado | `--s-1`…`--s-6` (4, 8, 12, 16, 24, 32 px) | Márgenes y separaciones (múltiplos de 4) |
@@ -52,6 +52,18 @@ También comprueba que toda `var(--x)` usada esté definida, que la página teng
 - **Controles:** todo control tiene nombre accesible (etiqueta o `aria-label`). Los botones de solo ícono llevan `aria-label`.
 - **Foco tras navegar:** al cambiar de ruta, el foco va al `<main>`. Al abrir un detalle, va a su título, y al cerrarlo, vuelve al elemento que lo abrió.
 - **Ancho mínimo:** 320 px sin desplazamiento horizontal de la página. Las tablas anchas se desplazan dentro de su contenedor.
+
+## Agenda y movimiento
+
+En pantalla, `agenda.css` unifica el relieve de los controles, la cabecera y las superficies del Panel.
+Los anillos usan el mismo conteo de créditos y la misma información accesible que el texto.
+El gráfico de Resultados y Horarios reutiliza `prepararSemana`. Los días del horario principal son
+botones con nombre accesible que abren la misma agenda que la vista de día.
+
+El indicador de selección se coloca en la primera celda de la cuadrícula y se desplaza por anchos
+de celda. La transición de 300 ms afecta solo a la transformación. Un nuevo toque puede cambiar su
+destino y la preferencia de movimiento reducido evita el desplazamiento animado. No se cargan
+bibliotecas, fuentes o recursos desde terceros.
 
 ## Verificación automática y sus límites
 

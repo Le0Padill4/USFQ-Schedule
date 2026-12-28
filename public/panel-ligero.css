@@ -1,23 +1,27 @@
-/* Acceso directo a cada malla. El número y la barra provienen del mismo informe. */
+/* Acceso directo a cada malla. El número y el anillo provienen del mismo informe. */
 .panel-mallas {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: var(--s-4); margin-block: var(--s-3) var(--s-4);
 }
 .panel-malla {
-  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
   gap: var(--s-1) var(--s-2); text-decoration: none; border-radius: var(--radius-sm);
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
-.panel-malla .icono-movil { display: block; justify-self: end; width: 18px; }
+.panel-malla .icono-movil { display: block; grid-area: 1 / 3 / 3; justify-self: end; width: 18px; }
 .panel-carrera { color: var(--ink); font-weight: 650; line-height: 1.35; }
 .panel-malla:is(:hover,:focus-visible) .panel-carrera { text-decoration: underline; text-underline-offset: 3px; }
 .panel-creditos { color: var(--muted); font-size: var(--fs-md); }
-.panel-malla strong { justify-self: end; font-size: var(--fs-md); }
-.panel-barra {
-  grid-column: 1/-1; display: block; border-radius: var(--radius-pill);
-  overflow: hidden; height: 6px; background: var(--line); margin-top: var(--s-1);
+.panel-anillo {
+  display: grid; place-items: center; grid-area: 1 / 1 / 3; width: 56px; height: 56px;
+  color: var(--link, var(--red)); font-variant-numeric: tabular-nums;
 }
-.panel-barra span { display: block; height: 100%; background: var(--red); border-radius: inherit; }
+.panel-anillo svg, .panel-anillo strong { grid-area: 1 / 1; }
+.panel-anillo svg { width: 100%; height: 100%; }
+.panel-anillo strong { color: var(--ink); font-size: var(--fs-sm); letter-spacing: -.03em; }
+.panel-malla + .panel-malla .panel-anillo { color: var(--ink); }
+.panel-carrera { grid-area: 1 / 2; align-self: end; }
+.panel-creditos { grid-area: 2 / 2; align-self: start; }
 .panel-acciones { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--s-3); align-items: center; }
 .panel-acciones > .btn-red { grid-area: 3 / 1; }
 #panel-herramientas { display: contents; }

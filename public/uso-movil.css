@@ -27,6 +27,8 @@
 #f-apr .inicio-exonera .check { display: flex; gap: var(--s-2); align-items: center; }
 @media screen and (max-width: 720px) {
   :root[data-tema] #aviso-visita > .solo-movil > :is(strong, span) { color: var(--ink); }
+  /* WebKit puede contar el texto completo de la opción en el ancho de la página. */
+  #inicio-segunda { overflow: hidden; text-overflow: ellipsis; }
   .inicio-nota { margin-block: var(--s-2) var(--s-3); font-size: var(--fs-md); line-height: 1.4; }
   #app .hero:has(#f-apr) .ficha-malla { border: 0; margin: 0; padding: var(--s-2) 0; }
   #app .hero:has(#f-apr) .ficha-malla > div:first-child { display: none; }

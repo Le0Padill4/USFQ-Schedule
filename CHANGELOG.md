@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## v4.5 · Diseño de la agenda
+
+- Panel muestra el porcentaje de cada carrera en un anillo junto a los créditos.
+- En el celular cada propuesta con horas conocidas tiene un gráfico de siete días. Los gráficos de una búsqueda comparten la escala horaria.
+- Tocar un día del gráfico en **Mis horarios** abre la agenda del horario principal. Al cerrar se recupera el foco.
+- Los controles de navegación y los selectores comparten un indicador que respeta la preferencia de movimiento reducido.
+
 ## v4.5 · Controles táctiles y Gastón
 
 - La ficha de materia se abre desde abajo en el celular. La ficha y el chat se pueden cerrar o minimizar desde la cabecera con un gesto o con sus botones.

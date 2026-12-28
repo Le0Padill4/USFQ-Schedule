@@ -73,6 +73,11 @@ def probar(page, base, destino):
                     "e=>e.getBoundingClientRect().bottom<document.querySelector('#nav').getBoundingClientRect().top")
             else:
                 expect(acciones).to_be_visible()
+                assert page.locator(".panel-v3").evaluate("""p => {
+                  const a = p.querySelector('a[href="#/generar"]').getBoundingClientRect();
+                  const h = p.querySelector(".hoy-avance").getBoundingClientRect();
+                  return a.bottom <= h.top || h.bottom <= a.top || h.right <= a.left;
+                }""")
                 expect(page.locator(".avance [role=progressbar]").first).to_be_visible()
             if os.environ.get("AXE_CORE_JS"):
                 informe = page.evaluate(MEDIR)

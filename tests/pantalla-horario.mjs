@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {prepararSemana, relojQuito} from "../public/js/pantalla-horario.js";
+import {prepararSemana, relojQuito, miniSemana} from "../public/js/pantalla-horario.js";
 
 const lunes = {dia:0, inicio:"08:30", fin:"09:50"};
 const materia = {codigo:"SYN 1001", nrc:"9001", reuniones:[lunes]};
@@ -49,4 +49,31 @@ test("Solo usar el calendario regular conocido si la sección no especifica otra
   for (const fechas of [{fecha_inicio:"2027-01-12"}, {fecha_fin:"2027-01-10"},
     {fecha_inicio:"2027-02-30", fecha_fin:"2027-03-01"}, {fecha_inicio:"2027-01-01"}])
     assert.equal(linea({...materia, reuniones:[{...lunes,...fechas}]}), false);
+});
+
+test("La miniatura respeta la publicación, el fin de semana y los huecos sin copiar el lugar", () => {
+  const html = miniSemana(prepararSemana([
+    {...materia, bloques_publicados:[publicada]},
+    {...materia, reuniones:[lunes,{dia:6, inicio:"23:30", fin:"24:00"}]},
+  ], "202620"));
+  assert.match(html, /role="img"/);
+  assert.match(html, /Lunes 08:30–09:50, 10:00–11:00/);
+  assert.match(html, /Miércoles 10:00–11:00/);
+  assert.match(html, /Domingo 23:30–24:00/);
+  assert.doesNotMatch(html, /Sintético|302|NaN|Infinity/);
+  assert.equal(html.match(/<i /g).length, 4);
+});
+
+test("La miniatura no inventa huecos si faltan horas", () => {
+  assert.equal(miniSemana(prepararSemana([], "202620")), "");
+  for (const reuniones of [[], [{...lunes, dia:7}], [{...lunes, inicio:"10:00"}]]) {
+    assert.equal(miniSemana(prepararSemana([materia, {reuniones}], "202620")), "");
+  }
+});
+
+test("El mismo tramo ocupa la misma posición al comparar dos horarios", () => {
+  const eje = {desde:480, hasta:680};
+  const opcion = miniSemana(prepararSemana([materia], "202620"), eje);
+  const otra = miniSemana(prepararSemana([materia,{...materia, bloques_publicados:[publicada]}], "202620"), eje);
+  for (const html of [opcion,otra]) assert.match(html, /top:15.000%;height:40.000%/);
 });

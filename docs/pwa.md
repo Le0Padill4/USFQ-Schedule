@@ -23,7 +23,7 @@
 - Tres opciones: sistema (sigue `prefers-color-scheme`), claro y oscuro, con el botón «Tema» de la cabecera.
   La elección se guarda en `localStorage` (solo la preferencia).
 - `tema.js` corre en `<head>` sin `type=module` y fija `data-tema` antes de pintar, sin parpadeo.
-- Solo cambian tokens y superficies; se mantienen la barra negra y el rojo USFQ. Sobre fondo oscuro, el texto
+- Solo cambian tokens y superficies; la barra usa el fondo del tema y se mantiene el rojo USFQ. Sobre fondo oscuro, el texto
   rojo usa `--link`. Los pares AA de ambos temas se prueban en `tests/test_b5_diseno.py`.
 
 ## Idioma (`public/js/i18n.js`)

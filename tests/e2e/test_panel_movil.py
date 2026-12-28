@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import sys
 from datetime import UTC, datetime
@@ -88,6 +89,13 @@ def probar(page, base, destino):
     page.tap('nav a[href="#/horarios"]')
     expect(page.locator("#mis-horarios [data-ver-hoy]")).to_be_visible()
     comprobar(page, destino, "principal")
+    martes = page.locator('#portada-principal [data-mini-dia="1"]')
+    expect(martes).to_have_accessible_name(re.compile("Martes"))
+    martes.tap()
+    expect(page.locator('[data-ph-dia="1"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".ph-agenda h3")).to_have_text("Martes")
+    page.keyboard.press("Escape")
+    expect(martes).to_be_focused()
     page.tap("#mis-horarios [data-ver-hoy]")
     expect(page.locator('[data-ph-dia="6"]')).to_have_attribute("aria-pressed", "true")
     page.tap("[data-ph-salir]")

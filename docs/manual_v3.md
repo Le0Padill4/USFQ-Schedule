@@ -45,6 +45,12 @@ también puede descartarlo. Usa **Guardar** para conservar una propuesta en tu c
 
 Si prefieres armar el horario a mano, **Ver selección** te lleva a los NRC que elegiste.
 
+En el celular, las columnas de cada propuesta en **Resultados** representan los siete días.
+Las franjas indican horas de clase. Para comparar las opciones se usa la misma escala vertical.
+En **Horarios**, toca una columna del horario principal para consultar ese día de la semana.
+Si falta el horario de una sección, la miniatura se omite. Confirma las fechas de cada módulo
+en el detalle, porque el patrón semanal agrupa las clases de todo el período.
+
 En **Horarios**, abre un horario y toca **Ver por día** para leer la lista de clases ordenada.
 **Ver semana** recupera la cuadrícula. El menú **Más** incluye **Mi semestre**, **Mi plan** y **Perfil**.
 Toca a Gastón en la cabecera para ver sugerencias relacionadas con la pantalla. Solo se envía la
